@@ -150,7 +150,7 @@
     if (s === 'granted') {
       try {
         const reg = await navigator.serviceWorker.getRegistration(); const sub = reg ? await reg.pushManager.getSubscription() : null;
-        const me = window.HG_PROFILE && window.HG_PROFILE.id;
+        const me = (window.HG_PROFILE && window.HG_PROFILE.id) || lsGet('hg-last-uid');   // (an offline start: no profile yet; the phone's account)
         if (!sub || !me || lsGet(OWNER_KEY) !== me) s = 'off';
       } catch (_) {}
     }

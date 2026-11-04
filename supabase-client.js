@@ -163,7 +163,8 @@
     const done = new Set();       // tokens sent or set aside
     const retry = new Map();      // token -> op with bumped attempts (transient failure, try again later)
     let deadened = 0;
-    const deadItems = [];   // refused for good in this run: told to the user (auth-ui)
+    const deadItems = [];   // refused for good in this run: told to the user (auth-ui); lims-sync drops a lab result 0021 refused
+    const opRowId = (op) => (op && op.row && op.row.id != null) ? String(op.row.id) : (op && op.id != null ? String(op.id) : '');
     // Persist progress after EVERY op, merged with the live queue. Ops enqueued while this run is
     // sending (new qids), or newer writes that replaced a snapshot op, are kept. The old single save at
     // the end dropped anything saved mid-flush, and left already-sent ops queued if the run was cut short
@@ -219,11 +220,11 @@
           snapshot.push(alone);   // … and sent after the ops already in this run
           if (!refused) {
             deadened++;
-            deadItems.push({ table: op.table, kind: op.kind, status: Number(status) || 0, old: !op.fmt, code: String((error && error.code) || ''), reason: String((error && error.message) || '').slice(0, 200) });
+            deadItems.push({ table: op.table, kind: op.kind, status: Number(status) || 0, old: !op.fmt, code: String((error && error.code) || ''), reason: String((error && error.message) || '').slice(0, 200), id: opRowId(op) });
           }
         } else {
           deadened++;
-          deadItems.push({ table: op.table, kind: op.kind, status: Number(status) || 0, old: !op.fmt, code: String((error && error.code) || ''), reason: String((error && error.message) || '').slice(0, 200) });
+          deadItems.push({ table: op.table, kind: op.kind, status: Number(status) || 0, old: !op.fmt, code: String((error && error.code) || ''), reason: String((error && error.message) || '').slice(0, 200), id: opRowId(op) });
         }
         done.add(t);
       }

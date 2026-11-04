@@ -238,9 +238,9 @@
   }
 
   // ── Pull-down on session start ──────────────────────────
-  async function pullAll() {
+  async function pullAll(only) {   // only: the stores to pull (default all)
     if (!state.orgId || !window.HG_LIMS_DB || !window.HG_DB) return;
-    const stores = Object.keys(TABLE_MAP);
+    const stores = only || Object.keys(TABLE_MAP);
     let pulled = 0, removed = 0, erpClients = 0;
     const byStore = {};
     // A record changed on this phone whose change hasn't reached the server yet (e.g. edited offline)
@@ -295,7 +295,7 @@
     console.info('[HG_LIMS_SYNC] pull complete —', pulled, 'rows', byStore, '| deleted on the server:', removed, '| ERP customers:', erpClients);
     const erpLinked = !!(window.HG_PROFILE && window.HG_PROFILE.organisations
                          && window.HG_PROFILE.organisations.erp_tenant_id);
-    if (erpLinked && erpClients === 0) {
+    if (erpLinked && erpClients === 0 && stores.indexOf('clients') !== -1) {
       console.warn('[HG_LIMS_SYNC] this Tenant is ERP-linked but 0 ERP customers were pulled — check the ERP→App push / erp-ingest.');
     }
     if (pulled > 0 || removed > 0) {
@@ -333,6 +333,25 @@
     }
     if (pushed > 0) console.info('[HG_LIMS_SYNC] pushed', pushed, 'rows to cloud.');
   }
+
+  // A lab result the server refused for good under migration 0021 (the sample already has a result for that test, or an
+  // operator adding one already reviewed or authorised) can never be saved from here: this phone's copy goes, so it doesn't
+  // stand in for the server's result on this phone or go up again at every start. The pop-up (auth-ui) says why.
+  const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
+  document.addEventListener('hg:sync:flushed', function (e) {
+    const items = (e && e.detail && Array.isArray(e.detail.deadItems)) ? e.detail.deadItems : [];
+    const ids = items.filter(function (it) { return it && it.table === 'sample_results' && it.code === '42501' && it.id && LAB_KEPT.test(String(it.reason || '')); })
+      .map(function (it) { return it.id; });
+    if (!ids.length || !window.HG_LIMS_DB) return;
+    (async function () {
+      for (const id of ids) for (const k of localKeys(id)) { try { await window.HG_LIMS_DB.delLocal('results', k); } catch (_) {} }
+      // ...and the server's results again. 0021's check runs on every insert, an upsert of a result already on the server too: an
+      // operator's Review or Authorise of one is refused in the same words. Such a result comes back as the server has it, and so
+      // does the result standing in the way of a refused second one (the pop-up: "this phone now shows the result that is there").
+      try { await pullAll(['results']); } catch (_) {}
+      try { window.limsRerender && window.limsRerender(); } catch (_) {}
+    })();
+  });
 
   // ── Realtime subscriptions ──────────────────────────────
   function tearDownSubscriptions() {

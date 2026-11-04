@@ -52,60 +52,60 @@
     <!-- Supabase JS SDK (auth + cloud sync), pinned 2.117.2 and served by the app itself so sign-in
          works offline from the precache (it used to be the floating @2 from a CDN). See
          THIRD_PARTY_NOTICES.md. To upgrade: replace the file, rename it, update this tag + sw.js. -->
-    <script src="supabase-js-2.117.2.js?v=177"></script>
+    <script src="supabase-js-2.117.2.js?v=178"></script>
 
     <!-- Hadron Supabase bridge -->
-    <script src="supabase-client.js?v=177"></script>
+    <script src="supabase-client.js?v=178"></script>
 
     <!-- Shared UI primitives (in-app sheets) — loaded before auth-ui, which uses them -->
-    <script src="hg-ui.js?v=177" defer></script>
+    <script src="hg-ui.js?v=178" defer></script>
     <!-- Auth UI (login/signup gate, profile binding) -->
-    <script src="auth-ui.js?v=177" defer></script>
+    <script src="auth-ui.js?v=178" defer></script>
 
     <!-- Push notifications -->
-    <script src="push.js?v=177" defer></script>
+    <script src="push.js?v=178" defer></script>
 
     <!-- Translation bundle -->
-    <script src="i18n.js?v=177"></script>
+    <script src="i18n.js?v=178"></script>
 
     <!-- Hadron Tristroke icon system (matches the ERP) -->
-    <script src="hadron-icons.js?v=177" defer></script>
+    <script src="hadron-icons.js?v=178" defer></script>
 
     <!-- Emoji the app has an icon for become Tristroke icons (the rest stay the phone's own emoji) -->
-    <script src="emoji.js?v=177" defer></script>
+    <script src="emoji.js?v=178" defer></script>
 
     <!-- Customizable home grid (drag-to-reorder) -->
-    <script src="home.js?v=177" defer></script>
-    <script src="customize.js?v=177" defer></script>
+    <script src="home.js?v=178" defer></script>
+    <script src="customize.js?v=178" defer></script>
 
     <!-- Data Manager (Excel import/export) -->
-    <script src="data-manager.js?v=177" defer></script>
+    <script src="data-manager.js?v=178" defer></script>
 
     <!-- QR encoder (MIT, Kazuhiko Arase) -->
-    <script src="qr.js?v=177"></script>
+    <script src="qr.js?v=178"></script>
 
     <!-- QR Builder app -->
-    <script src="qr-app.js?v=177" defer></script>
+    <script src="qr-app.js?v=178" defer></script>
 
     <!-- Pool Water module -->
-    <script src="pool.js?v=177" defer></script>
+    <script src="pool.js?v=178" defer></script>
     <!-- Cooling Tower field calculator -->
-    <script src="coolingtower.js?v=177" defer></script>
+    <script src="coolingtower.js?v=178" defer></script>
     <!-- Boiler / Steam field calculator -->
-    <script src="boiler.js?v=177" defer></script>
+    <script src="boiler.js?v=178" defer></script>
     <!-- Water softener sizing calculator -->
-    <script src="softener.js?v=177" defer></script>
-    <script src="academy-content.js?v=177" defer></script>
-    <script src="academy.js?v=177" defer></script>
+    <script src="softener.js?v=178" defer></script>
+    <script src="academy-content.js?v=178" defer></script>
+    <script src="academy.js?v=178" defer></script>
 
-    <script src="searchable-select.js?v=177" defer></script>
-    <script src="trends.js?v=177" defer></script>
+    <script src="searchable-select.js?v=178" defer></script>
+    <script src="trends.js?v=178" defer></script>
 
     <!-- LIMS module (loaded at end of body via defer) -->
-    <script src="lims.js?v=177" defer></script>
-    <script src="lims-sync.js?v=177" defer></script>
-    <script src="portal.js?v=177" defer></script>
-    <script src="team.js?v=177" defer></script>
+    <script src="lims.js?v=178" defer></script>
+    <script src="lims-sync.js?v=178" defer></script>
+    <script src="portal.js?v=178" defer></script>
+    <script src="team.js?v=178" defer></script>
 
 
     <style>
@@ -2591,6 +2591,8 @@
         /* ----- Academy completion / certificate card ----- */
         .academy-cert-card { border: 1px solid rgba(21,123,58,0.35); background: rgba(21,123,58,0.06); }
         body.dark .academy-cert-card { border-color: rgba(46,204,113,0.4); background: rgba(21,123,58,0.15); }
+        /* v178 audit: a report row on a phone under 360 px: the value and its buttons under the name (the unit choice whole) */
+        @media (max-width: 359px) { .sr-trow { grid-template-columns: 1fr !important; } }
     </style>
 </head>
 <body>
@@ -2968,7 +2970,7 @@
                 <div class="hg-section-title">About</div>
                 <div class="hg-kvgrid">
                     <div class="hg-kv"><div class="k">App</div><div class="v">Hadron Group</div></div>
-                    <div class="hg-kv"><div class="k">Version</div><div class="v">v177</div></div>
+                    <div class="hg-kv"><div class="k">Version</div><div class="v">v178</div></div>
                     <div class="hg-kv"><div class="k">Platform</div><div class="v">PWA</div></div>
                 </div>
             </div>
@@ -4502,14 +4504,19 @@
         }
         function hgDisarmBack() {
             if (!(hgBackArmed || hgWatcher) || hgDisarmTimer || hgAnythingOpen()) return;
-            hgDisarmTimer = setTimeout(function () {
+            const step = function () {
                 hgDisarmTimer = 0;
+                // A user switch is under way (auth-ui: a guest signing in, a sign-out, another account): it may reload the page,
+                // and a history step taken meanwhile aborts that reload (the page then stays frozen, without its profile). The
+                // step waits until the switch is over; after a reload the new page removes the entry itself (below).
+                if (window.__hgTenantFrozen) { hgDisarmTimer = setTimeout(step, 250); return; }
                 if (hgAnythingOpen()) return;
                 hgUnwatch();
                 if (!hgBackArmed) return;
                 hgBackArmed = false;
                 hgStepOffOurEntry();
-            }, 80);
+            };
+            hgDisarmTimer = setTimeout(step, 80);
         }
         function hgTopWindow() {
             let top = null, z = -Infinity;
@@ -7206,9 +7213,11 @@
             return true;
         }
         function srLimitText(t) {
-            if (t.specMin != null && t.specMax != null) return t.specMin + '–' + t.specMax;
-            if (t.specMax != null) return '≤ ' + t.specMax;
-            if (t.specMin != null) return '≥ ' + t.specMin;   // e.g. a residual with a minimum only
+            // (a conductivity row: in the unit it shows, named when it isn't µS/cm)
+            const f = (v) => srCondLimShown(t, v), u = srIsCond(t) && srCondUnit() !== 'µS/cm' ? ' ' + srCondUnit() : '';
+            if (t.specMin != null && t.specMax != null) return f(t.specMin) + '–' + f(t.specMax) + u;
+            if (t.specMax != null) return '≤ ' + f(t.specMax) + u;
+            if (t.specMin != null) return '≥ ' + f(t.specMin) + u;   // e.g. a residual with a minimum only
             return '';
         }
         // Physical plausibility (NOT pass/fail) — catch obvious typos / OCR misreads (pH 74 for 7.4,
@@ -7240,7 +7249,7 @@
             if (!r.date) issues.push('a date');
             else if (new Date(r.date).getTime() > Date.now() + 3600000) warns.push('the visit date is in the future');
             (r.points || []).forEach(p => (p.tests || []).forEach(t => {
-                if (t.value !== '' && t.value != null && !srPlausible(t)) warns.push((t.name || t.code || 'A reading') + ' = ' + t.value + ' looks out of range');
+                if (t.value !== '' && t.value != null && !srPlausible(t)) warns.push((t.name || t.code || 'A reading') + ' = ' + (srIsCond(t) && isFinite(parseFloat(t.value)) ? srCondNum(parseFloat(t.value)) + ' ' + srCondUnit() : t.value) + ' looks out of range');   // (a conductivity: as typed, in the rows' unit)
             }));
             return { issues, warns };
         }
@@ -7257,6 +7266,7 @@
         function srEditLimit(rid, which, val) {
             const f = srFindRow(rid); if (!f) return;
             let v; if (val === '' || val == null) v = null; else { v = parseFloat(val); if (isNaN(v)) return; }
+            if (v != null && srIsCond(f.t)) v = +srRound4(v * SR_COND_TO_US[srCondUnit()]);   // typed in the row's unit, kept in µS/cm
             if (which === 'min') f.t.specMin = v; else f.t.specMax = v;
             f.t.custom = true; srSaveLimit(f.t.catId, f.t.specMin, f.t.specMax); srUpdateChip(rid);
         }
@@ -7308,6 +7318,50 @@
             f.p.tests = f.p.tests.filter(x => x.id !== rid); srRenderPoints(); srQueueAutosave();
         }
         function srSetVal(rid, v) { const f = srFindRow(rid); if (f) { f.t.value = v; srUpdateChip(rid); srRefreshDerived(f.p.id); } }
+        // Conductivity rows (stored in µS/cm, as the cycles chip, the PDF and Trends read them) are typed and shown in the unit
+        // the technician's meter reads: µS/cm, mS/m or mS/cm, remembered on this phone (Jaco, 2026-11-04: a mS/m reading typed
+        // into a µS/cm row was 10× too low). The value kept is always µS/cm; "= … µS/cm" says what it is.
+        const SR_COND_IDS = new Set(['x-syscond', 'x-mucond', 'x-feedc', 'x-permc', 'x-rejc']);
+        const SR_COND_TO_US = { 'µS/cm': 1, 'mS/m': 10, 'mS/cm': 1000 };
+        function srIsCond(t) { return !!t && SR_COND_IDS.has(t.catId || t.id) && (t.unit || 'µS/cm') === 'µS/cm'; }
+        function srCondUnit() { const u = LS.get('hadron_sr_cond_unit', 'µS/cm'); return Object.prototype.hasOwnProperty.call(SR_COND_TO_US, u) ? u : 'µS/cm'; }
+        const srRound4 = (x) => String(Math.round(x * 1e4) / 1e4);   // (no float tails: 1.1 × 1000)
+        // A value kept in µS/cm, in the unit the rows show, with all its digits (6 significant): typed back, what is shown
+        // keeps the value (12.34 µS/cm is 0.01234 mS/cm, not 0.0123)
+        function srCondNum(us) { const f = SR_COND_TO_US[srCondUnit()]; return f === 1 ? srRound4(us) : String(+(us / f).toPrecision(6)); }
+        function srCondShown(t) { if (t.value == null || t.value === '') return ''; const v = parseFloat(t.value); return isFinite(v) ? srCondNum(v) : String(t.value); }
+        function srCondStore(t, typed) { if (!srIsCond(t) || typed == null || typed === '') return typed; const v = parseFloat(typed); return isFinite(v) ? srRound4(v * SR_COND_TO_US[srCondUnit()]) : typed; }
+        function srCondLimShown(t, v) { return v == null ? '' : (srIsCond(t) ? srCondNum(v) : String(v)); }
+        // the value input's accessible name: the test and the unit it takes (not the unit twice: pH)
+        function srValLabel(t) { const u = srIsCond(t) ? srCondUnit() : String(t.unit || ''); return (t.name || 'Value') + (u && u.toLowerCase() !== String(t.name || '').toLowerCase() ? ', ' + u : ''); }
+        function srCondEqText(t) { return srCondUnit() !== 'µS/cm' && t.value !== '' && t.value != null ? '= ' + t.value + ' µS/cm' : ''; }
+        function srSetCondVal(rid, typed) {
+            const f = srFindRow(rid); if (!f) return;
+            srSetVal(rid, srCondStore(f.t, typed));
+            const eq = document.getElementById('sr_condeq_' + rid); if (eq) eq.textContent = srCondEqText(f.t);
+        }
+        function srCondPicker(t) {
+            const u = srCondUnit();
+            return '<select id="sr_cu_' + esc(t.id) + '" aria-label="' + esc('Unit for ' + (t.name || 'conductivity')) + '" onchange="event.stopPropagation(); srSetCondUnit(this.value)" style="font:inherit;font-size:12px;font-weight:400;min-height:24px;padding:2px 4px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);">' +
+                Object.keys(SR_COND_TO_US).map(k => '<option value="' + esc(k) + '"' + (k === u ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>' +
+                ' <span id="sr_condeq_' + esc(t.id) + '" style="color:var(--muted);font-weight:400;font-size:12px;">' + esc(srCondEqText(t)) + '</span>';
+        }
+        function srSetCondUnit(u) {
+            if (!Object.prototype.hasOwnProperty.call(SR_COND_TO_US, u)) return;
+            LS.set('hadron_sr_cond_unit', u);
+            // every conductivity row now shows and takes the new unit; the values kept don't change
+            sr_points.forEach(p => (p.tests || []).forEach(t => {
+                if (!srIsCond(t)) return;
+                const inp = document.getElementById('sr_val_' + t.id); if (inp) { inp.value = srCondShown(t); inp.setAttribute('aria-label', srValLabel(t)); }
+                const sel = document.getElementById('sr_cu_' + t.id); if (sel && sel.value !== u) sel.value = u;
+                const sp = document.getElementById('sr_spark_' + t.id); if (sp) sp.title = srSparkTitle(String(sp.getAttribute('data-us') || '').split(',').map(Number), true);
+                const eq = document.getElementById('sr_condeq_' + t.id); if (eq) eq.textContent = srCondEqText(t);
+                const w = document.getElementById('sr_was_' + t.id); if (w) w.innerHTML = srWasHtml(t);
+                const lmin = document.getElementById('sr_lmin_' + t.id), lmax = document.getElementById('sr_lmax_' + t.id);
+                if (lmin) lmin.value = srCondLimShown(t, t.specMin); if (lmax) lmax.value = srCondLimShown(t, t.specMax);
+                srUpdateChip(t.id);
+            }));
+        }
 
         // ── System packs & derived control metrics ──
         // Load a curated test set for a water system (tower / boiler / RO / potable)
@@ -7406,7 +7460,9 @@
             out.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
             return out.slice(-(limit || 6));
         }
-        function srSparkline(hist) {
+        // (a conductivity row's past readings: in the rows' unit, as its value)
+        function srSparkTitle(vals, cond) { return 'Last ' + vals.length + ' readings at this point: ' + (cond ? vals.map(srCondNum).join(', ') + ' ' + srCondUnit() : vals.join(', ')); }
+        function srSparkline(hist, cond, rid) {
             if (!hist || hist.length < 2) return '';
             const vals = hist.map(h => h.value), n = vals.length;
             const min = Math.min.apply(null, vals), max = Math.max.apply(null, vals), range = (max - min) || 1;
@@ -7418,16 +7474,16 @@
             }).join(' ');
             const last = vals[n - 1], prev = vals[n - 2];
             const dir = last > prev ? '▲' : (last < prev ? '▼' : '▬');
-            return `<span title="Last ${n} readings at this point: ${esc(vals.join(', '))}" style="display:inline-flex;align-items:center;gap:3px;">`
+            return `<span${cond ? ` id="sr_spark_${esc(rid)}" data-us="${esc(vals.join(','))}"` : ''} title="${esc(srSparkTitle(vals, cond))}" style="display:inline-flex;align-items:center;gap:3px;">`
                 + `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible;"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`
                 + `<span style="font-size:10px;color:var(--muted);">${dir}</span></span>`;
         }
         function srTestRowHtml(t, p, sid, reports) {
-            const spark = srSparkline(srParamHistory(reports, sid, p ? p.name : '', t.catId, sr_reportId, 6));
+            const spark = srSparkline(srParamHistory(reports, sid, p ? p.name : '', t.catId, sr_reportId, 6), srIsCond(t), t.id);
             return `
-                <div style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft);">
+                <div class="sr-trow" style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft);">
                     <div style="min-width:0;">
-                        <div style="font-weight:600;font-size:14px;color:var(--text);">${esc(t.name)} <span style="color:var(--muted);font-weight:400;">${esc(t.unit || '')}</span></div>
+                        <div style="font-weight:600;font-size:14px;color:var(--text);">${esc(t.name)} ${srIsCond(t) ? srCondPicker(t) : `<span style="color:var(--muted);font-weight:400;">${esc(t.unit || '')}</span>`}</div>
                         <div style="margin-top:3px;display:flex;align-items:center;gap:10px;">
                             <span id="sr_chip_${esc(t.id)}">${srChip(t)}</span>
                             <button type="button" onclick="srToggleLimitEditor('${escJs(t.id)}')" title="Set your own pass/fail limit" style="border:none;background:transparent;color:var(--accent-ink);font-size:12px;cursor:pointer;padding:0;">✎ limit</button>
@@ -7436,14 +7492,14 @@
                         <div id="sr_was_${esc(t.id)}">${srWasHtml(t)}</div>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;">
-                        <input type="number" step="any" inputmode="decimal" value="${esc(t.value == null ? '' : t.value)}" oninput="srSetVal('${escJs(t.id)}', this.value)" placeholder="value" style="width:86px;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:var(--surface);color:var(--text);">
+                        <input id="sr_val_${esc(t.id)}" aria-label="${esc(srValLabel(t))}" type="number" step="any" inputmode="decimal" value="${esc(srIsCond(t) ? srCondShown(t) : (t.value == null ? '' : t.value))}" oninput="${srIsCond(t) ? 'srSetCondVal' : 'srSetVal'}('${escJs(t.id)}', this.value)" placeholder="value" style="width:86px;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:var(--surface);color:var(--text);">
                         <button type="button" title="Read value from a photo" onclick="srOcrPhoto('${escJs(t.id)}')" style="border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;width:38px;height:38px;font-size:16px;cursor:pointer;">📷</button>
                         <button type="button" title="Remove test" onclick="srRemoveTest('${escJs(t.id)}')" style="border:none;background:transparent;color:var(--danger);font-size:20px;cursor:pointer;width:24px;">×</button>
                     </div>
                     <div id="sr_lim_${esc(t.id)}" style="display:none;grid-column:1/-1;margin-top:8px;padding:9px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-size:13px;align-items:center;gap:8px;flex-wrap:wrap;">
                         <span style="color:var(--muted);">Pass range —</span>
-                        <label style="display:flex;align-items:center;gap:5px;color:var(--text);">min <input type="number" step="any" inputmode="decimal" value="${esc(t.specMin == null ? '' : t.specMin)}" oninput="srEditLimit('${escJs(t.id)}','min',this.value)" placeholder="—" style="width:72px;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--bg-soft);color:var(--text);"></label>
-                        <label style="display:flex;align-items:center;gap:5px;color:var(--text);">max <input type="number" step="any" inputmode="decimal" value="${esc(t.specMax == null ? '' : t.specMax)}" oninput="srEditLimit('${escJs(t.id)}','max',this.value)" placeholder="—" style="width:72px;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--bg-soft);color:var(--text);"></label>
+                        <label style="display:flex;align-items:center;gap:5px;color:var(--text);">min <input id="sr_lmin_${esc(t.id)}" type="number" step="any" inputmode="decimal" value="${esc(srCondLimShown(t, t.specMin))}" oninput="srEditLimit('${escJs(t.id)}','min',this.value)" placeholder="—" style="width:72px;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--bg-soft);color:var(--text);"></label>
+                        <label style="display:flex;align-items:center;gap:5px;color:var(--text);">max <input id="sr_lmax_${esc(t.id)}" type="number" step="any" inputmode="decimal" value="${esc(srCondLimShown(t, t.specMax))}" oninput="srEditLimit('${escJs(t.id)}','max',this.value)" placeholder="—" style="width:72px;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--bg-soft);color:var(--text);"></label>
                         <button type="button" onclick="srResetLimitRow('${escJs(t.id)}')" style="border:1px solid var(--border);background:var(--bg-soft);color:var(--text);border-radius:6px;padding:6px 11px;cursor:pointer;font-size:12px;">Reset to default</button>
                     </div>
                     ${srSafeImg(t.photo) ? `<div style="grid-column:1/-1;"><img src="${srSafeImg(t.photo)}" style="height:50px;border-radius:6px;border:1px solid var(--border);"></div>` : ''}
@@ -7615,7 +7671,7 @@
                 const w = await srGetWorker();
                 const out = await w.recognize(proc);
                 const num = srExtractNumber(out.data.text), conf = Math.round(out.data.confidence || 0);
-                if (num != null) { t.value = num; srRenderPoints(); showToast('Read “' + num + '”' + (conf ? ' · ' + conf + '%' : '') + ' — check it'); }
+                if (num != null) { t.value = srIsCond(t) ? srCondStore(t, String(num)) : num; srRenderPoints();   /* (a conductivity read off the meter is in the meter's unit) */ showToast('Read “' + num + '”' + (conf ? ' · ' + conf + '%' : '') + ' — check it'); }
                 else { srRenderPoints(); showToast('No number found — retake tighter, or type it'); }
             } catch (e) {
                 srRenderPoints();
@@ -8125,7 +8181,8 @@
             return b === '' ? '—' : b;
         }
         function srWasHtml(t) {
-            const w = srWasOf(t); if (w == null) return '';
+            const w0 = srWasOf(t); if (w0 == null) return '';
+            const w = srIsCond(t) && srCondUnit() !== 'µS/cm' && isFinite(parseFloat(w0)) ? srCondNum(parseFloat(w0)) + ' ' + srCondUnit() : w0;   // (in the unit the row shows)
             const why = sr_amends ? 'Changed in this amendment: in ' + (sr_amends.reportNo || 'the report it corrects') + ' it was ' + w : 'Changed after the report was first saved: it was ' + w;
             // the pen in the warning gold (an icon: 3:1 is enough); the words in the muted ink, readable in both themes (4.5:1)
             return '<span title="' + esc(why) + '" style="color:var(--muted);font-size:12px;font-weight:600;"><span aria-hidden="true" style="color:var(--warn-ink);">✎</span> edited · was ' + esc(w) + '</span>';

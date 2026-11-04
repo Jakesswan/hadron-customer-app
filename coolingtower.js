@@ -741,42 +741,62 @@
     if (typeof openWindow !== 'function') return;
     if (typeof window.hgGuestAsk === 'function' && window.hgGuestAsk('report')) return;   // a guest: an account first (one question, not two)
     var readings = [
-      { id: 't-ph', value: readF('ct_idx_ph') },
-      { id: 'x-temp', value: readF('ct_idx_t', 'tempAbs') },
       { id: 'x-orp', value: readF('ct_orp') },
       { id: 'x-fhal', value: readF('ct_dpdF') },   // free halogen: its own row (chlorine or bromine, as Cl₂), not SANS free chlorine
       { id: 'x-thal', value: readF('ct_dpdT') }
+    ];
+    // What may come from a lab certificate rather than this visit: the ion balance's conductivity, and with it the LSI's pH and
+    // temperature (Jaco, 2026-11-04: covered by the same question)
+    var lsi = [
+      { id: 't-ph', value: readF('ct_idx_ph') },
+      { id: 'x-temp', value: readF('ct_idx_t', 'tempAbs') }
     ];
     var cond = [
       { id: 'x-syscond', value: condUS('ct_ion_cond_r') },   // the ion-balance table's recirc conductivity
       { id: 'x-mucond', value: condUS('ct_ion_cond_m') }
     ];
-    var send = function (withCond) {
+    var hasCond = cond.some(function (c) { return c.value != null; });
+    var words = function (a) { return a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+    var lab = [];   // what "Leave them out" leaves out, as said: the conductivity readings there are, and the pH and temperature
+    if (cond[0].value != null && cond[1].value != null) lab.push('system and make-up conductivity');
+    else if (cond[0].value != null) lab.push('system conductivity');
+    else if (cond[1].value != null) lab.push('make-up conductivity');
+    if (lsi[0].value != null) lab.push('pH');
+    if (lsi[1].value != null) lab.push('temperature');
+    var labWords = words(lab);
+    var many = cond.concat(lsi).filter(function (x) { return x.value != null; }).length > 1;   // readings, not words (system and make-up: two)
+    // what goes in either way: the field readings there are
+    var field = [];
+    if (readings[1].value != null) field.push('free halogen');
+    if (readings[2].value != null) field.push('total halogen');
+    if (readings[0].value != null) field.push('ORP');
+    var either = field.length ? ' ' + words(field).charAt(0).toUpperCase() + words(field).slice(1) + (field.length === 1 ? ' goes' : ' go') + ' in either way.' : '';
+    var send = function (withLab) {
       openWindow('servicereport');
       Promise.resolve(typeof newServiceReport === 'function' ? newServiceReport() : null).catch(function () {}).then(function () {
-        var r = typeof window.hgSrAddReadings === 'function' ? window.hgSrAddReadings(withCond ? readings.concat(cond) : readings, 'Cooling Tower') : null;
+        var r = typeof window.hgSrAddReadings === 'function' ? window.hgSrAddReadings(withLab ? lsi.concat(readings, cond) : readings, 'Cooling Tower') : null;
         var msg = r && r.message ? r.message : 'New service report: no readings to add yet';
         // a converted conductivity is named, so a reading typed with the wrong unit picked doesn't slip in unnoticed
-        var conv = withCond && COND_UNIT !== 'µS/cm' && r && r.added && (readF('ct_ion_cond_r', 'conc') != null || readF('ct_ion_cond_m', 'conc') != null);
+        var conv = withLab && COND_UNIT !== 'µS/cm' && r && r.added && (readF('ct_ion_cond_r', 'conc') != null || readF('ct_ion_cond_m', 'conc') != null);
         if (conv) msg += ' · conductivity typed in ' + COND_UNIT + ', recorded in µS/cm';
-        if (!withCond && hasCond) msg += ' · conductivity left out (not measured today)';
-        if (typeof showToast === 'function') showToast(msg, conv || (!withCond && hasCond) ? 5000 : 3500);
+        if (!withLab) msg += ' · ' + labWords + ' left out (not measured today)';
+        if (typeof showToast === 'function') showToast(msg, conv || !withLab ? 5000 : 3500);
       });
     };
-    var hasCond = cond.some(function (c) { return c.value != null; });
-    if (!hasCond) { send(false); return; }
-    // Measured today? The ion balance can be worked from an earlier sample or a lab certificate: then its conductivity isn't a
-    // reading of this visit, and stays out of the report (Jaco, 2026-10-09: asked each time). The rest goes either way.
-    var later = function (withCond) { return function () { setTimeout(function () { send(withCond); }, 0); }; };   // (after the sheet has closed)
+    if (!hasCond) { send(true); return; }   // no conductivity: no question (pH and temperature go in, as before)
+    // Measured today? The ion balance can be worked from an earlier sample or a lab certificate: then its conductivity, and the
+    // pH and temperature with it, aren't readings of this visit, and stay out of the report (asked each time). Free and total
+    // halogen and ORP go in either way.
+    var later = function (withLab) { return function () { setTimeout(function () { send(withLab); }, 0); }; };   // (after the sheet has closed)
     if (window.hgSheet && typeof window.hgSheet.open === 'function') {
       window.hgSheet.open({
-        title: 'Conductivity measured today?',
-        body: '<p>The system and make-up conductivity from the ion balance go into today’s visit report as readings. If they come from an earlier sample or a lab certificate, leave them out.</p>',
+        title: 'Measured today?',
+        body: '<p>The ' + labWords + ' ' + (many ? 'go' : 'goes') + ' into today’s visit report as ' + (many ? 'readings' : 'a reading') + '. If ' + (many ? 'they come' : 'it comes') + ' from an earlier sample or a lab certificate, leave ' + (many ? 'them' : 'it') + ' out.' + either + '</p>',
         actions: [{ label: 'Measured today', kind: 'primary', onClick: later(true) },
-                  { label: 'Leave them out', kind: 'secondary', onClick: later(false) },
+                  { label: many ? 'Leave them out' : 'Leave it out', kind: 'secondary', onClick: later(false) },
                   { label: 'Cancel', kind: 'plain', focus: true }]
       });
-    } else send(window.confirm('Was the conductivity measured today?\n\nOK: it goes into the visit report.\nCancel: it stays out.'));
+    } else send(window.confirm('Measured today: the ' + labWords + '?\n\nOK: into the visit report.\nCancel: left out.'));
   }
 
   /* ---------- mount ---------- */

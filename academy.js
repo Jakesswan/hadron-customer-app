@@ -191,7 +191,7 @@
      phone's partial progress before seeing the cloud's would overwrite another device's
      record); a failed pull is retried when the connection returns or before the next push.
      No pushes while sign-out / a user switch is clearing the phone. */
-  const SYNC = { orgId: null, userId: null, pushTimer: null, pulled: false, pulling: false };
+  const SYNC = { orgId: null, userId: null, pushTimer: null, pulled: false, pulling: false, waitTimer: null };
   function syncId() { return SYNC.userId + ':' + SYNC.orgId; }
 
   function mergeProgress(localP, cloudP) {
@@ -213,6 +213,13 @@
 
   function academySyncPull() {
     if (!SYNC.userId || !SYNC.orgId || !window.HG_SUPA || SYNC.pulling) return;
+    // This account's own data on this phone is still to be put back (auth-ui.js hgRestorePending, after a sign-in from guest
+    // use or another account; it reloads the page when it puts anything back). Its Academy progress, if it has one here, wins
+    // over a guest's carried progress (settleCarry), so not before then: settling the carry here first merged the guest's
+    // progress into the account's, and sent it up as the account's record.
+    let restoring = false;
+    try { restoring = localStorage.getItem('hg-restore-pending') === SYNC.userId; } catch (_) {}
+    if (restoring) { if (!SYNC.waitTimer) SYNC.waitTimer = setTimeout(function () { SYNC.waitTimer = null; academySyncPull(); }, 1000); return; }
     const id = syncId();
     SYNC.pulling = true;
     // A direct read: unlike HG_DB.get() (which answers null on a failed read too) it tells
@@ -265,6 +272,7 @@
   document.addEventListener('hg:auth:changed', function (e) {
     if (!e.detail || !e.detail.session) {   // signed out
       if (SYNC.pushTimer) { clearTimeout(SYNC.pushTimer); SYNC.pushTimer = null; }
+      if (SYNC.waitTimer) { clearTimeout(SYNC.waitTimer); SYNC.waitTimer = null; }
       SYNC.orgId = null; SYNC.userId = null; SYNC.pulled = false;
     }
   });

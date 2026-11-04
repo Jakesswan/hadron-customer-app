@@ -310,12 +310,15 @@
   const GUEST_KEY = 'hg-guest';
   function isGuest() { try { return localStorage.getItem(GUEST_KEY) === '1'; } catch (_) { return false; } }
   // A guest who signs in keeps what they did as a guest wherever the account has nothing of its own yet (Jaco, 2026-10-09):
-  // Academy progress and the calculators' settings. hgEnsureUser keeps those keys through the user switch and records them
+  // Academy progress and the calculators' unit choices. Not their engineering factors (evaporation factor, drift, targets,
+  // limits): on a shared phone they'd be someone else's (Jaco, 2026-11-04). hgEnsureUser keeps those keys through the user switch and records them
   // here (hg-guest-carry: a device marker, which the switch doesn't clear); hgRestorePending puts the account's own value
   // back wherever its data on this phone has one, and academy.js gives way to the account's Academy record in the cloud.
   // Only for the account signed in straight from the guest session, and only for a week.
-  const GUEST_CARRY_KEYS = ['hadron_academy_progress', 'hadron_ct_settings', 'hadron_ct_units', 'hadron_ct_cond_unit',
-    'hadron_boiler_settings', 'hadron_boiler_units', 'hadron_softener_settings', 'hadron_softener_units'];
+  const GUEST_CARRY_KEYS = ['hadron_academy_progress', 'hadron_ct_units', 'hadron_ct_cond_unit', 'hadron_boiler_units', 'hadron_softener_units'];
+  // What a mark made by v176–v177 can still name (the engineering factors carried then): such a mark stays valid, so the
+  // account's own values on this phone still win at the restore; the carried factors themselves go (the defaults), as now.
+  const LEGACY_CARRY_KEYS = ['hadron_ct_settings', 'hadron_boiler_settings', 'hadron_softener_settings'];
   const CARRY_MARK = 'hg-guest-carry', CARRY_MAX_AGE = 7 * 864e5;
   let guestLeaving = false;   // this page was a guest's when it signed in (leaveGuest, then hgEnsureUser)
   function dropCarry() { try { localStorage.removeItem(CARRY_MARK); } catch (_) {} }
@@ -323,7 +326,7 @@
     let m = null;
     try { m = JSON.parse(localStorage.getItem(CARRY_MARK) || 'null'); } catch (_) {}
     // (only ever the carried keys: a mark naming any other key would remove that live key in settleCarry)
-    if (!m || typeof m !== 'object' || typeof m.uid !== 'string' || !Array.isArray(m.keys) || !m.keys.every(function (k) { return GUEST_CARRY_KEYS.indexOf(k) !== -1; }) ||
+    if (!m || typeof m !== 'object' || typeof m.uid !== 'string' || !Array.isArray(m.keys) || !m.keys.every(function (k) { return GUEST_CARRY_KEYS.indexOf(k) !== -1 || LEGACY_CARRY_KEYS.indexOf(k) !== -1; }) ||
         !(Date.now() - (+m.t || 0) < CARRY_MAX_AGE)) { if (m !== null) dropCarry(); return null; }
     return m;
   }
@@ -341,7 +344,7 @@
     const left = [];
     m.keys.forEach(function (k) {
       const v = data ? data[k] : undefined;
-      if (typeof v === 'string' && !EMPTY_VALUES.has(v)) { try { localStorage.removeItem(k); } catch (_) {} }
+      if (LEGACY_CARRY_KEYS.indexOf(k) !== -1 || (typeof v === 'string' && !EMPTY_VALUES.has(v))) { try { localStorage.removeItem(k); } catch (_) {} }
       else if (k === 'hadron_academy_progress') left.push(k);
     });
     carryKeep(m, left);
@@ -465,6 +468,10 @@
   // amendment corrects it), a removed one stays removed, only an owner removes one, it is kept on record.
   const SR_KEPT = /^(A submitted service report|A removed service report|Only the account owner can remove a submitted service report)/;
   const isSrKept = function (it) { return it.table === 'service_reports' && it.code === '42501' && SR_KEPT.test(String(it.reason || '')); };
+  // A lab result migration 0021 refuses (the sample already has a result for that test; an operator adding one already
+  // reviewed or authorised): told in the server's words too, with what to do (lims-sync drops this phone's copy).
+  const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
+  const isLabKept = function (it) { return it.table === 'sample_results' && it.code === '42501' && LAB_KEPT.test(String(it.reason || '')); };
   function rejectedContent(n, items) {
     const one = n === 1;
     const kinds = [];
@@ -472,7 +479,7 @@
       const w = RECORD_WORDS[it.table] || (/^lims_/.test(it.table || '') ? 'LIMS record' : 'Record');
       if (kinds.indexOf(w) < 0) kinds.push(w);
     });
-    const kept = items.filter(isSrKept), rest = items.filter(function (it) { return !isSrKept(it); });
+    const kept = items.filter(function (it) { return isSrKept(it) || isLabKept(it); }), rest = items.filter(function (it) { return !isSrKept(it) && !isLabKept(it); });
     const all = function (f) { return items.length > 0 && items.every(f); };
     const allRest = function (f) { return rest.length > 0 && rest.every(f); };
     const unreached = all(isUnreached), denied = allRest(isDenied), deletes = allRest(function (it) { return it.kind === 'delete'; });
@@ -489,7 +496,11 @@
     const said = [];
     kept.forEach(function (it) { const r = String(it.reason).trim(); if (said.indexOf(r) < 0) said.push(r); });
     const keptWhy = said.join(' ') + (kept.some(function (it) { return /^A submitted service report can/.test(String(it.reason)); })
-      ? ' To correct a submitted report, open it and tap “✎ Amend this report”.' : '');
+      ? ' To correct a submitted report, open it and tap “✎ Amend this report”.' : '')
+      + (kept.some(function (it) { return isLabKept(it) && /^This sample already has/.test(String(it.reason)); })
+      ? ' This phone now shows the result that is there; an owner can change or reject it.' : '')
+      + (kept.some(function (it) { return isLabKept(it) && /^An operator can't add/.test(String(it.reason)); })
+      ? ' Only an owner can review or authorise a result. This phone now shows what the server has; a result that isn’t there can be entered again, for an owner to review.' : '');
     return {
       title: one ? 'A change wasn’t saved' : n + ' changes weren’t saved',
       body: '<div class="hg-sheet-note danger"><span aria-hidden="true">⚠</span><span>' + escH(msg) + '</span></div>' +
@@ -1517,7 +1528,7 @@
       clearPending();
       // Reload only if something was put back (modules read their data at start-up). Nothing new
       // (already live) means no reload, so a stash that can't be deleted can never cause a loop.
-      if (wrote > 0) { try { location.reload(); } catch (_) {} return true; }
+      if (wrote > 0) { window.__hgTenantFrozen = true; window.__hgSuppressQueuePersist = true; try { location.reload(); } catch (_) {} return true; }
       return false;
     })().finally(function () { _restoreRun = null; });
     return _restoreRun;
