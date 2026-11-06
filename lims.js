@@ -175,15 +175,31 @@
   // lands), so treat an unresolved role as NON-owner — matching the home-screen .owner-only gate
   // and closing that reveal-before-profile race; in local/dev mode (no cloud, profile never loads)
   // stay permissive so the sole local user isn't locked out.
+  function limsAppRole() {
+    return (window.HG_PROFILE && window.HG_PROFILE.role)
+        || (document.body && document.body.dataset && document.body.dataset.role) || '';   // (an offline start: the last known role)
+  }
   function limsCanManageClients() {
     try {
-      const r = (window.HG_PROFILE && window.HG_PROFILE.role)
-             || (document.body && document.body.dataset && document.body.dataset.role) || '';
+      const r = limsAppRole();
       if (r) return r === 'admin' || r === 'customer_admin';
       return !(window.HG_AUTH && window.HG_AUTH.configured);   // cloud + unresolved role → strict; local → permissive
     } catch (_) { return true; }
   }
   window.limsCanManageClients = limsCanManageClients;
+  // A lab result's next steps are the owner's too, by the same rule and the server's (0010: an operator may add rows, not change
+  // them; 0021): sending one for review, reviewing, authorising, changing a saved one, moving a sample on. This goes by the
+  // account's app role, never by the LIMS user: every signed-in user is a LIMS "admin" (ensureCurrentUser), and "Switch user"
+  // only changes who signs.
+  const limsCanSignOff = limsCanManageClients;
+  // Adding a result: an owner or an operator, not a viewer (0010). Unresolved role: as above.
+  function limsCanAddResult() {
+    try {
+      const r = limsAppRole();
+      if (r) return r === 'admin' || r === 'customer_admin' || r === 'operator';
+      return !(window.HG_AUTH && window.HG_AUTH.configured);
+    } catch (_) { return true; }
+  }
 
   function breadcrumb(path) {
     // path: array of {label, view, params}
@@ -198,21 +214,45 @@
   // Tiny localiser for chrome — falls back to English when t() unavailable
   const tt = (k, en) => { if (typeof window.t !== 'function') return en; const v = window.t(k); return (v && v !== k) ? v : en; };
 
-  // Re-render the current view (used when user switches UI language)
   // Exposed for the cloud-sync layer (lims-sync.js).
   window.HG_LIMS_DB    = DB;
   window.HG_LIMS_STORES = STORES;
 
+  // Is someone working in this view? A form, something here with focus, or a field that differs from how it was drawn.
+  function limsInUse(root) {
+    if (/-form$|-new$/.test(S.view)) return true;
+    const a = document.activeElement;
+    if (a && a !== root && root.contains(a)) return true;
+    return [...root.querySelectorAll('input, textarea, select')].some(function (c) {
+      if (c.tagName === 'SELECT') { const d = [...c.options].findIndex(function (o) { return o.defaultSelected; }); return c.selectedIndex !== (d < 0 ? 0 : d); }
+      if (c.type === 'checkbox' || c.type === 'radio') return c.checked !== c.defaultChecked;
+      return c.value !== c.defaultValue;
+    });
+  }
+  // Draw the open view again for new data (lims-sync: a pull, a realtime row, a refusal) or a new language: once for a burst of rows,
+  // at the same place on the page, and never over someone's work (that view shows the new data when it is next drawn).
+  let redrawTimer = 0, redrawing = false;
   window.limsRerender = function() {
-    const root = document.getElementById('limsRoot');
-    if (root && root.children.length) render();
+    if (redrawTimer) return;
+    redrawTimer = setTimeout(function () {
+      redrawTimer = 0;
+      if (redrawing) { window.limsRerender(); return; }   // (it may have read the data before this row: once more after it)
+      const root = document.getElementById('limsShell'), win = document.getElementById('window-lims');
+      if (!S.db || window.__hgTenantFrozen) return;   // signing out: the data is going
+      if (!root || !root.children.length || !win || !win.classList.contains('active') || limsInUse(root)) return;
+      redrawing = true;
+      const done = function () { redrawing = false; };
+      render(undefined, true).then(done, done);
+    }, 250);
   };
 
+  const limsBox = () => { const r = document.getElementById('limsShell'); return (r && r.parentElement) || r; };   // what scrolls
   window.limsGo = function(view, params) {
-    S.stack.push({ view: S.view, params: S.params });
+    const box = limsBox();
+    S.stack.push({ view: S.view, params: S.params, y: box ? box.scrollTop : 0 });
     S.view = view;
     S.params = params || {};
-    render();
+    render(0);
   };
   window.limsBack = function() {
     if (S.view === 'hub') {
@@ -224,9 +264,9 @@
       const prev = S.stack.pop();
       S.view = prev.view;
       S.params = prev.params;
-      render();
+      render(prev.y || 0);
     } else {
-      S.view = 'hub'; S.params = {}; render();
+      S.view = 'hub'; S.params = {}; render(0);
     }
   };
 
@@ -358,14 +398,18 @@
 
     // The LIMS "current user" is the signed-in app profile — never a demo user.
     // Registered as the sole local 'users' record so name/role lookups resolve.
-    async ensureCurrentUser() {
-      if (S.currentUser && S.currentUser.id) return;
+    async ensureCurrentUser(again) {
+      if (!again && S.currentUser && S.currentUser.id) return;
       const p = (typeof window !== 'undefined' && window.HG_PROFILE) ? window.HG_PROFILE : {};
-      const name = p.full_name || p.email || 'Me';
+      // No profile yet (an offline start, a slow one): the session's user id, and their record on this phone if they have one. A
+      // result, a review or a certificate is signed by a person, not by "Me" with the id every such start shares.
+      let lastUid = null; try { lastUid = localStorage.getItem('hg-last-uid'); } catch (_) {}
+      const known = (!p.id && lastUid) ? await DB.get('users', lastUid) : null;
+      const name = p.full_name || p.email || (known && known.name) || 'Me';
       const user = {
-        id: p.id || 'self',
+        id: p.id || lastUid || 'self',
         name: name,
-        role: 'admin',                 // signed-in tenant user has full LIMS rights
+        role: 'admin',                 // LIMS's own role (who signs); what the account may do goes by its app role (limsCanSignOff)
         email: p.email || '',
         active: true,
         signature: (name.match(/\b\w/g) || []).join('').slice(0, 3).toUpperCase()
@@ -373,7 +417,8 @@
       S.currentUser = user;
       // On this phone only: lims-sync's start-up push uploads it if the server doesn't have it, and leaves it
       // alone if an admin deleted it (it was re-sent, or refused for an operator, every session).
-      try { if (!(await DB.get('users', user.id))) await DB.putLocal('users', user); } catch (_) {}
+      // (No profile and no record here: none is kept yet, or "Me" would go up as this person's name. The next start with a profile adds it.)
+      try { const had = await DB.get('users', user.id); if (p.id ? (!had || had.name === 'Me') : (!had && !lastUid)) await DB.putLocal('users', user); } catch (_) {}
     },
 
     // One-time removal of the OLD demo dataset on devices seeded before go-live.
@@ -466,10 +511,44 @@
     new MutationObserver(function () { wrapTables(shell); }).observe(shell, { childList: true, subtree: true });
   })();
 
-  async function render() {
-    const root = document.getElementById('limsShell');
-    if (!root) return;
-    root.scrollTop = 0;
+  // One draw at a time: each reads the data and then writes the view, so a redraw for new data still reading mustn't land after, and
+  // over, the view someone has just moved to.
+  let drawing = Promise.resolve();
+  function render(at, background) {
+    const next = function () { return Promise.race([draw(at, background), new Promise(function (r) { setTimeout(r, 8000); })]); };
+    drawing = drawing.then(next, next);
+    return drawing;
+  }
+  // A view is built aside and put on the screen at the end. A background redraw goes up only if it changed something and nobody has
+  // started working meanwhile; the rows may then have moved, so a sign-off tap in the next moment is held back (limsJustMoved).
+  // painted: the view as drawn, before wrapTables and emoji.js touch the live copy.
+  let movedAt = 0, painted = null, drawSeq = 0;
+  function paint(shell, next, box, background) {
+    const html = next.innerHTML;
+    if (background && (html === painted || limsInUse(shell))) return;
+    const y = box.scrollTop, lefts = [...shell.querySelectorAll('.lims-table-wrap')].map(function (w) { return w.scrollLeft; });
+    shell.replaceChildren(...next.childNodes);
+    painted = html;
+    if (!background) return;
+    wrapTables(shell);
+    [...shell.querySelectorAll('.lims-table-wrap')].forEach(function (w, i) { if (lefts[i]) w.scrollLeft = lefts[i]; });
+    box.scrollTop = y;
+    movedAt = Date.now();
+  }
+  function limsJustMoved() {
+    if (Date.now() - movedAt > 800) return false;
+    toast('This list just changed. Check it and tap again.', 'warn');
+    return true;
+  }
+  async function draw(at, background) {
+    const shell = document.getElementById('limsShell');
+    if (!shell) return;
+    const box = shell.parentElement || shell;   // what scrolls: the window's content, not the shell
+    const view = S.view;
+    const direct = /-form$|-new$/.test(view);   // a form's code reaches its fields by id as it is drawn
+    if (background && direct) return;   // (a form opened while this waited: never over it)
+    const seq = ++drawSeq;
+    const root = direct ? shell : document.createElement('div');
     const title = document.getElementById('limsWinTitle');
     const mod = MODULES.find(m => m.key === S.view);
     title.textContent = mod ? ('LIMS · ' + mod.label) : 'LIMS';
@@ -508,11 +587,15 @@
         case 'client-form':     return await renderClientForm(root);
         case 'person-form':     return await renderPersonForm(root);
         case 'admin':       return await renderAdmin(root);
-        default: S.view = 'hub'; return render();
+        default: S.view = 'hub'; return await draw(at, background);
       }
     } catch (err) {
       root.innerHTML = `<div class="lims-empty">❌ ${esc(err.message)}</div>`;
       console.error(err);
+    } finally {
+      if (direct) painted = null;
+      else if (view === S.view && seq === drawSeq) paint(shell, root, box, background);   // (moved on, or timed out and overtaken: the newer draw shows)
+      if (!background && at != null) box.scrollTop = at;
     }
   }
 
@@ -741,7 +824,7 @@
         <span class="lims-badge-row">${chip(s.status,statusChipClass(s.status))} ${chip(s.priority, s.priority==='urgent'?'fail':'neutral')}</span>
         <div style="flex:1"></div>
         <button class="lims-btn" onclick="limsSampleAddCustody('${escJs(s.id)}')">+ Custody event</button>
-        <button class="lims-btn" onclick="limsSampleAdvance('${escJs(s.id)}')">⏩ Advance status</button>
+        ${limsCanSignOff() ? `<button class="lims-btn" onclick="limsSampleAdvance('${escJs(s.id)}')">⏩ Advance status</button>` : ''}
         <button class="lims-btn primary" onclick="limsSampleGenerateCOA('${escJs(s.id)}')">📄 Generate COA</button>
       </div>
 
@@ -894,6 +977,8 @@
   };
 
   window.limsSampleAdvance = async function(id) {
+    if (!limsCanSignOff()) { toast('Only an owner can move a sample on', 'warn'); return; }
+    if (limsJustMoved()) return;
     const s = await DB.get('samples', id);
     const flow = ['received','in-progress','under-review','authorised','released'];
     const i = flow.indexOf(s.status);
@@ -1201,6 +1286,7 @@
     const sampleMap = Object.fromEntries(samples.map(s=>[s.id,s]));
     const testMap = Object.fromEntries(tests.map(t=>[t.id,t]));
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
+    const owner = limsCanSignOff(), canAdd = limsCanAddResult();
 
     let list = results.slice();
     const f = S.params.filter;
@@ -1217,7 +1303,7 @@
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Results',view:'results'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">${entryForSample?'Results entry — '+esc(entryForSample.barcode):'Results'} <span class="lims-count">${list.length}</span></h2>
+        <h2 class="lims-title">${entryForSample?(canAdd&&(owner||!limsSampleClosed(entryForSample))?'Results entry — ':'Results — ')+esc(entryForSample.barcode):'Results'} <span class="lims-count">${list.length}</span></h2>
         <div style="flex:1"></div>
         <button class="lims-btn ${!f?'primary':''}" onclick="limsGo('results')">All</button>
         <button class="lims-btn ${f==='entered'?'primary':''}" onclick="limsGo('results',{filter:'entered'})">Entered</button>
@@ -1242,9 +1328,10 @@
             <td>${esc(userMap[r.reviewer]||'—')}</td>
             <td>${esc(userMap[r.authoriser]||'—')}</td>
             <td>
-              ${r.status==='entered'?`<button class="lims-btn" onclick="limsResultSubmit('${escJs(r.id)}')">Submit</button>`:''}
-              ${r.status==='pending-review'?`<button class="lims-btn" onclick="limsResultReview('${escJs(r.id)}',true)">✓ Review</button>`:''}
-              ${r.status==='reviewed'?`<button class="lims-btn primary" onclick="limsResultAuthorise('${escJs(r.id)}')">🔒 Authorise</button>`:''}
+              ${owner && r.status==='entered'?`<button class="lims-btn" onclick="limsResultSubmit('${escJs(r.id)}')">Submit</button>`:''}
+              ${owner && r.status==='pending-review'?`<button class="lims-btn" onclick="limsResultReview('${escJs(r.id)}',true)">✓ Review</button>`:''}
+              ${owner && r.status==='reviewed'?`<button class="lims-btn primary" onclick="limsResultAuthorise('${escJs(r.id)}')">🔒 Authorise</button>`:''}
+              ${!owner && ['entered','pending-review','reviewed'].includes(r.status)?`<span style="color:var(--muted);font-size:12px;white-space:nowrap;">Waiting for an owner</span>`:''}
             </td>
           </tr>`;
         }).join('')}</tbody>
@@ -1252,23 +1339,34 @@
     `;
   }
 
+  // An operator doesn't add to a sample that is finished: a certificate may already stand on it.
+  const limsSampleClosed = (s) => !!s && (s.status === 'authorised' || s.status === 'released');
+  const LIMS_SAMPLE_CLOSED = 'This sample is finished. Only an owner can add to it.';
+  const LIMS_ROLE_LOADING = 'Still checking your account…';
+
   function renderResultsEntryForm(sample, existingResults, testMap) {
     const existMap = Object.fromEntries(existingResults.map(r=>[r.testId, r]));
+    const owner = limsCanSignOff(), canAdd = limsCanAddResult(), closed = limsSampleClosed(sample);
+    const note = owner ? '' : !canAdd ? (limsAppRole() ? 'Your account can view results, not enter them.' : LIMS_ROLE_LOADING)
+      : closed ? LIMS_SAMPLE_CLOSED : 'A saved result goes to an owner for review. Only an owner can change it after that.';
     return `
       <div class="lims-card">
-        <div class="lims-section-title">Enter / update results</div>
+        <div class="lims-section-title">${owner?'Enter / update results':(canAdd&&!closed?'Enter results':'Results')}</div>
+        ${note?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${note}</p>`:''}
         <table class="lims-table compact">
           <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Spec</th><th>Instrument</th><th>Action</th></tr></thead>
           <tbody>${sample.tests.map(tid => {
             const t = testMap[tid]; if(!t) return '';
             const r = existMap[tid];
+            const open = owner || (canAdd && !r && !closed);   // (an operator adds a result once, to a sample still open: after that it is the owner's)
+            const locked = !open || (r && r.status==='authorised');
             return `<tr data-tid="${esc(tid)}">
               <td><strong>${esc(t.code)}</strong> ${esc(t.name)}</td>
-              <td><input class="res-val" type="number" step="any" value="${r?esc(r.value):''}" ${r&&r.status==='authorised'?'disabled':''}></td>
+              <td><input class="res-val" type="number" step="any" value="${r?esc(r.value):''}" ${locked?'disabled':''}></td>
               <td>${esc(t.unit)}</td>
               <td>${t.specMin!=null?esc(t.specMin+' – '+t.specMax):'—'}</td>
-              <td><input class="res-inst" value="${r?esc(r.instrumentId||''):''}" placeholder="instrument id" style="width:120px;"></td>
-              <td><button class="lims-btn primary" onclick="limsResultSave('${escJs(sample.id)}','${escJs(tid)}', this)" ${r&&r.status==='authorised'?'disabled':''}>${r?'Update':'Save'}</button></td>
+              <td><input class="res-inst" value="${r?esc(r.instrumentId||''):''}" placeholder="instrument id" style="width:120px;" ${open?'':'disabled'}></td>
+              <td>${open?`<button class="lims-btn primary" onclick="limsResultSave('${escJs(sample.id)}','${escJs(tid)}', this)" ${r&&r.status==='authorised'?'disabled':''}>${r?'Update':'Save'}</button>`:(r?'<span style="color:var(--muted);font-size:12px;">Saved</span>':'')}</td>
             </tr>`;
           }).join('')}</tbody>
         </table>
@@ -1277,6 +1375,8 @@
   }
 
   window.limsResultSave = async function(sampleId, testId, btn) {
+    if (!limsCanAddResult()) { toast(limsAppRole() ? 'Your account can view results, not enter them' : LIMS_ROLE_LOADING, 'warn'); return; }
+    const owner = limsCanSignOff();
     const row = btn.closest('tr');
     const val = parseFloat(row.querySelector('.res-val').value);
     if (isNaN(val)) { toast('Enter a numeric value','warn'); return; }
@@ -1284,28 +1384,36 @@
     const test = await DB.get('tests', testId);
     const all = await DB.all('results');
     let r = all.find(x => x.sampleId===sampleId && x.testId===testId);
+    if (r && !owner) { toast('Only an owner can change a saved result', 'warn'); return; }
+    const s = await DB.get('samples', sampleId);
+    if (!owner && limsSampleClosed(s)) { toast(LIMS_SAMPLE_CLOSED, 'warn'); return; }
     const flag = (test.specMin!=null && test.specMax!=null) ? (val < test.specMin || val > test.specMax ? 'fail' : 'ok') : 'ok';
     if (!r) {
-      r = { id: uid('r'), sampleId, testId, value: val, unit: test.unit, analyst: S.currentUser.id, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status:'entered', instrumentId: inst, methodVer: test.methodVer, flag };
+      r = { id: uid('r'), sampleId, testId, value: val, unit: test.unit, analyst: S.currentUser.id, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status: owner?'entered':'pending-review', instrumentId: inst, methodVer: test.methodVer, flag };   // (an operator can't Submit it afterwards: 0010)
     } else {
       r.value = val; r.unit = test.unit; r.instrumentId = inst; r.flag = flag; r.entered = nowISO(); r.analyst = S.currentUser.id;
       if (r.status === 'authorised') { toast('Locked','warn'); return; }
     }
+    // If sample is 'received', advance to in-progress (an owner's: the server refuses an operator's change to a sample). Before the
+    // result: a sample still queued goes to the back of the queue when it is written again, and sample_results.sample_id references it.
+    if (owner && s.status === 'received') { s.status = 'in-progress'; s.custody.push({ts:nowISO(),event:'Testing started',by:S.currentUser.id}); await DB.put('samples',s); }
     await DB.put('results', r);
     await DB.audit('SAVE','result',r.id,null,{sampleId,testId,value:val,flag});
-    // If sample is 'received', advance to in-progress
-    const s = await DB.get('samples', sampleId);
-    if (s.status === 'received') { s.status = 'in-progress'; s.custody.push({ts:nowISO(),event:'Testing started',by:S.currentUser.id}); await DB.put('samples',s); }
-    toast('Result saved · ' + (flag==='fail'?'⚠ Out-of-spec':'✓ In spec'), flag==='fail'?'warn':'info');
+    const unsent = navigator.onLine === false || !!window.__hgOfflineSession;   // (it waits in the queue)
+    toast('Result saved · ' + (flag==='fail'?'⚠ Out-of-spec':'✓ In spec') + (owner?'':(unsent?' · goes for review once you’re online':' · sent for review')), flag==='fail'?'warn':'info');
     render();
   };
 
   window.limsResultSubmit = async function(id) {
+    if (!limsCanSignOff()) { toast('Only an owner can send a saved result for review', 'warn'); return; }
+    if (limsJustMoved()) return;
     const r = await DB.get('results', id); r.status = 'pending-review'; await DB.put('results', r);
     await DB.audit('SUBMIT','result',id,null,{status:'pending-review'});
     toast('Submitted for review'); render();
   };
   window.limsResultReview = async function(id, approve) {
+    if (!limsCanSignOff()) { toast('Only an owner can review a result', 'warn'); return; }
+    if (limsJustMoved()) return;
     const r = await DB.get('results', id);
     if (!S.currentUser || (S.currentUser.role !== 'reviewer' && S.currentUser.role !== 'authoriser' && S.currentUser.role !== 'admin')) { toast('Reviewer role required','warn'); return; }
     if (r.analyst === S.currentUser.id) { toast('Reviewer must differ from analyst','warn'); return; }
@@ -1315,6 +1423,8 @@
     toast('Reviewed'); render();
   };
   window.limsResultAuthorise = async function(id) {
+    if (!limsCanSignOff()) { toast('Only an owner can authorise a result', 'warn'); return; }
+    if (limsJustMoved()) return;
     const r = await DB.get('results', id);
     if (!S.currentUser || (S.currentUser.role !== 'authoriser' && S.currentUser.role !== 'admin')) { toast('Authoriser role required','warn'); return; }
     r.status = 'authorised'; r.authoriser = S.currentUser.id; r.authorised = nowISO();
@@ -1540,6 +1650,7 @@
 
   async function renderQCChart(root) {
     const t = await DB.get('tests', S.params.testId);
+    if (!t) { root.innerHTML = `<div class="lims-empty">Test not found</div>`; return; }
     const results = (await DB.all('results')).filter(r=>r.testId===t.id).sort((a,b)=>new Date(a.entered)-new Date(b.entered));
     const vals = results.map(r=>Number(r.value)).filter(x=>!isNaN(x));
     const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
@@ -1804,6 +1915,7 @@
 
   async function renderPersonDetail(root) {
     const u = await DB.get('users', S.params.id);
+    if (!u) { root.innerHTML = `<div class="lims-empty">Person not found</div>`; return; }
     const cms = (await DB.all('competencies')).filter(c=>c.userId===u.id);
     const tests = await DB.all('tests');
     const testMap = Object.fromEntries(tests.map(t=>[t.id,t]));
@@ -1903,6 +2015,7 @@
   }
 
   window.limsGenerateCOA = async function(id) {
+    if (limsJustMoved()) return;
     const s = await DB.get('samples', id);
     const client = await DB.get('clients', s.clientId);
     const tests = await DB.all('tests');
@@ -1999,8 +2112,8 @@
     const fname = 'COA-'+s.barcode+'.pdf';
     doc.save(fname);
 
-    // Mark released
-    if (s.status === 'authorised') {
+    // Mark released (an owner's: anyone may download an authorised certificate, but the server refuses an operator's change to a sample)
+    if (s.status === 'authorised' && limsCanSignOff()) {
       s.status = 'released';
       s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'COA Released', by:S.currentUser.id});
       await DB.put('samples', s);
@@ -2151,6 +2264,7 @@
 
   async function renderClientDetail(root) {
     const c = await DB.get('clients', S.params.id);
+    if (!c) { root.innerHTML = `<div class="lims-empty">Client not found</div>`; return; }
     const samples = (await DB.all('samples')).filter(s=>s.clientId===c.id);
     const quotes = (await DB.all('quotes')).filter(q=>q.clientId===c.id);
     const profiles = await DB.all('profiles');
@@ -2269,7 +2383,7 @@
     await DB.open();
     await SEED.run();
     toast('Local LIMS data cleared', 'info');
-    S.view = 'hub'; S.stack = []; render();
+    S.view = 'hub'; S.stack = []; render(0);
   };
 
   // Wipe ALL local LIMS data (no re-seed) — used on sign-out / account switch so
@@ -2975,6 +3089,12 @@
     render();
   };
 
+  // The profile has arrived: who this is (a LIMS user made before it has no name, or no id of its own) and what the account may do.
+  document.addEventListener('hg:profile:loaded', async function () {
+    try { if (S.currentUser && (S.currentUser.id === 'self' || S.currentUser.name === 'Me')) await SEED.ensureCurrentUser(true); } catch (_) {}
+    window.limsRerender();
+  });
+
   /* ---------- Public: open ---------- */
   window.limsOpen = async function() {
     if (!S.db) await DB.open();
@@ -2984,7 +3104,7 @@
       S.currentUser = users.find(u => u.role === 'authoriser') || users[0];
     }
     S.view = 'hub'; S.stack = []; S.params = {};
-    render();
+    render(0);
   };
 
   // Opt-in: load the standard SANS 241 test catalogue (button in the Tests view).

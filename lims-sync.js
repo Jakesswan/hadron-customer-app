@@ -323,6 +323,10 @@
           if (!r || onServer.has(String(r.id))) continue;   // the cloud's ids are text (a record imported with a number as its ID)
           // One-way bridge: ERP-owned clients are read-only here, never pushed up.
           if (store === 'clients' && r && r.source === 'erp') continue;
+          // Not in the pull's answer, but the queue runs alongside the pull: a row it is still sending, or that landed after the read, isn't
+          // "only on this phone". Sent again it is an update, which an operator may not make: refused, and the pop-up says it wasn't saved.
+          if (window.HG_DB._pendingKeys && window.HG_DB._pendingKeys().has(cloudTable + ':' + r.id)) continue;
+          if (await window.HG_DB[cloudTable].get(String(r.id))) continue;
           const cloudRow = mapOut(store, r, state.orgId);
           window.HG_DB[cloudTable].upsert(cloudRow).catch(() => {});
           pushed++;
