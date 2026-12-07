@@ -1072,7 +1072,7 @@ _Source: Basic Chemistry of Chlorination (USEPA, uploaded) Ch 3; WRC Handbook Ch
 
   'c-dis-201/m3': `## Cl₂ gas
 
-The cheapest form per kg active. Delivered in 68 kg cylinders or one-tonne drums. Pure Cl₂, vacuum-fed through a chlorinator into water (under negative pressure, so any leak draws air _in_, not Cl₂ out). 1 kg Cl₂ = 1 kg active.
+The cheapest form per kg active. In South Africa it comes in 70 kg cylinders and 925 kg portable tanks (the "ton drums"; some suppliers also offer 900 and 1 000 kg). Pure Cl₂, vacuum-fed through a chlorinator into water (under negative pressure, so any leak draws air _in_, not Cl₂ out). 1 kg Cl₂ = 1 kg active.
 
 Pros: cheapest, very accurate dose control, decades of operator experience.
 Cons: heavily regulated (OHS Act: Regulations for Hazardous Chemical Agents, 2021, and the Major Hazard Installation Regulations for large stores), needs SCBA, bunded scrubber tower, off-site emergency response plan. Increasingly avoided on new builds.
@@ -1102,7 +1102,7 @@ Cons: cyanuric acid builds up where water recirculates (pools). Suitable for sma
 
 Small remote works → HTH. Medium municipal → NaOCl. Large municipal with experienced operators → Cl₂ gas (still cheapest by mass). Pool / spa → TCCA.
 
-_Source: Chlorine Handling Information Pack (uploaded); WRC Handbook Ch B4.4._`,
+_Source: WRC Handbook (Operation of Water Treatment Works) Ch B4; NCP Chlorchem product information (container sizes)._`,
 
   'c-dis-201/m4': `## The dosing pump
 
@@ -1171,13 +1171,18 @@ Before you open any part of the chlorinator or the gas line:
 
 ## Cylinder management
 
-- Store secured upright, capped when not in use
-- 68 kg cylinders: changed every few weeks; rotate stock first-in-first-out
+- Store cylinders upright and secured; store portable tanks (ton drums) on their sides. Cap them when not in use
+- Never lift a cylinder with a chain, rope sling or magnet
+- Leak-test full and empty containers with ammonia vapour, including on delivery while they are still on the truck
+- Mark a faulty container with a red sticker and tell the supplier
+- Do not draw gas faster than about 1 % of the contents per hour (at 18–20 °C), or the container and pipes frost up
+- Check the emergency kit at least every 6 months, and replace any cracked gaskets
+- 70 kg cylinders: rotate stock first-in-first-out
 - Empty cylinders returned with all valves closed and caps fitted
 - Date-stamp every cylinder on arrival
 - Periodic pressure testing of cylinders and drums is the gas supplier's duty. Accept only containers that carry a current test stamp
 
-_Source: Chlorine Handling Information Pack (uploaded), full document; Chlorine Institute Pamphlet 1; Regulations for Hazardous Chemical Agents, 2021; NEMA section 30._`,
+_Source: Chlorine Handling Information Pack, Chlorine Tech Services (Pty) Ltd; Chlorine Institute Pamphlet 1; Regulations for Hazardous Chemical Agents, 2021; NEMA section 30._`,
 
   'c-dis-201/m6': `## The plant
 
@@ -1460,7 +1465,7 @@ Chlorine reacts with **ammonia vapour** to make a dense **white cloud of ammoniu
 The moment you find the source, **close the container valve** and follow your maintenance and disconnection procedure. Use only **ammonia vapour** — never the liquid — and remember chlorine is only slightly soluble, so it will not simply wash away.
 
 ## Withdrawal rate and sizing the supply (worked example)
-You cannot pull gas out of a container as fast as you like. Drawing too hard cools the container, **frosts** the pipework and makes the flow erratic. The maximum withdrawal rates are about **1.3 kg/h from a 68 kg cylinder** and **9.0 kg/h from a one-tonne drum** (at 18–20 °C; the safe rate falls in cold weather).
+You cannot pull gas out of a container as fast as you like. Drawing too hard cools the container, **frosts** the pipework and makes the flow erratic. The WRC handbook gives maximum withdrawal rates of about **1.3 kg/h from a 68 kg cylinder** and **9.0 kg/h from a one-tonne drum** (at 18–20 °C; the safe rate falls in cold weather). The Chlorine Handling Information Pack sets a **stricter rule: no more than 1 % of the contents per hour** — about 0.7 kg/h from a 70 kg cylinder and 9 kg/h from a 925 kg tank. **Where the two differ, follow your supplier.** On the 1 % rule, the example below would need three cylinders, not two.
 
 **Worked example.** A works dosing chlorine uses **50 kg/day**. How many 68 kg cylinders must be online?
 - Convert to an hourly rate: \`50 kg/day ÷ 24 h = 2.1 kg/h\` (use the **Unit Converters** and **Dosage Calculator** tools).
@@ -3401,19 +3406,28 @@ And a third: instead of paying for air, you **produce a fuel**.
 ## The effluents it suits
 **The anaerobic treatment process is used for treating effluents that have high organic content.** Among the industries: **meatpacking, breweries, alcohol production, pharmaceutical, various types of food processing, pulp and paper, and oilfield produced water.**
 
-The strengths involved dwarf municipal sewage. **Influent BOD and COD in some effluents are very high, such as alcohol stillage with 40 g/L BOD and 120 g/L COD.** For orientation, typical strengths:
+The strengths involved dwarf municipal sewage. **Influent BOD and COD in some effluents are very high, such as alcohol stillage with 40 g/L BOD and 120 g/L COD.** Raw brewery effluent, for comparison, typically carries 2 000–6 000 mg/L COD (EFF-202), and the worked example in m4 uses 3 000 mg/L.
 
-- **sugar** — BOD 50–500, COD 250–1500 mg/L
-- **dairy** — BOD 150–500, COD 250–1200 mg/L
-- **potato** — BOD 200–300, COD 250–1500 mg/L
-- **wine** — BOD 3500 mg/L
-- **pulp** — BOD 350–900, COD 1400–8000 mg/L
-- **fibre board** — BOD 2500–5500, COD 8800–14 900 mg/L
-- **paper mill** — BOD 100–200, COD 280–300 mg/L
-- **landfill leachate** — COD 500–4000 mg/L
-- **brewery** — COD 2 000–6 000 mg/L (the worked example in m4 uses 3 000 mg/L)
+What comes **out** of the anaerobic stage matters just as much. Nalco's Table 23.11 lists the BOD and COD **after anaerobic treatment** of various effluents — the reactor outlet, not the raw stream:
 
-Now apply SEW-203’s aerobic arithmetic to a fibre board effluent at 5000 mg/L BOD: the air demand and the sludge yield are both ruinous. Anaerobic treatment is not a curiosity for these streams — it is the only affordable answer.
+| Effluent | BOD after treatment (mg/L) | COD after treatment (mg/L) |
+|---|---|---|
+| Sugar | 50–500 | 250–1 500 |
+| Dairy | 150–500 | 250–1 200 |
+| Maize starch | — | 500–1 500 |
+| Potato | 200–300 | 250–1 500 |
+| Vegetable | 100 | 700 |
+| Wine | 3 500 | — |
+| Pulp | 350–900 | 1 400–8 000 |
+| Fibre board | 2 500–5 500 | 8 800–14 900 |
+| Paper mill | 100–200 | 280–300 |
+| Landfill leachate | — | 500–4 000 |
+| Brewery | — | 200–350 |
+| Distillery | — | 320–400 |
+
+Read it against a discharge limit: the DWS General Limit for COD is 75 mg/L, and every one of these outlets is above it. That is why an anaerobic reactor is so often followed by an aerobic stage — anaerobic takes out the bulk cheaply, aerobic polishes.
+
+Now apply SEW-203’s aerobic arithmetic to a raw stream such as alcohol stillage at 40 000 mg/L BOD: the air demand and the sludge yield are both ruinous. Anaerobic treatment is not a curiosity for these streams — it is the only affordable answer.
 
 _Source: The Nalco Water Handbook, 3rd ed., Ch.23 — Anaerobic Treatment (Table 23.11)._`,
 
@@ -3659,51 +3673,55 @@ _Source: Metcalf & Eddy Industrial Wastewater chapters; Hadron Effluent Tools._`
   /* ───── EFF-201 — Paint Detackification ───── */
 
   'c-eff-201/m1': `## Why paint booth water is a problem
+Overspray — paint that misses the part — can be **20–70 % of all the paint sprayed**. Exhaust fans pull the paint-laden air through a curtain of water (a side-draft booth) or down through a flooded floor (a downdraft booth), and the water scrubs the paint out and carries it to a sump or pit.
 
-In a spray booth, only 30–50 % of paint actually lands on the part. The rest — overspray — is captured by water curtain or downdraft sump. That water progressively loads up with sticky paint solids that:
+Water on its own does not detackify paint. Untreated, the paint:
 
-- Coat the booth floor and walls — slip hazard, fire hazard
-- Block recirculation pumps and nozzles
-- Accumulate as a sludge mat that won't float, won't settle, won't pump
-- Generate VOC odours
+- Sticks to the sump, the under-booth and the drains — and has to be shovelled out
+- Clogs recirculation lines and pumps, so the booth's air balance is lost
+- Feeds bacteria (paint is a good growth medium), which cause odour
+- Causes foaming that can cut off the airflow through the booth
 
-Without detackification, the booth is unusable inside a week.
+A **detackifier** takes the tack out of the paint so the particles come together and can be separated from the water. The water is then recycled and the paint sludge sent for disposal.
 
 ## Paint chemistries
-
 Different paint types behave differently in the sump:
 
 ### Solvent-borne
-Resin dissolved in organic solvent. Overspray droplets keep their tack until solvent evaporates. Most aggressive on booth water.
+Resin dissolved in organic solvent. Overspray droplets keep their tack until the solvent evaporates. The hardest on booth water, and run at higher pH and alkalinity (below).
 
 ### Water-borne
-Resin dispersed in water (latex, acrylic emulsion). Overspray droplets dilute in the sump. Easier to detack, but can re-disperse if pH drifts.
+Resin dispersed in water (latex, acrylic emulsion). Overspray droplets disperse in the sump. Easier to detackify, but can re-disperse if the pH drifts.
 
 ### 2K (two-component)
-Polyurethane, epoxy. Cure on contact regardless of water. Detackification helps by binding the solids before they cure to surfaces.
+Polyurethane, epoxy. They cure whether or not they are in water, so detackification has to bind the solids before they cure onto surfaces.
 
-### Powder
-Electrostatic dry powder, no solvent. If captured to water sump, must coalesce + float (different chemistry from liquid paints).
+### Clear coats and lacquers
+Paints with pigments and fillers give the detackifier something to work on. **Clear lacquers have no solids**, so they are the hardest to detackify, and clay or talc treatments do not work on them.
 
-## Solids loading
+## How much paint reaches the water
+Work it out from your own line rather than a rule of thumb:
 
-Typical loadings:
-- Light vehicle production: 0.05–0.2 kg paint solids per car body
-- Truck cab: 0.5–1.5 kg per cab
-- Industrial component finishing: 5–15 g/m² coated
+  paint solids to the water (kg/d) = paint used (kg/d) × solids fraction × overspray fraction
 
-Multiply by units/day to get kg solids/day to handle.
+The paint used and its solids content come from the paint shop; the overspray fraction (20–70 %) depends on the spray method and the parts.
 
-## Booth water baseline
+## Booth water targets
+Test the booth water at least weekly:
 
-Operator weekly tests:
-- pH 7.5–8.5 typical
-- Conductivity stable (drift = chemical accumulation)
-- ORP > 0 (negative = septic — Beggiatoa, foul odour)
-- Sludge depth in pit
-- Booth-floor stickiness (subjective but real)
+| Test | Water-borne paint | Solvent-borne paint |
+|---|---|---|
+| pH | 7.5–8.5 | 8.0–9.5 |
+| Total alkalinity (mg/L) | 200–350 | 250–500 (downdraft); 1 000–2 500 (side-draft) |
+| Total hardness (mg/L) | above 50 | 50–150 |
 
-_Source: Hadron Paint Detack Treatment Guide (uploaded), Section 1; Nalco Water Handbook Ch 22._`,
+- **Conductivity** — ideally below 8 000 µS/cm. Booths can run above 40 000 µS/cm, but corrosion increases; blow down to bring it back
+- **Bacteria** — dip slides weekly; keep counts below 10³–10⁴
+- **Paint capture** — aim to capture 90–95 % of the paint solids
+- **Sludge** — sludge from a float unit (Palin or Hydropac) should be over 20 % solids; from a filter unit, over 40 %
+- **Sludge depth in the pit**, and how sticky the booth floor feels — simple checks that something is drifting
+
+_Source: Paint Detack Treatment Guide (Dober) — overspray, booth types, testing and sludge removal; Nalco Water Handbook Ch 22._`,
 
   'c-eff-201/m2': `## How detackification works
 
@@ -4397,14 +4415,14 @@ Phosphate is not an unwanted intruder in secondary treatment — it is a **requi
 
 **Optimum pH for precipitation of metal phosphate using alum ranges from 5.5 to 6.5, with 6.0 being best.** The operating rule: **adjust the water pH to a value where, once the chemical treatment is added, the final pH is as close to 6.0 as possible. This reduces formation of aluminium hydroxide and maximises aluminium phosphate formation.** The actual alum quantity is affected by **alkalinity and final pH**, and by **sulfate, fluoride and sodium, the quantity and nature of suspended solids, microorganisms, intensity of mixing** and other physical conditions.
 
-**Iron.** Effective in a **pH range of 7 to 8**.
+**Iron.** **Ferric iron** (Fe³⁺) is most effective at **pH 4.5 to 6**; **ferrous iron** (Fe²⁺) at **pH 7 to 8**.
 
 \`Fe3+ + PO4 3- → FePO4\`  (Eq. 24.5)
 \`3Fe2+ + 2PO4 3- → Fe3(PO4)2\`  (Eq. 24.6)
 
 Again, adjust so the **desired final pH is obtained once the treatment chemical is added** — maximising ferric phosphate and **minimising ferric hydroxide**.
 
-**Calcium (lime).** Calcium ions react with orthophosphate **in the presence of hydroxyl ions to form hydroxyapatite**. The **lime dose is largely determined by alkalinity reactions**, similar to lime softening, rather than by phosphate mass balance. The **largest fraction of phosphate is removed where the solubility of hydroxyapatite is lowest, at about pH 7**; in practice, **operating pH is often set by what is needed for good suspended solids removal, and as long as pH does not exceed 9.0, good phosphate removal generally follows**.
+**Calcium (lime).** Calcium ions react with orthophosphate **in the presence of hydroxyl ions to form hydroxyapatite**. The **lime dose is largely determined by alkalinity reactions**, similar to lime softening, rather than by phosphate mass balance. Lime precipitation of phosphate needs a **high pH — above about 10** — where it brings phosphate down to about **2–3 mg/L as PO₄** (less than 0.5 mg/L in a hot process). The precipitate is often colloidal, so **filtration is needed** to reach low residuals, and the high-pH water must be neutralised before discharge. (One passage in the handbook's effluent chapter puts the best removal near pH 7 and warns against going above pH 9. That contradicts the handbook's own water-chemistry chapter and normal practice, so do not use it to set a lime plant's pH.)
 
 And the number that decides many plants: **the total amount of lime sludge generated is more than 2.25 times the amount when sodium aluminate is used for phosphate removal.** Compute doses with the **Dosage Calculator** tool, and cost the sludge before choosing.
 
@@ -4413,7 +4431,7 @@ And the number that decides many plants: **the total amount of lime sludge gener
 
 Its value is specific: **activated carbon removes organics that are not degraded in conventional biological treatment** — the refractory fraction the biology could not touch. And because it also strips chlorine residual, one carbon bed can serve both the **organics removal** and the **dechlorination** objectives from module 1.
 
-_Source: The Nalco Water Handbook, 3rd ed., Ch.24 — Phosphate Removal (Eqs. 24.4–24.6), Organics Removal._`,
+_Source: The Nalco Water Handbook, 3rd ed., Ch.5 (phosphate) and Ch.24 — Phosphate Removal (Eqs. 24.4–24.6), Organics Removal._`,
 
   'c-eff-302/m3': `## The solubility product
 Every metal precipitation decision reduces to one number. **K_sp is the solubility product**, and it is **a measure of the tendency of metals to precipitate when the appropriate anion is added to a solution of the metal**. Because **temperature affects the solubility of all solids, K_sp is reported for a specific temperature**.
