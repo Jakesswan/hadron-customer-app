@@ -27,6 +27,11 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # docs/ holds internal notes and the Academy review files: they stay in the repo but are
+      # not part of the website, so leave them out of what gets published.
+      - name: Leave internal docs out of the site
+        run: rm -rf docs
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
