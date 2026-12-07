@@ -1366,7 +1366,7 @@ _Source: Drinking Water Management (DWS 2024) Ch 9; Nalco Water Handbook Ch 9; A
   /* ───── DIS-203 — Gas Chlorine: Handling, Storage & Emergency Response ───── */
 
   'c-dis-203/m1': `## Chlorine's physical and chemical properties
-Chlorine for water treatment is supplied as **liquefied gas under pressure** in steel cylinders (typically 68 kg) and one-tonne drums. Its UN number is \`UN1017\` and its CAS number is \`7782-50-5\`. A handful of properties decide almost everything about how you handle it.
+Chlorine for water treatment is supplied as **liquefied gas under pressure** in steel cylinders (70 kg in South Africa) and 925 kg portable tanks ("ton drums"). Its UN number is \`UN1017\` and its CAS number is \`7782-50-5\`. A handful of properties decide almost everything about how you handle it.
 
 Chlorine gas is **denser than air**, so a leak does not rise and blow away — it sinks and collects in low-lying spots, pits and basements. This is the single most important reason subsurface storage and below-grade chlorine rooms are forbidden.
 
@@ -1409,7 +1409,7 @@ Segregate chlorine from all other compressed-gas cylinders, and keep it well cle
 Because chlorine is an oxidiser, storing it beside fuels or organics turns a small problem into a fire. Run the store on a **first-in, first-out** basis, keep full and empty containers separated, and arrange them so daily inspection and removal need a minimum of handling. Leak-test both full and "empty" containers — an "empty" drum still holds chlorine.
 
 ## Container orientation, temperature and the supply room
-**Cylinders are stored and used upright; one-tonne portable tanks lie on their sides.** Orientation decides whether the valve draws gas or liquid, so it is not optional.
+**Cylinders are stored and used upright; 925 kg portable tanks lie on their sides.** Orientation decides whether the valve draws gas or liquid, so it is not optional.
 
 Temperature controls how the gas behaves. Storage should never exceed **55 °C (130 °F)** — heat makes the chlorine expand and can rupture the container. At the other extreme, below about **10 °C** the flow turns sluggish and erratic. The practical sweet spot is **18–25 °C**, with the container kept slightly cooler than the chlorinator so chlorine does not re-condense in the dosing equipment. Keep containers out of direct sunlight and away from any heat source.
 
@@ -1465,14 +1465,14 @@ Chlorine reacts with **ammonia vapour** to make a dense **white cloud of ammoniu
 The moment you find the source, **close the container valve** and follow your maintenance and disconnection procedure. Use only **ammonia vapour** — never the liquid — and remember chlorine is only slightly soluble, so it will not simply wash away.
 
 ## Withdrawal rate and sizing the supply (worked example)
-You cannot pull gas out of a container as fast as you like. Drawing too hard cools the container, **frosts** the pipework and makes the flow erratic. The WRC handbook gives maximum withdrawal rates of about **1.3 kg/h from a 68 kg cylinder** and **9.0 kg/h from a one-tonne drum** (at 18–20 °C; the safe rate falls in cold weather). The Chlorine Handling Information Pack sets a **stricter rule: no more than 1 % of the contents per hour** — about 0.7 kg/h from a 70 kg cylinder and 9 kg/h from a 925 kg tank. **Where the two differ, follow your supplier.** On the 1 % rule, the example below would need three cylinders, not two.
+You cannot pull gas out of a container as fast as you like. Drawing too hard cools the container, **frosts** the pipework and makes the flow erratic. The supplier's rule (Chlorine Handling Information Pack): **draw no more than 1 % of the container's contents per hour**, at 18–20 °C. That is about **0.7 kg/h from a 70 kg cylinder** and **9 kg/h from a 925 kg tank**. The safe rate falls in cold weather. (Older references such as the WRC handbook quote higher rates — 1.3 kg/h from a 68 kg cylinder; use the supplier's lower figure.)
 
-**Worked example.** A works dosing chlorine uses **50 kg/day**. How many 68 kg cylinders must be online?
+**Worked example.** A works dosing chlorine uses **50 kg/day**. How many 70 kg cylinders must be online?
 - Convert to an hourly rate: \`50 kg/day ÷ 24 h = 2.1 kg/h\` (use the **Unit Converters** and **Dosage Calculator** tools).
-- Each cylinder safely delivers \`1.3 kg/h\`.
-- Cylinders needed: \`2.1 ÷ 1.3 = 1.6 → round up to 2\`.
+- Each cylinder safely delivers \`1 % × 70 kg = 0.7 kg/h\`.
+- Cylinders needed: \`2.1 ÷ 0.7 = 3\`.
 
-So **two cylinders must be manifolded** (2 × 1.3 = 2.6 kg/h ≥ 2.1 kg/h). **Sanity-check:** drawing all 2.1 kg/h from one cylinder exceeds 1.3 kg/h, which would frost the cylinder and starve the dose — exactly the symptom that tells you a manifold is undersized.
+So **three cylinders must be manifolded** (3 × 0.7 = 2.1 kg/h). That leaves no margin, so in winter or as the plant grows, add a fourth — or move to a 925 kg tank, which alone delivers about 9 kg/h. **Sanity-check:** drawing all 2.1 kg/h from one cylinder is three times the limit, which would frost the cylinder and starve the dose — exactly the symptom that tells you a manifold is undersized.
 
 ## Suck-back, liquefaction, frosting and ferric chloride
 Several classic faults follow from the same physics:
