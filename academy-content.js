@@ -373,7 +373,7 @@ The underdrain has two jobs: collect filtered water on service, and distribute b
 
 Nozzle floors (typically 20–50 nozzles per m²) are the most common underdrain in South Africa. Block underdrains such as Leopold are an alternative. Leopold-type plastic blocks bolt to the filter floor in modular sheets, with a low-flow plenum below. Two-stage flow path: water enters the plenum, then percolates upward through media-retaining slots in the block top. Distribution non-uniformity is < 5 % across a typical 25-50 m² cell.
 
-Variants: Type S (slotted top), Type SL (low-profile), Type Universal (gravel-less for shallow filters). The Hadron Group is a long-standing distributor of Leopold systems in SA.
+Variants: Type S (slotted top), Type SL (low-profile), Type Universal (gravel-less for shallow filters).
 
 ## Gravel layers (or no gravel)
 
