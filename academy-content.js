@@ -276,7 +276,7 @@ _Source: WRC Handbook Ch B1.5; Kawamura — Integrated Design and Operation of W
 After flocculation the water needs the floc taken out before filtration. Three approaches dominate:
 
 ### Conventional sedimentation
-Floc settles by gravity in long, shallow rectangular or large circular tanks. Surface overflow rate (SOR) — the design parameter — is m³/m² · h, equivalent to the upflow velocity a particle has to overcome. For alum floc, design SOR is 1.5–2.5 m/h; ferric floc tolerates 2.5–3.5 m/h. Detention time 2–3 h. Efficient, robust, large footprint.
+Floc settles by gravity in long, shallow rectangular or large circular tanks. Surface overflow rate (SOR) — the design parameter — is m³/m² · h, equivalent to the upflow velocity a particle has to overcome. Horizontal-flow tanks are designed for an SOR of about 1–2 m/h, with a detention time of usually 2–4 h. Efficient, robust, large footprint.
 
 ### Plate / lamella settlers
 Tilted plates inside the basin reduce the settling distance from metres to centimetres. Effective SOR climbs to 5–10 m/h, footprint shrinks 3–5×. Trade-offs: more sludge build-up between plates, harder to clean, sensitive to high solids. Widely used for retrofit / upgrade where land is scarce.
@@ -289,13 +289,13 @@ Up-flow design with the floc held suspended as a fluidised "blanket". Incoming r
 Dissolved Air Flotation reverses gravity — instead of settling solids, it floats them on microbubbles of 10 to 100 µm. DAF wins when:
 
 - floc is low-density (algae, NOM-rich water, oily emulsions)
-- raw turbidity is < 50 NTU (settling won't pack)
+- the raw water has low turbidity but carries algae or colour, so the floc is too light to settle
 - footprint is constrained (DAF rate 10–15 m/h vs sedimentation 2.5)
 - cold water (< 8 °C) — settling slows; DAF doesn't care
 
 DAF is more capital-intensive (saturator, recycle pump, release nozzles) but the floor area saving usually wins on new plants where the source is a eutrophic dam.
 
-_Source: WRC Handbook Ch B2; DAF Manual (uploaded); Bratby Ch 7._`,
+_Source: WRC Handbook Ch B2; Nalco Water Handbook Ch 22 (plate clarifiers); Tetteh (2018), DAF MEng dissertation, DUT, Ch 2; Bratby Ch 7._`,
 
   'c-pot-201/m6': `## Setting up the worked example
 
@@ -369,25 +369,25 @@ _Source: WRC Handbook Ch B3; Rand Water Module 5._`,
 
 The underdrain has two jobs: collect filtered water on service, and distribute backwash water + air uniformly across the whole bed. A bad underdrain produces dead zones (channels of unwashed media), preferential flow on service (turbidity breakthrough), or media loss to the trough.
 
-## Leopold Type-S blocks
+## Nozzle floors and Leopold blocks
 
-The Leopold-type block underdrain is widely used in South Africa. Plastic blocks bolt to the filter floor in modular sheets, with a low-flow plenum below. Two-stage flow path: water enters the plenum, then percolates upward through media-retaining slots in the block top. Distribution non-uniformity is < 5 % across a typical 25-50 m² cell.
+Nozzle floors (typically 20–50 nozzles per m²) are the most common underdrain in South Africa. Block underdrains such as Leopold are an alternative. Leopold-type plastic blocks bolt to the filter floor in modular sheets, with a low-flow plenum below. Two-stage flow path: water enters the plenum, then percolates upward through media-retaining slots in the block top. Distribution non-uniformity is < 5 % across a typical 25-50 m² cell.
 
 Variants: Type S (slotted top), Type SL (low-profile), Type Universal (gravel-less for shallow filters). The Hadron Group is a long-standing distributor of Leopold systems in SA.
 
 ## Gravel layers (or no gravel)
 
-Traditional rapid-sand filters use 200–300 mm of graded gravel between the underdrain and the sand to prevent media migration. Modern Leopold blocks with their fine slots (0.25 mm typical) eliminate the need for gravel — saves 200 mm of bed depth and avoids the long-term problem of gravel mounding during repeated backwash.
+Traditional rapid-sand filters use 200–300 mm of graded gravel between the underdrain and the sand to prevent media migration. Gravel-less floors need openings finer than about 0.5 mm (WRC); Leopold blocks achieve this with a media-retaining cap on the block. Going gravel-less — saves 200 mm of bed depth and avoids the long-term problem of gravel mounding during repeated backwash.
 
 ## Air scour
 
-Pre-1980 designs used water-only backwash. Modern designs use _air scour first_ (50–80 m/h for 2–3 min) to break up surface mud-balls, then air + water (sub-fluidisation), then water-only (40–55 m/h for 5–8 min) to lift solids out of the bed. Air scour cuts backwash water consumption by ~30 % and dramatically cleans the bed.
+Older designs, mainly in the USA, used water-only backwash at high rates. South African practice uses _air scour first_, at about 18–36 m/h for 1–3 minutes, to break up surface mud-balls. Longer is no better, because the air starts to form channels. Some designs then run air + water together, kept below fluidisation. Finally, wash with water at 12–30 m/h, depending on the sand size, until the wash water runs clear. The bed is seldom expanded by more than 10 %. Air scour uses less wash water and cleans the bed far better than water alone.
 
 ## Wash troughs and rise rate
 
-Wash troughs sit 250–400 mm above the unexpanded bed. Backwash water carries solids up to the trough lip and overflows to waste. The backwash rise rate is typically 0.6–0.9 m/min (36–55 m/h) — too low and solids settle back; too high and media washes over the lip. Trough geometry (V-notch vs flat) and spacing matter for even collection.
+Wash troughs sit 250–400 mm above the unexpanded bed. Backwash water carries solids up to the trough lip and overflows to waste. With air scour, the water wash rise rate is about 0.2–0.5 m/min (12–30 m/h) — too low and solids settle back; too high and media washes over the lip. Trough geometry (V-notch vs flat) and spacing matter for even collection.
 
-_Source: P. Leopold filter design manual (uploaded); WRC Handbook Ch B3.4; Kawamura Ch 6._`,
+_Source: WRC Handbook Ch B3 and Ch C2; Xylem Leopold underdrain literature; Kawamura Ch 6._`,
 
   'c-pot-202/m3': `## Three reasons to take a filter off-line
 
@@ -853,7 +853,7 @@ Drinking-water pathogens fall into four functional groups, each with different d
 - **Bacteria** — most are easy to kill (E. coli, Salmonella, Vibrio, Shigella, Campylobacter). Free chlorine 0.3 mg/L for 5 min hits them all. Indicator: total coliforms / E. coli.
 - **Viruses** — small, harder to inactivate than vegetative bacteria but still vulnerable to free Cl. Examples: rotavirus, norovirus, hepatitis A. Surrogate indicator: somatic coliphages.
 - **Protozoa** — _Giardia lamblia_ (cysts), _Cryptosporidium parvum_ (oocysts). Cryptosporidium is essentially _chlorine-resistant_ at any practical Ct — needs UV, ozone, or membrane filtration.
-- **Spores** — bacterial endospores (Clostridium, Bacillus). Robust against everything except prolonged ozonation, autoclaving or chlorine dioxide.
+- **Spores** — bacterial endospores (Clostridium, Bacillus). Very resistant to chlorine. Good coagulation and filtration is the main barrier.
 
 ## Log-reduction targets
 
@@ -863,7 +863,7 @@ USEPA and WHO treatment goals are expressed as _log reductions_ (SANS 241 sets n
 |---|---|---|
 | Giardia | 3-log | 99.9 % removal |
 | Virus | 4-log | 99.99 % removal |
-| Cryptosporidium | 2–3-log | 99–99.9 % |
+| Cryptosporidium | at least 2-log, more for polluted sources | 99 % or more |
 
 A multi-barrier train (coag + filter + disinfect) earns credit at each step. Conventional clarification + filtration earns ~2.5-log Giardia and 2-log virus before disinfection even starts.
 
@@ -871,7 +871,7 @@ A multi-barrier train (coag + filter + disinfect) earns credit at each step. Con
 
 You cannot test for every pathogen on every sample. Indicator organisms (E. coli, total coliforms, somatic coliphages) are easy to detect and are found at higher numbers than the pathogens. E. coli shows faecal contamination. Its absence does not prove that resistant pathogens such as _Cryptosporidium_ are absent, because chlorine kills E. coli far more easily. Find indicators in finished water and you have a problem.
 
-_Source: USEPA SWTR / LT2ESWTR; Basic Chemistry of Chlorination (USEPA, uploaded); WHO Guidelines 4th ed. Ch 11._`,
+_Source: WRC Handbook Ch A2 and B4; Nalco Water Handbook Ch 44; USEPA SWTR Guidance Manual and LT2ESWTR; WHO Guidelines 4th ed. Ch 7 and 11._`,
 
   'c-dis-101/m2': `## The Ct concept
 
@@ -1011,7 +1011,7 @@ HOCl is a weak acid:
 
   HOCl ⇌ H⁺ + OCl⁻       pKa = 7.5
 
-The fraction of HOCl vs OCl⁻ depends sharply on pH:
+The fraction of HOCl vs OCl⁻ depends sharply on pH (at 25 °C; in colder water the HOCl share is a little lower, e.g. about 30 % at pH 8 and 15 °C):
 
 | pH | % HOCl | % OCl⁻ |
 |---|---|---|
@@ -1023,7 +1023,7 @@ The fraction of HOCl vs OCl⁻ depends sharply on pH:
 
 ## Why pH matters so much
 
-HOCl is the active disinfectant. OCl⁻ is ~80–100× weaker. So at pH 6 you get full disinfection power; at pH 9 you have to dose roughly an order of magnitude more chlorine for the same Ct. This is why the **target operational pH is 7.0–7.5** — close to maximum HOCl, with enough alkalinity that the post-chlorination pH doesn't drop sharply.
+HOCl is the active disinfectant. OCl⁻ is ~80–100× weaker. So at pH 6 you get almost full disinfection power. At pH 9 you need about **three times the Ct** you need at pH 6 (WRC Table B4.10). Drinking water normally runs at pH 7.5–8.7, so **chlorinate where the pH is lowest in the process**, before any lime or caustic is added for stabilisation.
 
 ## The temperature side-effect
 
@@ -1031,9 +1031,9 @@ Disinfection rate also doubles for every 10 °C — winter water (5 °C) needs r
 
 ## Practical consequence for the operator
 
-Two same-residual readings at different pH values do _not_ mean the same disinfection. Free Cl 0.5 mg/L at pH 7 is dramatically more effective than 0.5 mg/L at pH 8.5. If your plant is dosing lime late and the pH at chlorination is ~9, you are wasting chlorine. Re-sequence: chlorinate _before_ lime, and let the lime adjust pH at the clear-well outlet.
+Two same-residual readings at different pH values do _not_ mean the same disinfection. Free Cl 0.5 mg/L at pH 7 is dramatically more effective than 0.5 mg/L at pH 8.5. If your plant is dosing lime late and the pH at chlorination is ~9, you are wasting chlorine. Re-sequence: chlorinate _before_ lime, and let the lime adjust pH at the clear-well outlet. Make sure the full contact time is reached before the lime goes in.
 
-_Source: Basic Chemistry of Chlorination (USEPA, uploaded), Ch 1-2; Nalco Water Handbook Ch 9._`,
+_Source: Basic Chemistry of Chlorination (Hydro Instruments, BCOC Rev. 7/10); WRC Handbook Ch B4 (Tables B4.4, B4.10); Nalco Water Handbook Ch 19._`,
 
   'c-dis-201/m2': `## Chlorine demand vs free residual
 
@@ -1043,7 +1043,7 @@ Add chlorine to water and three things happen, in this order:
 2. **Ammonia reacts next** — forms chloramines.
 3. **Free chlorine residual** — appears only after demand is satisfied.
 
-The total chlorine demand is the dose required to reach a measurable free residual.
+Chlorine demand = dose − residual after the contact time.
 
 ## Mono-, di-, tri-chloramine
 
@@ -1054,9 +1054,9 @@ In presence of ammonia (NH₃), chlorine forms chloramines progressively:
   NHCl₂ + HOCl → NCl₃ + H₂O    (trichloramine)
 
 The Cl:N mass ratio tells you which species dominates:
-- 3:1 to 5:1 → mostly monochloramine
-- 5:1 to 7.6:1 → dichloramine forms
-- > 7.6:1 stoichiometric — di- and trichloramine break down to N₂ + Cl⁻
+- Up to about 5:1 → mostly monochloramine
+- 5:1 to 7.6:1 → chloramines are destroyed (to N₂ gas and chloride) and the residual drops
+- Above 7.6:1 → free chlorine
 
 ## The breakpoint dip
 
@@ -1066,9 +1066,9 @@ Beyond the breakpoint, every extra mg of Cl appears as free residual.
 
 ## Operator consequence
 
-To get a free chlorine residual on water containing ammonia, you must dose past the breakpoint. Dose curves are taught in every textbook and re-discovered every shift by every operator who's ever asked "why does my residual disappear at noon?". Run a chlorine demand curve on raw water once a quarter (16 jars at increasing dose, measure residual after 30 min). The dose corresponding to the first 0.2 mg/L free Cl after the dip is your breakpoint.
+To get a free chlorine residual on water containing ammonia, you must dose past the breakpoint. Dose curves are taught in every textbook and re-discovered every shift by every operator who's ever asked "why does my residual disappear at noon?". Run a chlorine demand curve on raw water once a quarter (16 jars at increasing dose, measure residual after 30 min). The lowest point of the curve is the breakpoint. Add the free residual you want on top of that dose.
 
-_Source: Basic Chemistry of Chlorination (USEPA, uploaded) Ch 3; WRC Handbook Ch B4.3._`,
+_Source: Basic Chemistry of Chlorination (Hydro Instruments); WRC Handbook Ch A3 and B4 (Fig. B4.2); Nalco Water Handbook Ch 24._`,
 
   'c-dis-201/m3': `## Cl₂ gas
 
@@ -1225,7 +1225,7 @@ Take a residual sample at the furthest network point (typically 4–8 h hydrauli
 
 ## Check with the app
 
-The Dosage Calculator's chlorine tool does this sum for TCCA at 90 % available chlorine, and gives kg/day and kg/month. It has no HTH option, so for HTH work it out by hand as shown here. To check your active-chlorine figure, enter the same flow and the same total dose (2.0 mg/L) in the tool: its TCCA mass × 0.90 should equal your active chlorine. Here that is 4 kg/d, so the tool should show about 4.4 kg/d of TCCA.
+The Dosage Calculator's chlorine tool does this sum. Choose **HTH** as the product and set the available chlorine to the strength on your bag (65 % here), then enter the same flow (2 MLD) and the same total dose (2.0 mg/L). It should show about **6.15 kg/d** and **185 kg/month** of HTH, the figures you worked out by hand. The same tool handles TCCA (90 %), SDIC (56 %) and liquid sodium hypochlorite, for which it also gives litres.
 
 _Source: Hadron Chlorine Calculator user guide; WRC Handbook Ch B4.6._`,
 
@@ -3857,7 +3857,7 @@ _Source: Hadron Paint Detack Treatment Guide, Section 6; site case-studies._`,
 
 The cleanest of the F&B effluents in some ways — high carbohydrate, no surfactants beyond CIP. But _huge_ batch peaks (yeast pull, tank wash, line CIP).
 
-- COD: typically 2–6 kg per m³ of effluent (2 000–6 000 mg/L), with peaks to about 8 kg/m³. A brewery discharges roughly 3–6 hL of effluent for each hL of beer
+- COD: typically 2–6 kg per m³ of effluent (2 000–6 000 mg/L), with peaks to about 8 kg/m³. A modern brewery discharges roughly 3–6 hL of effluent for each hL of beer; older plants discharge 10 hL or more
 - BOD: 1.5–5 kg per m³ of effluent
 - BOD/COD ratio: 0.6–0.7 (highly biodegradable)
 - pH: 4–11 swings hour by hour (CIP cycles)
@@ -3871,7 +3871,7 @@ A 100 hL/day micro-brewery discharges about 40 m³/day of effluent that carries 
 Milk + whey are nutrient-rich, biodegradable, high FOG.
 
 - COD: 1–5 kg per m³ milk processed
-- FOG: 100–500 mg/L (very high, source of foaming + line clog)
+- FOG: typically 60–200 mg/L, higher where butter or cheese is made (a source of foaming and blocked lines)
 - Lactose-rich → easy biology, but rapid souring if equalised too long
 - pH 4–11 swings (alkaline CIP, acid CIP)
 - Casein precipitates at pH 4.6 — pre-treat upstream of biology
@@ -3886,7 +3886,7 @@ The dirtiest. Blood, manure, paunch contents, fat.
 - Suspended solids high
 - Strong odour, septic in hours
 
-Pre-treatment via screening, equalisation + DAF is mandatory. Direct biology fails.
+Screening, fat removal (often DAF) and balancing are normally needed before biological treatment.
 
 ## Soft drinks / sugar / confectionery
 
@@ -3896,7 +3896,7 @@ High BOD from sugar, low N (sugar carries no nitrogen). Need supplemental nitrog
 
 Most F&B plants run campaign-style — wine in Feb–May, citrus in May–Aug, sugar in Apr–Dec. Designed for peak season; in off-season may need partial-throughput or recycle-loop operation.
 
-_Source: Hadron Food & Beverage Effluent Guide (uploaded), Section 1; Brewers Association — wastewater BMP._`,
+_Source: Examples of Food Processing Wastewater Treatment, Part 3, Ch 2, 3 and 5; Brewers Association, Water and Wastewater Treatment/Volume Reduction Manual._`,
 
   'c-eff-202/m2': `## The four pre-treatment stages
 
@@ -4022,10 +4022,10 @@ _Source: Hadron F&B Effluent Guide, Section 5; Metcalf & Eddy industrial wastewa
 
   'c-eff-203/m1': `## How DAF works in 30 seconds
 
-1. A side-stream of treated effluent (recycle, typically 8–30 % of feed flow) is pumped through a saturator vessel held at 4–6 bar pressure with compressed air.
-2. At that pressure, water dissolves about 6× as much air as at 1 bar.
+1. A side-stream of treated effluent (recycle, typically 5–20 % of feed flow) is pumped through a saturator vessel held at 4–6 bar pressure with compressed air.
+2. At 5 bar gauge (6 bar absolute), water can hold about 6 times as much air as at atmospheric pressure.
 3. The pressurised, air-saturated recycle is mixed with incoming effluent + chemicals, then released into the DAF tank at 1 bar.
-4. The instant pressure drop releases dissolved air as ~ 30–80 µm microbubbles.
+4. The instant pressure drop releases dissolved air as microbubbles of about 20–100 µm.
 5. Microbubbles attach to floc + FOG droplets, dramatically reducing apparent density.
 6. Particle-bubble agglomerate floats to the surface as a sludge mat.
 7. Surface skimmer mechanically removes the float; clarified effluent leaves through a submerged outlet.
@@ -4040,23 +4040,23 @@ where K is the Henry constant for air in water. At 5 bar gauge (6 bar absolute),
 
 ## Bubble size and capture
 
-Bubble size 30–80 µm gives:
+Bubbles of about 20–100 µm give:
 - Slow rise (Stokes), allowing contact time with particles
 - Adequate buoyancy when attached
 - High surface-area-to-volume → good attachment kinetics
 
-Bubbles > 200 µm rise too fast; < 20 µm don't lift particles.
+Large bubbles rise fast and break the floc. Very small bubbles rise slowly, so the tank must be bigger.
 
 ## Particle-bubble agglomeration
 
 Three mechanisms:
-1. **Direct adhesion** — hydrophobic surface (FOG, bacteria) directly captures bubble
-2. **Entrainment** — bubble physically traps a particle in its rising path
-3. **Pre-attachment** — if floc is formed first by polymer, bubbles get trapped inside the floc as it forms
+1. **Adhesion** — bubbles stick to oily or hydrophobic floc (FOG, bacteria)
+2. **Entrapment** — bubbles are caught inside the floc structure
+3. **Incorporation** — bubbles are built into floc that is still forming
 
 DAF works best with all three — flocculate first, then float.
 
-_Source: Hadron DAF Manual (uploaded), Section 1; Bratby — _Coagulation & Flocculation in Water and Wastewater Treatment_, Ch 7._`,
+_Source: Tetteh, E.K. (2018) Optimisation of dissolved air flotation (DAF) for separating industrial mineral oil from water, MEng dissertation, Durban University of Technology, Ch 2; WRC Handbook Ch B2; Bratby, Coagulation & Flocculation in Water and Wastewater Treatment, Ch 7._`,
 
   'c-eff-203/m2': `## Hydraulic loading
 
@@ -4091,7 +4091,7 @@ Below the minimum A:S, particles don't all attach a bubble; you get short-circui
 
 ## Recycle ratio
 
-Recycle ratio R = Q_recycle / Q_feed. Typical 8–30 %. Higher recycle = more air available + dilution of feed (which improves visibility for the bubbles to attach).
+Recycle ratio R = Q_recycle / Q_feed. Typically 5–20 % (WRC: about 10 %). Higher recycle = more air available + dilution of feed (which improves visibility for the bubbles to attach).
 
 ## Saturator pressure
 
@@ -4756,7 +4756,7 @@ Forms from phosphate-based programmes if Ca × PO₄ × pH product exceeds thres
 - **PSI** (Puckorius) — empirical, for cooling water specifically (corrects for high-cycle effects)
 - **S&DSI** (Stiff-Davis) — for high-TDS waters (> 4 000 mg/L)
 
-Use the app's LSI & RSI Index tool for LSI and RSI. It does not calculate PSI or S&DSI; CHEM-201 m2 gives those formulas.
+The app's LSI & RSI Index tool calculates all four: LSI, RSI, PSI and S&DSI. CHEM-201 m2 explains the formulas.
 
 ## Threshold inhibitors
 
@@ -6651,7 +6651,7 @@ Many antiscalants are 50–100 % active. Dilute 1:10 with permeate (not raw wate
 - Skin contact = irritation
 - Eye contact = serious
 - Required PPE: nitrile gloves + splash goggles for transfers
-- SDS in the app's MSDS Library (under Safety)
+- SDS in the app's SDS Library (under Safety)
 
 _Source: Hadron Coagulants Calculator; Avista / GE / Hydranautics antiscalant SDS._`,
 
@@ -7192,19 +7192,19 @@ Modern Leopold underdrains with fine slots eliminate gravel — saves 300 mm of 
 
 ## Underdrain options
 
-- **Leopold blocks** (modular plastic) — most common, even distribution, no gravel
-- **Nozzle plate** — ceramic / plastic strainers in concrete floor; cheaper but uneven
+- **Nozzle floors** — plastic strainer nozzles (typically 20–50 per m²) in the floor; the most common type in South Africa
+- **Leopold blocks** (modular plastic) — even distribution; can be used without gravel
 - **False bottom** — perforated plate with gravels; legacy
 
 ## Air-scour vs water-only backwash
 
-Modern: air scour first (mud-balls), then sub-fluidised air + water, then fluidised water-only. 30 % less water than pre-1990 water-only systems.
+Modern: air scour first (mud-balls), then sub-fluidised air + water, then water-only. Air scour uses less wash water than the older water-only systems and cleans the bed better.
 
 _Source: WRC Handbook Ch B3; AWWA M44 — Backwashing Filter Media._`,
 
   'c-eq-201/m3': `## Backwash phases
 
-Standard sequence on a multimedia filter:
+Standard sequence on a multimedia filter designed for a fully fluidised wash. The rates below are for that design. Most South African sand filters use air scour with a gentler water wash instead: air at about 18–36 m/h, then water at 12–30 m/h, with the bed seldom expanded by more than 10 % (WRC Handbook; see POT-202 m2). Always use the rates your filter was designed for.
 
 ### Phase 1: Air scour (mud-ball break)
 - Air rate 60–80 m/h
@@ -7631,7 +7631,7 @@ _Source: Apollo Root Cause Analysis methodology; Six Sigma DMAIC._`,
 
   'c-eq-301/m3': `## Pre-built decision trees
 
-For common faults, a decision tree gets the operator to root cause in minutes. The app's Troubleshoot tool (Learn → Troubleshoot) has decision trees for the first four faults that follow. The fifth is not in the app; it is an example of a tree that you can write for your own plant:
+For common faults, a decision tree gets the operator to root cause in minutes. The app's Troubleshoot tool (Learn → Troubleshoot) has a decision tree for each of the five faults that follow:
 
 ### RO permeate TDS rising
 - Q: Salt passage normalised? Yes/No
@@ -7654,10 +7654,14 @@ For common faults, a decision tree gets the operator to root cause in minutes. T
   - No → reject batch
   - Yes → flow rate too low (fluidisation issue), water ageing, calcium buildup on basket
 
-### Coagulation floc carry-over (example; not in the app)
-- Q: pH in coag window?
-  - No → adjust pH
-  - Yes → dose too low / too high (re-jar), turbulence at clarifier inlet (baffling), sludge wasting overdue
+### Coagulation floc carry-over
+- Q: pH inside the jar-test window?
+  - No → bring the pH back into the window
+  - Yes → Q: dose close to today's jar-test optimum?
+    - No → re-jar, reset the dose, check the pump with a draw-down test
+    - Yes → Q: good floc in the flocculators?
+      - No → mixing: rapid-mix energy, paddle speed, polymer dose
+      - Yes → sludge blanket high or desludging overdue → desludge; otherwise hydraulic: overload, inlet turbulence, baffles
 
 ## How operators use trees
 
@@ -7931,7 +7935,7 @@ Total time: ~ 15 min beyond the actual technical work.
 
 _Source: Hadron Service Report module._`,
 
-  /* ───── OPS-201 — Chemical Handling & MSDS ───── */
+  /* ───── OPS-201 — Chemical Handling & SDS ───── */
 
   'c-ops-201/m1': `## The 16-section SDS (Safety Data Sheet)
 
@@ -7982,7 +7986,7 @@ Read both. Hazards tell you what can happen; precautions tell you what to do.
 - PPE selection — section 8
 - Fire emergency — section 5
 
-The SDS is the most accessible, authoritative source. Keep the current SDS for every chemical in the app under Safety → MSDS Library. The library starts empty: add the supplier's SDS for each chemical on your site.
+The SDS is the most accessible, authoritative source. Keep the current SDS for every chemical in the app under Safety → SDS Library. The library starts empty: add the supplier's SDS for each chemical on your site.
 
 _Source: GHS; SANS 10234 (current edition); Regulations for Hazardous Chemical Agents, 2021._`,
 
@@ -8053,7 +8057,7 @@ Flammable; bond + ground for transfers.
 - First-aid kit + SDS at every transfer point
 - After-hours visits: full PPE always (no shortcuts when alone)
 
-_Source: SDSes for HCl, NaOH, NaOCl, HTH, TCCA, Cl₂; Chlorine Handling Information Pack; Regulations for Hazardous Chemical Agents, 2021; Hadron MSDS Library (under Safety in the app)._`,
+_Source: SDSes for HCl, NaOH, NaOCl, HTH, TCCA, Cl₂; Chlorine Handling Information Pack; Regulations for Hazardous Chemical Agents, 2021; Hadron SDS Library (under Safety in the app)._`,
 
   'c-ops-201/m3': `## A typical transfer scenario
 
@@ -9122,7 +9126,7 @@ For pipe corrosion (not CaCO₃ scaling). Based on Cl⁻ + SO₄²⁻ vs HCO₃�
 | Seawater RO | S&DSI |
 | Mining process water | Larson-Skold for pipes |
 
-The app's LSI & RSI Index tool calculates LSI and RSI. Work out PSI and S&DSI by hand, from the formulas in this module, when you need them. Compare the indices; consistent direction = robust answer. Disagreement between indices = water is in a transition regime, dose carefully.
+The app's LSI & RSI Index tool calculates LSI, RSI, PSI and S&DSI from one water analysis. For S&DSI it works out the activity correction from the TDS. Compare the indices; consistent direction = robust answer. Disagreement between indices = water is in a transition regime, dose carefully.
 
 _Source: AWWA M58 — Internal Corrosion Control; Nalco Water Handbook Ch 2; Hadron LSI Calc._`,
 

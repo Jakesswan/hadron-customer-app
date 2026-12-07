@@ -348,7 +348,7 @@
     { id: 'track-boiler',       name: 'Boiler Water',          icon: '🔥', g: 'linear-gradient(135deg, #d44a26 0%, #8a1f0a 100%)', sub: 'Steam systems & internal treatment' },
     { id: 'track-ro',           name: 'Reverse Osmosis',       icon: '💧', g: 'linear-gradient(135deg, #3AAEDB 0%, #007a8a 100%)', sub: 'RO, NF, UF, MF & antiscalants' },
     { id: 'track-equipment',    name: 'Treatment Equipment',   icon: '⚙️', g: 'linear-gradient(135deg, #4b5b6d 0%, #2e3742 100%)', sub: 'Pumps, filters, dosers, instruments' },
-    { id: 'track-ops',          name: 'Operations & Safety',   icon: '🦺', g: 'linear-gradient(135deg, #ff9a3f 0%, #d44a26 100%)', sub: 'Plant ops, MSDS, sampling, response' },
+    { id: 'track-ops',          name: 'Operations & Safety',   icon: '🦺', g: 'linear-gradient(135deg, #ff9a3f 0%, #d44a26 100%)', sub: 'Plant ops, SDS, sampling, response' },
     { id: 'track-chemistry',    name: 'Water Chemistry & Microbiology', icon: '⚗️', g: 'linear-gradient(135deg, #7a59d4 0%, #4b3a8c 100%)', sub: 'pH, alkalinity, hardness, microbiology' }
   ];
 
@@ -813,7 +813,7 @@
       sources: ['Basic Chemistry of Chlorination (USEPA)', 'WHO Chlorine Safety Handling Pack', 'Hadron Chlorine Calculator'],
       modules: [
         { id:'m1', title:'Aqueous chlorine chemistry', duration:'45 min',
-          summary:'HOCl ↔ OCl⁻, the pH-driven dissociation curve, and why pH 7.0–7.5 is the disinfection sweet spot.',
+          summary:'HOCl ↔ OCl⁻, the pH-driven dissociation curve, and why you chlorinate where the pH is lowest.',
           sections:['Cl₂ + H₂O → HOCl + HCl','HOCl/OCl⁻ pKa ≈ 7.5','HOCl is 80–100× more germicidal than OCl⁻','Implication for dose at high pH'] },
         { id:'m2', title:'Free, combined & breakpoint', duration:'40 min',
           summary:'How chloramines form, why the curve looks the way it does, and where breakpoint sits.',
@@ -828,8 +828,8 @@
           summary:'PPE, leak detection, emergency response, decommissioning a leaking cylinder.',
           sections:['PPE for each task: gloves, respirator, SCBA','Cl₂ leak: ammonia vapour test → scrubber or ventilation','Chlorinator maintenance under lock-out','Spill response per the Chlorine Safety Pack'] },
         { id:'m6', title:'Worked example: 2 ML/d plant', duration:'25 min',
-          summary:'Design the dose, monthly consumption and pump rate for a plant on HTH by hand, and see how the app’s TCCA calculator does the same sum for TCCA.',
-          sections:['Pull plant size, target free Cl, demand','Calculate kg/day and kg/month by hand; compare with the TCCA calculator','Sanity-check residual at far end of system'] }
+          summary:'Design the dose, monthly consumption and pump rate for a plant on HTH by hand, then check it with the app’s chlorine calculator.',
+          sections:['Pull plant size, target free Cl, demand','Calculate kg/day and kg/month by hand; check with the chlorine calculator','Sanity-check residual at far end of system'] }
       ]
     },
 
@@ -1843,10 +1843,10 @@
       modules: [
         { id:'m1', title:'Principle', duration:'30 min',
           summary:'Pressurise, saturate, release. The microbubble physics in 30 minutes.',
-          sections:['Henry\'s law and saturator vessel','Bubble size 30–80 µm','Particle-bubble agglomeration'] },
+          sections:['Henry\'s law and saturator vessel','Bubble size about 20–100 µm','Particle-bubble agglomeration'] },
         { id:'m2', title:'Sizing', duration:'45 min',
           summary:'Hydraulic loading 5–15 m/h, solids loading 5–12 kg/m²·h, A:S 0.005–0.06.',
-          sections:['Surface area from peak flow','Air:solids ratio for solids type','Recycle ratio 8–30 %'] },
+          sections:['Surface area from peak flow','Air:solids ratio for solids type','Recycle ratio 5–20 %'] },
         { id:'m3', title:'Operation', duration:'40 min',
           summary:'Recycle pressure, saturator level, skimmer speed, sludge consistency.',
           sections:['4–6 bar saturator typical','Skimmer paddle speed','Sludge dryness 2–4 %'] },
@@ -2616,7 +2616,7 @@
           summary:'Beyond "operator error" — actually finding the root.',
           sections:['5-Why technique','Ishikawa fishbone','Pareto of failures'] },
         { id:'m3', title:'Decision trees', duration:'45 min',
-          summary:'Decision trees for five common plant faults. Four are built into the app’s Troubleshoot tool.',
+          summary:'Decision trees for five common plant faults, all built into the app’s Troubleshoot tool.',
           sections:['RO permeate TDS rising','Cooling tower algae bloom','Dosing pump no output','Chlorinator not dissolving','Coag floc carry-over'] },
         { id:'m4', title:'Documenting CAPA', duration:'30 min',
           summary:'Write a CAPA that an auditor (and your replacement) can read.',
@@ -2669,7 +2669,7 @@
       ],
       prereqs: ['c-ops-101'],
       linkedTools: ['servicereport'],
-      sources: ['Chlorine Handling Information Pack', 'Regulations for Hazardous Chemical Agents, 2021 (OHS Act)', 'SANS 10234 (GHS classification and labelling)', 'Hadron MSDS Library'],
+      sources: ['Chlorine Handling Information Pack', 'Regulations for Hazardous Chemical Agents, 2021 (OHS Act)', 'SANS 10234 (GHS classification and labelling)', 'Hadron SDS Library'],
       modules: [
         { id:'m1', title:'GHS & SDS', duration:'45 min',
           summary:'The 16 sections, the pictograms, the H/P phrases.',

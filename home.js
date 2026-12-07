@@ -40,7 +40,7 @@
     Promise.resolve(opening).catch(() => {}).then(() => { if (typeof window.limsGo === 'function') window.limsGo(view); });
   };
   const SUBTOOLS = [
-    { parent: 'dosage', icon: 'dosage', label: 'Chlorine (TCCA)', words: 'chlorine tcca hth hypochlorite trichlor granules tablets dose', open: dosage('chlorine') },
+    { parent: 'dosage', icon: 'dosage', label: 'Chlorine (TCCA, HTH, SDIC, hypo)', words: 'chlorine tcca hth hypochlorite trichlor sdic dichlor granules tablets dose', open: dosage('chlorine') },
     { parent: 'dosage', icon: 'dosage', label: 'Chlorine dioxide (ClO₂)', words: 'clo2 chlorine dioxide generator hcl chlorite', open: dosage('chlorinedioxide') },
     { parent: 'dosage', icon: 'dosage', label: 'Coagulants', words: 'coagulant alum ferric chloride pac polyaluminium flocculant', open: dosage('coagulants') },
     { parent: 'dosage', icon: 'dosage', label: 'ClO₂ skid sizing', words: 'clo2 chlorine dioxide skid sizing generator', open: dosage('clo2skid') },
@@ -53,7 +53,7 @@
     { parent: 'assets', tile: 'qrscan', label: 'QR scan', words: 'qr scan code camera', open: open('qrscan') },
     { parent: 'assets', tile: 'qrgen', label: 'QR generator', words: 'qr generator code label sticker print', open: () => { if (typeof window.openAssetsQR === 'function') window.openAssetsQR(); } },
     { parent: 'assets', tile: 'schedule', label: 'PM schedule', words: 'pm planned maintenance schedule service due', open: open('schedule') },
-    { parent: 'safety', tile: 'msds', label: 'MSDS library', words: 'msds sds safety data sheet chemical', open: open('msds') },
+    { parent: 'safety', tile: 'msds', label: 'SDS library', words: 'msds sds safety data sheet chemical', open: open('msds') },
     { parent: 'safety', tile: 'spill', label: 'Spill response', words: 'spill response leak emergency', open: open('spill') },
     { parent: 'safety', tile: 'ppe', label: 'PPE checklist', words: 'ppe protective equipment gloves goggles checklist', open: open('ppe') },
     { parent: 'safety', tile: 'loto', label: 'LOTO log', words: 'loto lockout tagout isolation', open: open('loto') },
@@ -66,7 +66,7 @@
   ];
   // What people type for the home tiles themselves, besides their (translated) names.
   const TILE_WORDS = {
-    dosage: 'dose dosing chlorine coagulant', waterindex: 'lsi rsi langelier ryznar saturation scaling corrosion',
+    dosage: 'dose dosing chlorine coagulant', waterindex: 'lsi rsi psi langelier ryznar puckorius stiff davis saturation scaling corrosion',
     coolingtower: 'cooling tower cycles blowdown', boiler: 'boiler steam blowdown cycles', softener: 'softener hardness resin salt',
     rocalc: 'ro reverse osmosis membrane recovery rejection', converters: 'convert units conversion', neutralise: 'acid alkali neutralise ph',
     effluent: 'effluent wastewater sludge', pool: 'pool swimming', 'jartest-dss': 'jar test coagulation', history: 'history saved calculations',

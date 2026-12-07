@@ -230,7 +230,7 @@ Codes used (EQ-): 101, 201, 202, 301
   - modules: m1 PM scheduling | m2 Root-cause analysis | m3 Decision trees | m4 Documenting CAPA
 
 ## Operations & Safety  `track-ops`
-_Plant ops, MSDS, sampling, response_
+_Plant ops, SDS, sampling, response_
 
 Codes used (OPS-): 101, 201, 202, 301
 

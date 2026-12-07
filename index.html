@@ -3139,8 +3139,8 @@
                         <div style="display:flex; align-items:center; gap:14px;">
                             <div style="width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg,#3AAEDB 0%,#F5A623 100%); display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0;">⚗️</div>
                             <div>
-                                <div style="font-weight:700; font-size:15px; color:#2e3742;">Chlorine (TCCA)</div>
-                                <div style="font-size:12px; color:#6b7684; margin-top:2px;">Calculate chlorine dosage requirements</div>
+                                <div style="font-weight:700; font-size:15px; color:#2e3742;">Chlorine (TCCA, HTH, SDIC, hypo)</div>
+                                <div style="font-size:12px; color:#6b7684; margin-top:2px;">Product needed per day and per month</div>
                             </div>
                         </div>
                     </div>
@@ -3176,7 +3176,7 @@
 
             <!-- Chlorine Calculator -->
             <div id="chlorineCalculator" style="display: none;">
-                <h2 style="margin-bottom: 20px;">Chlorine (TCCA) Calculator</h2>
+                <h2 style="margin-bottom: 20px;">Chlorine Product Calculator</h2>
                 
                 <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                     <h3 style="margin-bottom: 15px; color: var(--accent-ink); font-size: 18px;" data-i18n="calc.plantConfig">Plant Configuration</h3>
@@ -3192,11 +3192,26 @@
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateDosage()">
                         <span style="color: #666; font-size: 13px;">mg/L required in treated water</span>
+
+                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Chlorine product:</label>
+                        <select id="chlorineProduct" onchange="chlorineProductChanged()"
+                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px; background: #fff;">
+                            <option value="tcca">TCCA tablets/granules (90 %)</option>
+                            <option value="hth">HTH, calcium hypochlorite (65 %)</option>
+                            <option value="sdic">SDIC, dichlor (56 %)</option>
+                            <option value="naocl">Sodium hypochlorite, liquid (12.5 %)</option>
+                        </select>
+
+                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Available chlorine (%):</label>
+                        <input type="number" id="chlorineStrength" value="90" step="0.5" min="1" max="100"
+                               style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
+                               oninput="calculateDosage()">
+                        <span style="color: #666; font-size: 13px;">From the product label or certificate of analysis. HTH is sold at 65–70 %; liquid hypochlorite loses strength in storage.</span>
                     </div>
                 </div>
 
                 <div id="tccaSection" style="margin-top: 20px; padding: 20px; background: linear-gradient(135deg, #4f4f4f 0%, #F5B82E 100%); border-radius: 10px; color: white;">
-                    <h3 style="margin-bottom: 15px; font-size: 18px;" data-i18n="calc.tccaResults">TCCA Usage Results</h3>
+                    <h3 style="margin-bottom: 15px; font-size: 18px;" id="chlorineResultsTitle">TCCA Usage Results</h3>
                     <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.dailyReq">Daily Requirement</div>
@@ -3208,6 +3223,7 @@
                             <div style="font-size: 32px; font-weight: 700;" id="tccaMonthly">0</div>
                             <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Month</div>
                         </div>
+                        <div id="chlorineLitres" style="display: none; background: rgba(255,255,255,0.2); padding: 14px 20px; border-radius: 8px; font-size: 14px;"></div>
                     </div>
                 </div>
                 <button onclick="saveCalculation('chlorine', this)" class="save-calc-btn">💾 Save to History</button>
@@ -3490,7 +3506,7 @@
         <div class="window-content" style="overflow-y: auto;">
             <h2 style="margin-bottom: 10px;">Water Stability Indices</h2>
             <p style="color: #666; font-size: 14px; margin-bottom: 20px; line-height: 1.5;">
-                Enter a full water analysis below. The calculator computes the <strong>Langelier Saturation Index (LSI)</strong> — the driving force for calcium-carbonate scaling or corrosion — and the <strong>Ryznar Stability Index (RSI)</strong>, which gives a practical stability score for boilers, cooling circuits and potable lines.
+                Enter a full water analysis below. The calculator computes the <strong>Langelier Saturation Index (LSI)</strong> — the driving force for calcium-carbonate scaling or corrosion — the <strong>Ryznar Stability Index (RSI)</strong>, a practical stability score, the <strong>Puckorius Stability Index (PSI)</strong> for cooling water, and the <strong>Stiff-Davis Stability Index (S&amp;DSI)</strong> for high-TDS water and brines.
             </p>
 
             <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
@@ -3551,6 +3567,16 @@
                         <div style="font-size: 32px; font-weight: 700;" id="wiRsi">—</div>
                         <div style="font-size: 14px; opacity: 0.95; margin-top: 8px;" id="wiRsiInterp">—</div>
                     </div>
+                    <div style="background: rgba(255,255,255,0.18); padding: 20px; border-radius: 8px;">
+                        <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;">Puckorius Stability Index (PSI)</div>
+                        <div style="font-size: 32px; font-weight: 700;" id="wiPsi">—</div>
+                        <div style="font-size: 14px; opacity: 0.95; margin-top: 8px;" id="wiPsiInterp">—</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.18); padding: 20px; border-radius: 8px;">
+                        <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;">Stiff-Davis Stability Index (S&amp;DSI)</div>
+                        <div style="font-size: 32px; font-weight: 700;" id="wiSdsi">—</div>
+                        <div style="font-size: 14px; opacity: 0.95; margin-top: 8px;" id="wiSdsiInterp">—</div>
+                    </div>
                 </div>
             </div>
             <button onclick="saveCalculation('waterindex', this)" class="save-calc-btn">💾 Save to History</button>
@@ -3563,7 +3589,9 @@
                 &nbsp;&nbsp;B = −13.12 · log₁₀(T + 273.15) + 34.55<br>
                 &nbsp;&nbsp;C = log₁₀(Ca hardness as CaCO₃) − 0.4<br>
                 &nbsp;&nbsp;D = log₁₀(Alkalinity as CaCO₃)<br>
-                LSI = pH − pHs &nbsp;·&nbsp; RSI = 2·pHs − pH
+                LSI = pH − pHs &nbsp;·&nbsp; RSI = 2·pHs − pH<br>
+                PSI = 2·pHs − pHeq, where pHeq = 1.465 · log₁₀(Alkalinity) + 4.54<br>
+                S&amp;DSI = pH − pHs*, where pHs* = pK₂ − pKsp + pCa + pAlk + K. pK₂ and pKsp are the carbonate and calcite constants at the water temperature (Plummer &amp; Busenberg), and K is the activity correction from the ionic strength, estimated as 2.5 × 10⁻⁵ × TDS (Davies equation). Use S&amp;DSI for TDS above about 4 000 mg/L; at seawater strength and above, treat it as a guide and confirm with a full ion analysis.
             </div>
         </div>
     </div>
@@ -4141,7 +4169,7 @@
         <div class="window-content">
             <h2>Safety &amp; Compliance</h2>
             <div class="apps-grid" style="margin:0;">
-                <div class="app-icon" data-app="msds" onclick="openWindow('msds')"><div class="icon">📄</div><div class="app-name">MSDS Library</div></div>
+                <div class="app-icon" data-app="msds" onclick="openWindow('msds')"><div class="icon">📄</div><div class="app-name">SDS Library</div></div>
                 <div class="app-icon" data-app="spill" onclick="openWindow('spill')"><div class="icon">🚨</div><div class="app-name">Spill Response</div></div>
                 <div class="app-icon" data-app="ppe" onclick="openWindow('ppe')"><div class="icon">🧤</div><div class="app-name">PPE Checklist</div></div>
                 <div class="app-icon" data-app="loto" onclick="openWindow('loto')"><div class="icon">🔒</div><div class="app-name">LOTO Log</div></div>
@@ -4151,7 +4179,7 @@
     </div>
 
     <div class="window" id="window-msds">
-        <div class="window-header"><button class="back-button" onclick="closeWindow('msds')">←</button><span class="window-title">MSDS Library</span></div>
+        <div class="window-header"><button class="back-button" onclick="closeWindow('msds')">←</button><span class="window-title">SDS Library</span></div>
         <div class="window-content">
             <h2>Safety Data Sheets</h2>
             <p style="color:#666;">Offline-cached SDS docs. Add URLs below — the app caches them on next online launch.</p>
@@ -4258,6 +4286,7 @@
                 <button class="calc-btn" style="margin-bottom:8px;width:100%;" onclick="startTS('algae')">Cooling tower algae bloom</button>
                 <button class="calc-btn" style="margin-bottom:8px;width:100%;" onclick="startTS('pump')">Dosing pump no output</button>
                 <button class="calc-btn" style="margin-bottom:8px;width:100%;" onclick="startTS('chlor')">Chlorinator not dissolving tablets</button>
+                <button class="calc-btn" style="margin-bottom:8px;width:100%;" onclick="startTS('coag')">Coagulation floc carry-over</button>
             </div>
             <div id="ts_body" style="display:none;"></div>
         </div>
@@ -4817,24 +4846,44 @@
             { name: 'TCCA', ppm: 900000, cost: 42500, ppmRequired: 5 }
         ];
 
+        // Products the chlorine calculator offers: default % available chlorine, and density for liquids (kg/L).
+        const CHLORINE_PRODUCTS = {
+            tcca:  { short: 'TCCA', name: 'TCCA (trichloroisocyanuric acid)', pct: 90 },
+            hth:   { short: 'HTH',  name: 'HTH (calcium hypochlorite)',        pct: 65 },
+            sdic:  { short: 'SDIC', name: 'SDIC (sodium dichloroisocyanurate)', pct: 56 },
+            naocl: { short: 'Sodium hypochlorite', name: 'Sodium hypochlorite (liquid)', pct: 12.5, density: 1.2 }
+        };
+
+        function chlorineProductChanged() {
+            const p = CHLORINE_PRODUCTS[document.getElementById('chlorineProduct').value] || CHLORINE_PRODUCTS.tcca;
+            document.getElementById('chlorineStrength').value = p.pct;
+            calculateDosage();
+        }
+
         function calculateDosage() {
-            const treatmentSize = 1000000; // 1 Megaliter (litres)
             const mld = parseFloat(document.getElementById('mldInput').value) || 0;
             const targetPpm = parseFloat(document.getElementById('chlorinePpm').value) || 0;
+            const sel = document.getElementById('chlorineProduct');
+            const p = CHLORINE_PRODUCTS[sel ? sel.value : 'tcca'] || CHLORINE_PRODUCTS.tcca;
+            const pctEl = document.getElementById('chlorineStrength');
+            const pct = pctEl ? (parseFloat(pctEl.value) || 0) : p.pct;
 
-            // Find TCCA product
-            const tccaProduct = products.find(p => p.name === 'TCCA');
-            // kg of TCCA per megaliter needed to hit the target ppm
-            const tccaKgPerML = targetPpm > 0
-                ? treatmentSize / (tccaProduct.ppm / targetPpm)
-                : 0;
+            // 1 mg/L in 1 ML is 1 kg of active chlorine; divide by the product's strength.
+            const daily = (pct > 0 && targetPpm > 0) ? mld * targetPpm / (pct / 100) : 0;
+            const monthly = daily * 30;
+            const fmt = v => v.toLocaleString(undefined, {maximumFractionDigits: 2});
 
-            // Calculate TCCA usage
-            const tccaDaily = mld * tccaKgPerML;
-            const tccaMonthly = tccaDaily * 30;
-
-            document.getElementById('tccaDaily').textContent = tccaDaily.toLocaleString(undefined, {maximumFractionDigits: 2});
-            document.getElementById('tccaMonthly').textContent = tccaMonthly.toLocaleString(undefined, {maximumFractionDigits: 2});
+            document.getElementById('tccaDaily').textContent = fmt(daily);
+            document.getElementById('tccaMonthly').textContent = fmt(monthly);
+            const title = document.getElementById('chlorineResultsTitle');
+            if (title) title.textContent = p.short + ' Usage Results';
+            const lit = document.getElementById('chlorineLitres');
+            if (lit) {
+                if (p.density) {
+                    lit.style.display = '';
+                    lit.textContent = 'About ' + fmt(daily / p.density) + ' L/day (' + fmt(monthly / p.density) + ' L/month) at ' + p.density + ' kg/L.';
+                } else lit.style.display = 'none';
+            }
         }
 
         // Calculator navigation functions
@@ -5098,6 +5147,10 @@
             const rsiEl = document.getElementById('wiRsi');
             const lsiI  = document.getElementById('wiLsiInterp');
             const rsiI  = document.getElementById('wiRsiInterp');
+            const psiEl = document.getElementById('wiPsi');
+            const sdEl  = document.getElementById('wiSdsi');
+            const psiI  = document.getElementById('wiPsiInterp');
+            const sdI   = document.getElementById('wiSdsiInterp');
 
             if (![pH, tC, tds, ca, alk].every(v => isFinite(v)) ||
                 tds <= 0 || ca <= 0 || alk <= 0 || (tC + 273.15) <= 0) {
@@ -5106,6 +5159,8 @@
                 rsiEl.textContent = '—';
                 lsiI.textContent  = 'Enter all values above';
                 rsiI.textContent  = '';
+                psiEl.textContent = '—'; psiI.textContent = '';
+                sdEl.textContent  = '—'; sdI.textContent  = '';
                 return;
             }
 
@@ -5142,6 +5197,38 @@
             else if (rsi < 8.5)   rsiText = 'Water is aggressive / corrosive';
             else                  rsiText = 'Severe corrosion';
             rsiI.textContent = rsiText;
+
+            // Puckorius: replaces measured pH with the equilibrium pH set by the alkalinity.
+            const pHeq = 1.465 * Math.log10(alk) + 4.54;
+            const psi = 2 * pHs - pHeq;
+            psiEl.textContent = psi.toFixed(2);
+            psiI.textContent = psi < 6 ? 'Scale-forming tendency' : 'Corrosive tendency';
+
+            // Stiff-Davis: activity-corrected saturation pH for high-TDS water.
+            const sd = HG_stiffDavis(pH, tC, tds, ca, alk);
+            sdEl.textContent = (sd.sdsi > 0 ? '+' : '') + sd.sdsi.toFixed(2);
+            let sdText;
+            if (sd.sdsi <= -0.5)     sdText = 'Undersaturated: CaCO₃ scale will not form';
+            else if (sd.sdsi < 0.5)  sdText = 'Near saturation';
+            else if (sd.sdsi < 1.5)  sdText = 'Supersaturated: CaCO₃ scale likely';
+            else                     sdText = 'Strongly supersaturated: heavy CaCO₃ scale';
+            sdI.textContent = sdText + (tds < 4000 ? ' (TDS is low, so LSI is the better guide)' : '');
+        }
+
+        // Stiff-Davis saturation pH with activity correction.
+        //   pK2, pKsp (calcite): Plummer & Busenberg (1982), T in kelvin
+        //   ionic strength I ≈ 2.5e-5 × TDS (mg/L); Davies: log f = -A(√I/(1+√I) - 0.3 I)
+        //   pHs* = pK2 - pKsp + pCa + pAlk - log(fCa) - log(fHCO3) = ... + 5·(-log f)
+        function HG_stiffDavis(pH, tC, tds, ca, alk) {
+            const T = tC + 273.15, lg = Math.log10;
+            const logK2  = -107.8871 - 0.03252849 * T + 5151.79 / T + 38.92561 * lg(T) - 563713.9 / (T * T);
+            const logKsp = -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * lg(T);
+            const I = 2.5e-5 * tds, sI = Math.sqrt(I);
+            const A = 0.4883 + 8.074e-4 * tC;
+            const pf = A * (sI / (1 + sI) - 0.3 * I);          // -log10 of the monovalent activity coefficient
+            const pCa = -lg(ca / 100090), pAlk = -lg(alk / 50045);
+            const pHs = (-logK2) - (-logKsp) + pCa + pAlk + 5 * pf;
+            return { pHs: pHs, sdsi: pH - pHs, ionicStrength: I };
         }
 
         // Initialize calculator + theme + language on page load
@@ -5437,7 +5524,7 @@
             {
                 icon: '🧮',
                 title: 'LSI / RSI Water Balance',
-                body: 'Check whether your water is scaling, balanced or corrosive. Enter pH, temperature, TDS, calcium hardness and alkalinity — get an instant interpretation.'
+                body: 'Check whether your water is scaling, balanced or corrosive. Enter pH, temperature, TDS, calcium hardness and alkalinity — get LSI, RSI, Puckorius and Stiff-Davis with an instant interpretation.'
             },
             {
                 icon: '📋',
@@ -5517,16 +5604,19 @@
                     const ppm  = parseFloat(document.getElementById('chlorinePpm').value);
                     const day  = document.getElementById('tccaDaily').textContent;
                     const mth  = document.getElementById('tccaMonthly').textContent;
+                    const prod = CHLORINE_PRODUCTS[document.getElementById('chlorineProduct').value] || CHLORINE_PRODUCTS.tcca;
+                    const pct  = parseFloat(document.getElementById('chlorineStrength').value);
                     return {
                         inputs: [
                             { label: 'Plant Size',      value: mld + ' MLD' },
-                            { label: 'Target Chlorine', value: ppm + ' ppm' }
+                            { label: 'Target Chlorine', value: ppm + ' ppm' },
+                            { label: 'Product',         value: prod.name + ', ' + pct + ' %' }
                         ],
                         results: [
                             { label: 'Daily Requirement',   value: day + ' Kg/Day' },
                             { label: 'Monthly Requirement', value: mth + ' Kg/Month' }
                         ],
-                        summary: mld + ' MLD · ' + ppm + ' ppm → ' + day + ' Kg/Day'
+                        summary: mld + ' MLD · ' + ppm + ' ppm · ' + prod.short + ' → ' + day + ' Kg/Day'
                     };
                 }
             },
@@ -5653,6 +5743,10 @@
                     const rsi  = document.getElementById('wiRsi').textContent;
                     const lsiI = document.getElementById('wiLsiInterp').textContent;
                     const rsiI = document.getElementById('wiRsiInterp').textContent;
+                    const psi  = document.getElementById('wiPsi').textContent;
+                    const psiI = document.getElementById('wiPsiInterp').textContent;
+                    const sd   = document.getElementById('wiSdsi').textContent;
+                    const sdI  = document.getElementById('wiSdsiInterp').textContent;
                     return {
                         inputs: [
                             { label: 'pH',                value: pH },
@@ -5664,9 +5758,11 @@
                         results: [
                             { label: 'Saturation pH (pHs)', value: phs },
                             { label: 'LSI',                 value: lsi + ' — ' + lsiI },
-                            { label: 'RSI',                 value: rsi + ' — ' + rsiI }
+                            { label: 'RSI',                 value: rsi + ' — ' + rsiI },
+                            { label: 'PSI',                 value: psi + ' — ' + psiI },
+                            { label: 'S&DSI',               value: sd + ' — ' + sdI }
                         ],
-                        summary: 'pH ' + pH + ' · LSI ' + lsi + ' · RSI ' + rsi
+                        summary: 'pH ' + pH + ' · LSI ' + lsi + ' · RSI ' + rsi + ' · PSI ' + psi
                     };
                 }
             },
@@ -9683,7 +9779,16 @@
                 no: { end: 'Upstream valve closed or strainer blocked — isolate and clean.' },
                 yes: { q: 'Tablets wet but not eroding?',
                     yes: { end: 'Water channelling around tablets — top up chamber, check bowl O-rings, replace cracked bowl.' },
-                    no:  { end: 'Tablets dry — confirm dip-tube position and flow split set correctly.' } } }
+                    no:  { end: 'Tablets dry — confirm dip-tube position and flow split set correctly.' } } },
+            coag: { q: 'Is the coagulation pH inside the window your last jar test set for this coagulant?',
+                no: { end: 'Bring the pH back into the jar-test window (lime or caustic to raise it, acid to lower it), then check the floc again after one flocculation time.' },
+                yes: { q: 'Is the coagulant dose close to the latest jar-test optimum for today’s raw water?',
+                    no: { end: 'The raw water has changed or the dose has drifted. Run a new jar test, reset the dose, and check the dosing pump output with a draw-down test.' },
+                    yes: { q: 'Is good, firm floc forming in the flocculators?',
+                        no: { end: 'Mixing problem: check the rapid-mix energy and the flocculator paddle speed, and check the polymer dose and its make-up strength.' },
+                        yes: { q: 'Is the sludge blanket high, or is desludging overdue?',
+                            yes: { end: 'Desludge now and tighten the desludging schedule: the blanket is carrying floc over the weirs.' },
+                            no:  { end: 'Hydraulic cause: compare the flow with the clarifier design flow, and check for inlet turbulence, damaged baffles and short-circuiting.' } } } } }
         };
         function startTS(key) {
             document.getElementById('ts_pick').style.display = 'none';
