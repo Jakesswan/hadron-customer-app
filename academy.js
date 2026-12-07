@@ -12,7 +12,37 @@
   const PROGRESS_KEY = 'hadron_academy_progress';
 
   function loadProgress() {
-    try { return JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) { return {}; }
+    let p;
+    try { p = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) { p = {}; }
+    return migrateProgress(p);
+  }
+  // Courses merged into another: progress on the old course moves to the new one, module by module
+  // (Dec 2026: SEW-201 folded into SEW-203). A certificate for the old course does not carry over,
+  // because the new course covers more; the learner sees the modules done and the ones still to do.
+  const MERGED_COURSES = {
+    'c-sew-201': { into: 'c-sew-203', modules: { m1:'m1', m2:'m4', m3:'m7', m4:'m8', m5:'m9' } }
+  };
+  function migrateProgress(p) {
+    Object.keys(MERGED_COURSES).forEach(function (oldId) {
+      const old = p && p[oldId]; if (!old) return;
+      const map = MERGED_COURSES[oldId];
+      const tgt = p[map.into] || { startedAt: old.startedAt || null, completed: [], lastViewed: null };
+      tgt.completed = tgt.completed || [];
+      (old.completed || []).forEach(function (mid) {
+        const nm = map.modules[mid];
+        if (nm && tgt.completed.indexOf(nm) === -1) tgt.completed.push(nm);
+      });
+      if (old.startedAt && (!tgt.startedAt || old.startedAt < tgt.startedAt)) tgt.startedAt = old.startedAt;
+      if (!tgt.lastViewed && old.lastViewed && map.modules[old.lastViewed]) tgt.lastViewed = map.modules[old.lastViewed];
+      p[map.into] = tgt;
+      delete p[oldId];
+    });
+    return p;
+  }
+  // Completed modules that still exist in the course (a module can be removed or renumbered later).
+  function doneModuleCount(course, completed) {
+    const ids = {}; (completed || []).forEach(function (m) { ids[m] = 1; });
+    return course.modules.filter(function (m) { return ids[m.id]; }).length;
   }
   function saveProgress(p) {
     if (window.__hgTenantFrozen) return;   // signing out / switching user: this phone's data is being cleared
@@ -27,7 +57,7 @@
     p[courseId].lastViewed = moduleId;
     // Stamp the completion date the first time every module is done — used on the certificate.
     const course = COURSES.find(x => x.id === courseId);
-    if (course && !p[courseId].completedAt && p[courseId].completed.length >= course.modules.length) {
+    if (course && !p[courseId].completedAt && doneModuleCount(course, p[courseId].completed) >= course.modules.length) {
       p[courseId].completedAt = new Date().toISOString();
     }
     saveProgress(p);
@@ -39,7 +69,7 @@
   function courseProgressPct(course) {
     const p = progressFor(course.id);
     if (!course.modules.length) return 0;
-    return Math.round((p.completed.length / course.modules.length) * 100);
+    return Math.round((doneModuleCount(course, p.completed) / course.modules.length) * 100);
   }
 
   // Record the best score (0–100) a learner has achieved on a module's quiz.
@@ -68,7 +98,16 @@
      a Knowledge-check module only completes on a passing quiz score, 100% implies
      the quiz was passed. The certificate is a branded, self-contained HTML page
      opened in a new tab for print / Save-as-PDF — no library, works offline. */
-  function courseIsComplete(course) { return course && course.modules.length > 0 && courseProgressPct(course) === 100; }
+  function courseIsComplete(course) {
+    if (!course || !course.modules.length) return false;
+    // A certificate once earned stands: if modules are added to a course later, a learner who
+    // completed it keeps the certificate (with its original date) and sees the new modules as to-do.
+    return !!progressFor(course.id).completedAt || courseProgressPct(course) === 100;
+  }
+  // Completed before modules were added: certificate kept, but some current modules not done yet.
+  function courseUpdatedSinceCompletion(course) {
+    return !!(course && progressFor(course.id).completedAt) && courseProgressPct(course) < 100;
+  }
 
   function fmtCertDate(d) {
     const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -195,7 +234,9 @@
   function syncId() { return SYNC.userId + ':' + SYNC.orgId; }
 
   function mergeProgress(localP, cloudP) {
-    Object.keys(cloudP || {}).forEach(function (cid) {
+    localP = migrateProgress(localP || {});
+    cloudP = migrateProgress(Object.assign({}, cloudP || {}));
+    Object.keys(cloudP).forEach(function (cid) {
       const cloud = cloudP[cid]; if (!cloud) return;
       const loc = localP[cid] || { startedAt: cloud.startedAt || null, completed: [], lastViewed: null, scores: {} };
       const seen = {};
@@ -206,6 +247,8 @@
       Object.keys(cs).forEach(function (mid) { if (!(mid in loc.scores) || cs[mid] > loc.scores[mid]) loc.scores[mid] = cs[mid]; }); // best score wins
       if (cloud.startedAt && (!loc.startedAt || cloud.startedAt < loc.startedAt)) loc.startedAt = cloud.startedAt;
       if (cloud.lastViewed && (!loc.lastViewed || cloud.lastViewed > loc.lastViewed)) loc.lastViewed = cloud.lastViewed;
+      // A certificate earned on either device stands, dated from the first completion.
+      if (cloud.completedAt && (!loc.completedAt || cloud.completedAt < loc.completedAt)) loc.completedAt = cloud.completedAt;
       localP[cid] = loc;
     });
     return localP;
@@ -306,7 +349,7 @@
     { id: 'track-ro',           name: 'Reverse Osmosis',       icon: '💧', g: 'linear-gradient(135deg, #3AAEDB 0%, #007a8a 100%)', sub: 'RO, NF, UF, MF & antiscalants' },
     { id: 'track-equipment',    name: 'Treatment Equipment',   icon: '⚙️', g: 'linear-gradient(135deg, #4b5b6d 0%, #2e3742 100%)', sub: 'Pumps, filters, dosers, instruments' },
     { id: 'track-ops',          name: 'Operations & Safety',   icon: '🦺', g: 'linear-gradient(135deg, #ff9a3f 0%, #d44a26 100%)', sub: 'Plant ops, MSDS, sampling, response' },
-    { id: 'track-chemistry',    name: 'Water Chemistry',       icon: '⚗️', g: 'linear-gradient(135deg, #7a59d4 0%, #4b3a8c 100%)', sub: 'pH, alkalinity, hardness, microbiology' }
+    { id: 'track-chemistry',    name: 'Water Chemistry & Microbiology', icon: '⚗️', g: 'linear-gradient(135deg, #7a59d4 0%, #4b3a8c 100%)', sub: 'pH, alkalinity, hardness, microbiology' }
   ];
 
   /* ---------- Courses (curriculum) ---------- */
@@ -632,8 +675,8 @@
           summary:'Management procedures and supporting programmes, the review cycle, and a worked risk-prioritisation example.',
           sections:['Management procedures and supporting programmes','The WSP cycle and review','Worked example: prioritising a hazard'] },
         { id:'m6', title:'Knowledge check', duration:'15 min',
-          summary:'12 interactive multi-choice questions covering modules m1–m5. 70% to pass.',
-          sections:['12 interactive MCQ spanning the prior modules'],
+          summary:'15 interactive multi-choice questions covering the whole course. 70% to pass.',
+          sections:['15 interactive MCQ spanning the prior modules'],
           quiz:[
             { q:'What is the central idea of a Water Safety Plan?',
               options:['Testing only the final water to confirm it is safe','Chlorinating more heavily than required','Managing risk across the whole supply chain from catchment to tap','Sampling once a year'],
@@ -1299,39 +1342,6 @@
     },
 
     {
-      id: 'c-sew-201', trackId: 'track-sewage', code: 'SEW-201',
-      title: 'Activated Sludge & Biological Treatment',
-      level: 'Intermediate', duration: '5 hrs',
-      summary: 'F:M, MLSS, SRT, SVI₃₀ — the core operating ratios of an activated-sludge plant, how to read them and how to act on them.',
-      outcomes: [
-        'Calculate F:M and SRT from on-plant data',
-        'Read an SVI₃₀ and call bulking vs filamentous',
-        'Set an aeration DO target',
-        'Manage RAS / WAS rates'
-      ],
-      prereqs: ['c-sew-101'],
-      linkedTools: ['effluent'],
-      sources: ['Metcalf & Eddy', 'WISA P112 — Plant Operations'],
-      modules: [
-        { id:'m1', title:'The activated-sludge process', duration:'50 min',
-          summary:'How heterotrophs, autotrophs and protozoa do all the actual work.',
-          sections:['Carbonaceous oxidation','Nitrification (AOB / NOB)','Floc formation and settling','Endogenous respiration'] },
-        { id:'m2', title:'F:M, SRT & MLSS', duration:'50 min',
-          summary:'The three ratios that decide whether a plant runs lean, fat or sick.',
-          sections:['F:M = BOD-load / MLVSS-mass — typical 0.2–0.5','SRT = MLSS-mass / WAS-mass-out per day','MLSS targets 2500–4000 mg/L for conventional','Use the Hadron F:M Calc'] },
-        { id:'m3', title:'Settlement & SVI₃₀', duration:'40 min',
-          summary:'30-min settled volume, sludge volume index, and what bulking looks like.',
-          sections:['SVI = SV₃₀ × 1000 / MLSS — target 80–120','> 150 = filamentous bulking','< 80 = pin-floc (old sludge)','Microscopic exam for filaments (Eikelboom)'] },
-        { id:'m4', title:'Aeration & DO control', duration:'45 min',
-          summary:'DO 2 mg/L target, oxygen demand, blower turn-down.',
-          sections:['α-factor and SOTE','DO sag at peak load','Compound loop: NH₃ + DO control'] },
-        { id:'m5', title:'RAS / WAS strategy', duration:'30 min',
-          summary:'How to actually set the pump rates day-to-day.',
-          sections:['RAS to maintain MLSS','WAS to control SRT','Sludge age 10–20 days for nitrification'] }
-      ]
-    },
-
-    {
       id: 'c-sew-202', trackId: 'track-sewage', code: 'SEW-202',
       title: 'Sludge Treatment & Nutrient Removal',
       level: 'Intermediate', duration: '4 hrs',
@@ -1342,7 +1352,7 @@
         'Set a UCT or 5-stage Bardenpho for combined N + P',
         'Manage digester pH and gas production'
       ],
-      prereqs: ['c-sew-201'],
+      prereqs: ['c-sew-203'],
       linkedTools: ['effluent', 'servicereport'],
       sources: ['Metcalf & Eddy', 'WRC TT 685/16 — Biological Nutrient Removal'],
       modules: [
@@ -1364,20 +1374,26 @@
     {
       id: 'c-sew-203', trackId: 'track-sewage', code: 'SEW-203',
       title: 'Biological Treatment & Activated Sludge Process Control',
-      level: 'Intermediate', duration: '5 hrs',
-      summary: 'Secondary treatment is where sewage is actually cleaned, and it is done by organisms, not chemicals. This course opens up the biological heart of a works: the microbial community that builds the floc, the growth curve that governs it, and the ten parameters that keep it alive. It covers the nutrient ratio that industrial effluent so often violates, where the sludge actually comes from, and how to calculate the oxygen the process demands. It then teaches the three levers an operator has — solids retention time, food-to-microorganism ratio and sludge volume index — and how to read pin floc, straggler floc and bulking as symptoms of specific failures. Includes a fully worked, self-consistent process check.',
+      level: 'Intermediate', duration: '6 hrs',
+      summary: 'Secondary treatment is where sewage is actually cleaned, and it is done by organisms, not chemicals. This course opens up the biological heart of a works: the microbial community that builds the floc, the growth curve that governs it, and the ten parameters that keep it alive. It covers the nutrient ratio that industrial effluent so often violates, where the sludge actually comes from, and how to calculate the oxygen the process demands. It then teaches the three levers an operator has — solids retention time, food-to-microorganism ratio and sludge volume index — and how to read pin floc, straggler floc and bulking as symptoms of specific failures. Includes a fully worked, self-consistent process check, then the day-to-day side: tracing bulking to its cause under the microscope, holding the right dissolved oxygen without wasting power, and setting the RAS and WAS pumps.',
       outcomes: [
         'Describe the two essential components of a biological treatment system and classify the major process types',
         'Identify the key microorganisms in activated sludge and interpret their presence as indicators of process health',
         'Control pH, alkalinity, temperature and nutrients within the ranges biological treatment requires',
         'Calculate carbonaceous and nitrogenous oxygen demand and check them against loading rules of thumb',
         'Calculate solids retention time, food-to-microorganism ratio and sludge volume index, and act on the results',
-        'Diagnose pin floc, straggler floc and bulking from SRT, F/M and SVI data'
+        'Diagnose pin floc, straggler floc and bulking from SRT, F/M and SVI data',
+        'Trace bulking to its cause with the microscope, and control it while the cause is fixed',
+        'Set dissolved-oxygen targets and understand what drives aeration energy',
+        'Set RAS and WAS rates day to day to hold MLSS and SRT'
       ],
       prereqs: ['c-sew-101'],
       linkedTools: ['effluent','lims','converters'],
       sources: [
-        'The Nalco Water Handbook, 3rd ed. (Ed. Flynn, McGraw-Hill) — Ch.23, Secondary Effluent Treatment (Eqs. 23.6, 23.7, 23.9–23.12, Tables 23.1, 23.3–23.5)'
+        'The Nalco Water Handbook, 3rd ed. (Ed. Flynn, McGraw-Hill) — Ch.23, Secondary Effluent Treatment (Eqs. 23.6, 23.7, 23.9–23.12, Tables 23.1, 23.3–23.5)',
+        'Metcalf & Eddy — Wastewater Engineering: Treatment and Resource Recovery',
+        'Jenkins, Richard & Daigger — Manual on the Causes and Control of Activated Sludge Bulking and Foaming',
+        'WISA P112 — Plant Operations; WRC TT 685/16 — Biological Nutrient Removal'
       ],
       modules: [
         { id:'m1', title:'Why biology, and who does the work', duration:'45 min',
@@ -1391,10 +1407,19 @@
           sections:['Where the sludge comes from','Carbonaceous oxygen demand','Nitrogenous oxygen demand and rules of thumb'] },
         { id:'m4', title:'Activated sludge process control', duration:'50 min',
           summary:'The conventional process, solids retention time and what it dictates, and the food-to-microorganism ratio.',
-          sections:['The conventional process','Solids retention time','Food-to-microorganism ratio'] },
+          sections:['The conventional process','Solids retention time','Food-to-microorganism ratio','Typical targets'] },
         { id:'m5', title:'Settling, diagnosis & a worked example', duration:'50 min',
           summary:'Sludge volume index and its trap, a fully worked process check, and reading pin floc, straggler floc and bulking.',
           sections:['Sludge volume index','Worked example: a full process check','Reading the process: pin floc, straggler floc and bulking'] },
+        { id:'m7', title:'Bulking: causes, the microscope & control', duration:'40 min',
+          summary:'Which filament points to which cause, what to look for under the microscope, and how to hold the clarifier while you fix it.',
+          sections:['When the SVI says bulking','Causes of bulking','The microscope','Bulking control'] },
+        { id:'m8', title:'Aeration & DO control', duration:'45 min',
+          summary:'DO targets by zone, why mixed liquor transfers less oxygen than clean water, and blower control.',
+          sections:['Why DO matters','DO targets','Oxygen transfer and the α-factor','Blowers and control','The daily DO sag'] },
+        { id:'m9', title:'RAS / WAS strategy', duration:'30 min',
+          summary:'How to actually set the return and waste pump rates day to day.',
+          sections:['RAS — return activated sludge','WAS — waste activated sludge','Day-to-day routine','SRT for nitrification','RAS and nutrient removal'] },
         { id:'m6', title:'Knowledge check', duration:'15 min',
           summary:'12 interactive multi-choice questions covering modules m1–m5. 70% to pass.',
           sections:['12 interactive MCQ spanning the prior modules'],
@@ -1434,7 +1459,16 @@
               answer:1, explain:'SVI above 120 indicates possible bulking; below 80 indicates very compact and heavy floc. Note the important caveat: a good-settling SVI varies with the type of waste and mixed liquor concentration, so a plant’s own values should not be compared with those from other plants or the literature.' },
             { q:'An operator finds light, fluffy, buoyant floc being pulled over the clarifier weirs, white billowy foam in the aeration basin, and a clear effluent. This is characteristic of:',
               options:['Young sludge — SRT below the recommended range','Pin floc from excessive SRT','Nutrient deficiency','Toxic shock'],
-              answer:0, explain:'Operating below the recommended SRT gives “young sludge”, also called straggler floc: light, fluffy and slow-settling, with white billowy foam — typical just after startup. The opposite fault, excessive SRT, dismantles the floc into pin floc, causing solids loss and rising effluent turbidity.' }
+              answer:0, explain:'Operating below the recommended SRT gives “young sludge”, also called straggler floc: light, fluffy and slow-settling, with white billowy foam — typical just after startup. The opposite fault, excessive SRT, dismantles the floc into pin floc, causing solids loss and rising effluent turbidity.' },
+            { q:'Under the microscope the bulking sludge is dominated by Sphaerotilus natans and Type 1701. The most likely cause is:',
+              options:['Fats, oils and grease','Dissolved oxygen running too low for long periods','A very long SRT','Low pH'],
+              answer:1, explain:'Sphaerotilus natans, Type 1701 and Haliscomenobacter hydrossis cope with low DO better than floc-formers, so they take over when the DO runs below about 1 mg/L for long periods. Fats, oils and grease favour Nocardia and Microthrix; a long SRT (low F/M) favours Microthrix and Types 0041/0675; low pH favours fungi.' },
+            { q:'Why is holding the aeration basin at 4 mg/L DO "to be safe" a poor choice?',
+              options:['Nitrifiers die above 3 mg/L','The driving force (β × Cs,T − C) shrinks, so each kilogram of oxygen needs more air and power','It causes bulking','The DO probe cannot read that high'],
+              answer:1, explain:'Oxygen transfer is driven by the gap between saturation and the DO held. The higher the DO, the smaller the gap and the more air each kilogram of oxygen costs. About 2 mg/L is enough for carbon removal and nitrification.' },
+            { q:'MLSS has been rising steadily for a week while the plant flow is unchanged. The right first step is to:',
+              options:['Increase the WAS rate a little, about 5 %','Double the RAS rate','Stop wasting altogether','Turn the blowers down'],
+              answer:0, explain:'RAS adjusts MLSS within the system, but WAS is what removes sludge from it and sets the SRT. Raise WAS in small steps and wait about one SRT for the plant to settle at the new value.' }
           ] }
       ]
     },
@@ -1779,7 +1813,7 @@
       modules: [
         { id:'m1', title:'Sector profiles', duration:'50 min',
           summary:'Brewery, dairy, abattoir, soft-drink, sugar — load profiles & seasonal swings.',
-          sections:['Brewery: COD 2–8 kg per m³ of effluent','Dairy: COD 1–5 kg/m³','Abattoir: COD 5–15 kg/m³, high N'] },
+          sections:['Brewery: COD typically 2–6 kg per m³ of effluent','Dairy: COD 1–5 kg/m³','Abattoir: COD 5–15 kg/m³, high N'] },
         { id:'m2', title:'Pre-treatment', duration:'50 min',
           summary:'pH adjust, FOG separation, screening — before any biology.',
           sections:['Equalisation tank: 6–24 h volume','Static skimmers vs DAF / IGF','Auto-pH dosing'] },
@@ -2665,7 +2699,7 @@
       ],
       prereqs: ['c-ops-101'],
       linkedTools: ['lims', 'servicereport'],
-      sources: ['ISO/IEC 17025:2017', 'SANAS R 47', 'APHA Standard Methods Pt 1060'],
+      sources: ['ISO/IEC 17025:2017 (SANAS accreditation)', 'APHA Standard Methods Pt 1060'],
       modules: [
         { id:'m1', title:'Sample integrity', duration:'45 min',
           summary:'The four enemies of a good sample: contamination, change, loss, mixing.',
@@ -2820,8 +2854,8 @@
           summary:'A general "biomass" indicator, not a health risk per se.',
           sections:['HPC method (R2A, plate count)','Trends matter more than absolute','SANS 241 limit 1000 cfu/mL'] },
         { id:'m3', title:'Legionella & cooling', duration:'45 min',
-          summary:'Legionella pneumophila — what kills it, and the inspection regime.',
-          sections:['Aerosol generation in cooling towers','35 °C bath the danger zone','Risk assessment per OSHA / HSE L8'] },
+          summary:'Why cooling towers are the classic Legionella source, where it grows, the action levels and the controls. POT-303 is the full course.',
+          sections:['Why cooling towers','Where it grows in a tower','Monitoring and action levels','Control in the tower'] },
         { id:'m4', title:'Reading a micro report', duration:'30 min',
           summary:'MPN, CFU, IDEXX Quanti-Tray.',
           sections:['MPN tables','CFU per 100 mL or per mL','How to flag in LIMS'] }
@@ -3119,6 +3153,7 @@
           <div class="hg-section-title" style="justify-content:center;">${esc(tt('academy.certReady','Course complete — your certificate is ready'))}</div>
           <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(tt('academy.certBlurb','Open a printable certificate with your name, score and a verification ID — save it as a PDF from the print dialog.'))}</p>
           <button class="hg-btn primary" onclick="academyCertificate('${c.id}')">${esc(tt('academy.getCert','Download certificate (PDF)'))}</button>
+          ${courseUpdatedSinceCompletion(c) ? `<p style="font-size:12px; color:#6b7684; margin:12px 0 0;">${esc(tt('academy.courseUpdated','This course has been updated since you completed it. Your certificate stands; the new module(s) below are there for you to catch up on.'))}</p>` : ''}
         </div>` : ''}
 
       <div class="hg-card">

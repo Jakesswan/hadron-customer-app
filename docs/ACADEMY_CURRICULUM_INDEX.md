@@ -4,7 +4,7 @@
 > Project so it can (1) judge NEW vs DEEPENING + flag overlap, and (2) pick the next
 > free id/code in a track. Code convention: **1xx = Foundation, 2xx = Intermediate, 3xx = Advanced**.
 
-**54 courses across 10 tracks.**
+**53 courses across 10 tracks.**
 
 ## Potable Water  `track-potable`
 _Drinking water treatment from source to tap_
@@ -80,23 +80,19 @@ Codes used (DIS-): 101, 201, 202, 203, 204, 301, 302
 ## Sewage Treatment  `track-sewage`
 _Wastewater treatment & sludge_
 
-Codes used (SEW-): 101, 201, 202, 203, 204, 301, 302, 303
+Codes used (SEW-): 101, 202, 203, 204, 301, 302, 303
 
 - **SEW-101** `c-sew-101` - Sewage Composition & Treatment Overview _(Foundation, 4 hrs, 4 modules)_
   - tools: effluent, servicereport
   - modules: m1 What's in domestic sewage | m2 The treatment train | m3 Discharge standards (SA) | m4 Operator's daily sewage routine
-- **SEW-201** `c-sew-201` - Activated Sludge & Biological Treatment _(Intermediate, 5 hrs, 5 modules)_
-  - prereqs: c-sew-101
-  - tools: effluent
-  - modules: m1 The activated-sludge process | m2 F:M, SRT & MLSS | m3 Settlement & SVI₃₀ | m4 Aeration & DO control | m5 RAS / WAS strategy
 - **SEW-202** `c-sew-202` - Sludge Treatment & Nutrient Removal _(Intermediate, 4 hrs, 4 modules)_
-  - prereqs: c-sew-201
+  - prereqs: c-sew-203
   - tools: effluent, servicereport
   - modules: m1 Sludge handling | m2 Anaerobic digestion | m3 Biological nutrient removal | m4 Operator targets
-- **SEW-203** `c-sew-203` - Biological Treatment & Activated Sludge Process Control _(Intermediate, 5 hrs, 6 modules, has quiz)_
+- **SEW-203** `c-sew-203` - Biological Treatment & Activated Sludge Process Control _(Intermediate, 6 hrs, 9 modules, has quiz)_
   - prereqs: c-sew-101
   - tools: effluent, lims, converters
-  - modules: m1 Why biology, and who does the work | m2 The control parameters | m3 Sludge production & oxygen demand | m4 Activated sludge process control | m5 Settling, diagnosis & a worked example | m6 Knowledge check
+  - modules: m1 Why biology, and who does the work | m2 The control parameters | m3 Sludge production & oxygen demand | m4 Activated sludge process control | m5 Settling, diagnosis & a worked example | m7 Bulking: causes, the microscope & control | m8 Aeration & DO control | m9 RAS / WAS strategy | m6 Knowledge check
 - **SEW-204** `c-sew-204` - Fixed-Film & Natural Treatment Systems _(Intermediate, 4 hrs, 6 modules, has quiz)_
   - prereqs: c-sew-203
   - tools: effluent, converters, lims
@@ -254,7 +250,7 @@ Codes used (OPS-): 101, 201, 202, 301
   - tools: lims, servicereport
   - modules: m1 Boil-water notices | m2 T&O events | m3 Communication | m4 Chemical leak response
 
-## Water Chemistry  `track-chemistry`
+## Water Chemistry & Microbiology  `track-chemistry`
 _pH, alkalinity, hardness, microbiology_
 
 Codes used (CHEM-): 101, 102, 201, 202

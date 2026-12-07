@@ -188,7 +188,7 @@ Polymers are powerful — overdose produces _re-stabilised, sticky_ colloids tha
 
 ## Sludge and side-effects
 
-Alum/ferric programmes generate hydroxide sludge — about 0.44 kg of dry solids per kg of alum, or about 2.9 kg per kg of iron dosed, on top of the suspended solids removed from the raw water. Polymer programmes add comparatively little sludge. Sludge handling is _the_ bottleneck of many SA plants and a big driver of operational cost (the WRC Handbook has a chapter on it).
+Alum/ferric programmes generate hydroxide sludge — about 0.44 kg of dry solids per kg of alum (as dry Al₂(SO₄)₃·14H₂O), or about 2.9 kg per kg of iron dosed (as Fe), on top of the suspended solids removed from the raw water. Polymer programmes add comparatively little sludge. Sludge handling is _the_ bottleneck of many SA plants and a big driver of operational cost (the WRC Handbook has a chapter on it).
 
 _Source: WRC Handbook Ch B1; Nalco Water Handbook Ch 8 (Coagulants & Flocculants)._`,
 
@@ -269,7 +269,7 @@ Plug into Camp's equation, solve for the impeller speed that gives the target G.
 - Over-baffling the rapid mix → dead zones, plug-flow rather than complete-mix
 - Variable plant flow → G drops at low flow because most flocculators are fixed-speed; consider VSDs or a step-down train
 
-_Source: WRC Handbook Ch B1.5; Kawamura — _Integrated Design and Operation of Water Treatment Facilities__._`,
+_Source: WRC Handbook Ch B1.5; Kawamura — _Integrated Design and Operation of Water Treatment Facilities_._`,
 
   'c-pot-201/m5': `## The three contenders for clarification
 
@@ -611,7 +611,7 @@ _Source: Operation of Water Treatment Works (WRC), Corrective actions — coagul
 
 It is not advisory. SANS 241 is referenced in the **Water Services Act, 1997 (Act No. 108 of 1997)** and supporting legislation, so for a water services institution **compliance is a legal duty**, monitored by the Department of Water and Sanitation. The 2015 edition supersedes SANS 241:2011, and its numerical limits were derived using the **WHO Guidelines for Drinking-water Quality (4th edition)**.
 
-_This course uses SANS 241:2015. A revised edition has been reported; check which edition your water services authority applies._
+_This course uses SANS 241:2015, the edition in force when this was written. SABS has issued a draft Edition 7 for public comment; check the SABS catalogue for the current edition before you rely on a limit._
 
 _The limits in this course are South African. If you work in another country, check your national drinking-water standard._
 
@@ -888,8 +888,8 @@ For 3-log Giardia inactivation:
 | Disinfectant | pH 7, 10 °C | pH 8, 10 °C |
 |---|---|---|
 | Free chlorine (1 mg/L residual) | 112 | 162 |
-| Monochloramine | 1 850 | 1 850 |
-| ClO₂ | 23 | 23 |
+| Monochloramine (pH 6–9) | 1 850 | 1 850 |
+| ClO₂ (pH 6–9) | 23 | 23 |
 | Ozone | 1.43 | 1.43 |
 
 Notice how ClO₂ needs about one-fifth of the Ct of free chlorine at pH 7, and ozone about one-eightieth. The Ct for chloramine is more than 10× higher than for free chlorine — that's why chloramine isn't a primary disinfectant.
@@ -1158,7 +1158,7 @@ A canister respirator is for routine work and for escape. It is _not_ adequate f
 3. **Identify leak** — listen for a hiss, look for frost on the fitting, and confirm with ammonia vapour
 4. **Stop or contain** — close inlet valve if accessible; drop a salvage / emergency capping kit; shut off feed
 5. **Ventilate / scrub** — fan vapour to scrubber tower (lime/caustic absorber) or evacuate to dilute
-6. **Notify** — facility manager and emergency services at once. A release that harms, or may harm, people or the environment is an incident under NEMA section 30: report it to the authorities as soon as you know of it, and send a written report within 14 days. Report an injury or a major release to the Department of Employment and Labour inspector under section 24 of the OHS Act
+6. **Notify** — facility manager and emergency services at once. A release that harms, or may harm, people or the environment is an incident under NEMA section 30: report it to the authorities as soon as you know of it, and send a written report within 14 days. Report a serious injury or a major incident to the Department of Employment and Labour at once by phone (section 24 of the OHS Act), and send the written notice on form WCL1 or WCL2 within 7 days
 
 ## Chlorinator maintenance
 
@@ -1310,10 +1310,9 @@ UV dose (mJ/cm² = mWs/cm²) is the energy delivered to a unit cross-section of 
 | Target | Dose |
 |---|---|
 | Bacteria (E. coli, Salmonella) | 6–10 mJ/cm² |
-| Virus (rotavirus, norovirus) | 30 mJ/cm² |
-| Adenovirus | 186 mJ/cm² (4-log) |
+| Viruses (set by adenovirus, the most UV-resistant) | 58 mJ/cm² (1-log); 100 (2-log); 143 (3-log); 186 (4-log) |
 | Cryptosporidium oocysts | 12 mJ/cm² (3-log) |
-| Giardia cysts | 12 mJ/cm² (3-log) |
+| Giardia cysts | 11 mJ/cm² (3-log) |
 
 A validated dose of 40 mJ/cm² is the common design minimum (DVGW, ÖNORM, and NSF/ANSI 55 Class A). USEPA sets the dose by target organism: 4-log virus credit needs 186 mJ/cm², because adenovirus resists UV.
 
@@ -2339,230 +2338,6 @@ Protocols define when to activate each. The shift operator must know: "if flow >
 
 _Source: WISA 2008 P112 — Plant Operations; Metcalf & Eddy Ch 8._`,
 
-  /* ───── SEW-201 — Activated Sludge & Biological Treatment ───── */
-
-  'c-sew-201/m1': `## Who does the work
-
-Activated sludge is a complex microbial community. Each functional group has a job:
-
-- **Heterotrophic bacteria** — eat organic carbon (BOD/COD) using oxygen. Fast-growing, robust. Most of the floc-forming bacteria you see in MLSS.
-- **Autotrophic AOB** (ammonia-oxidising bacteria, _Nitrosomonas_) — oxidise NH₃ to NO₂⁻. Slow-growing, sensitive to pH, DO and toxics.
-- **Autotrophic NOB** (nitrite-oxidising bacteria, _Nitrobacter_, _Nitrospira_) — oxidise NO₂⁻ to NO₃⁻. Normally faster than AOB, so ammonia oxidation is the rate-limiting step and nitrite seldom builds up.
-- **Denitrifiers** — facultative heterotrophs that reduce NO₃⁻ to N₂ in anoxic conditions, using BOD as electron donor.
-- **PAOs** (phosphate-accumulating organisms, _Accumulibacter_) — store P intracellularly. Active in alternating anaerobic / aerobic environments (BNR plants).
-- **Protozoa** — graze on bacteria, polish the effluent, and help bacteria flocculate.
-
-The microscopic exam (Eikelboom, Jenkins) is the operator's window into community health.
-
-## Carbonaceous oxidation
-
-Heterotrophs oxidise part of the organic matter to CO₂ and water for energy, and build the rest into new cells:
-
-  organic matter + O₂ + nutrients → CO₂ + H₂O + new cells
-
-New cells form at a yield of about 0.6 kg VSS per kg BOD removed.
-
-## Endogenous respiration
-
-When food runs short, the cells oxidise their own mass:
-
-  C₅H₇NO₂ (cell biomass) + 5 O₂ → 5 CO₂ + 2 H₂O + NH₃ + energy
-
-Oxidising 1 kg of biomass takes 1.42 kg of O₂. Old sludge (long SRT) uses more oxygen this way and produces less waste sludge.
-
-## Nitrification
-
-  NH₄⁺ + 1.5 O₂ → NO₂⁻ + 2 H⁺ + H₂O    (AOB)
-  NO₂⁻ + 0.5 O₂ → NO₃⁻                  (NOB)
-
-Net: 4.57 g O₂ per g NH₃-N oxidised. Nitrification consumes alkalinity (~7.1 mg CaCO₃ per mg NH₃-N) — low-alkalinity sewage may need lime supplementation.
-
-## Floc formation
-
-Bacteria secrete extracellular polymeric substances (EPS) that bind cells together into floc. Good floc settles fast (SVI 80–120). Bad floc (filamentous bulking, pin-floc, dispersed) doesn't settle and washes out of the clarifier.
-
-_Source: Metcalf & Eddy Ch 8; WRC TT 685/16._`,
-
-  'c-sew-201/m2': `## F:M, MLSS, SRT — the three numbers
-
-These three control the entire activated-sludge system:
-
-### F:M (food-to-microorganism ratio)
-
-F:M = (kg BOD applied per day) / (kg MLVSS in the aeration tank)
-
-Some references, including the one used in SEW-203, base F:M on the BOD removed (S₀ − Sₑ) instead of the BOD applied. The two differ by a few per cent when removal is high. Always say which basis you use.
-
-Typical targets:
-
-| Mode | F:M (kg BOD/kg MLVSS·d) |
-|---|---|
-| Extended aeration | 0.05–0.15 |
-| Conventional | 0.2–0.4 |
-| High-rate | 0.5–1.5 |
-
-Low F:M → oxidation goes far, low sludge yield, but old sludge (filamentous risk).
-High F:M → high sludge production, fast process, but dispersed effluent.
-
-### MLSS (mixed liquor suspended solids)
-
-The total mass of solids (biomass + inerts) in the aeration tank. Typical:
-
-- Conventional AS: 2 500–3 500 mg/L
-- BNR plants: 3 500–5 000 mg/L
-- MBR: 8 000–12 000 mg/L
-
-MLVSS (volatile, the biological fraction) is typically 70–80 % of MLSS.
-
-### SRT (sludge retention time)
-
-SRT = total sludge mass in system / sludge mass wasted per day
-
-Targets:
-
-| Process | SRT |
-|---|---|
-| Carbon removal only | 4–6 d |
-| Nitrification | 10–15 d |
-| BNR (N + P) | 15–25 d |
-| Extended aeration | 25+ d |
-
-SRT is the operator's main lever — adjust WAS rate, SRT changes over a few days, and the whole microbial population shifts to suit.
-
-## How they relate
-
-- F:M and SRT are two faces of the same number: low F:M = high SRT, high F:M = low SRT.
-- MLSS is a state variable; F:M and SRT are control variables.
-
-The Hadron F:M Calculator gives you all three from plant readings.
-
-_Source: Metcalf & Eddy Ch 8; WISA 2008 P112; Hadron F:M Calculator._`,
-
-  'c-sew-201/m3': `## SVI₃₀
-
-SVI (sludge volume index) is the volume occupied by 1 g of MLSS after 30 minutes settling in a 1 L cylinder:
-
-  SVI = (SV₃₀ in mL/L × 1 000) / (MLSS in mg/L)
-
-Where SV₃₀ is the volume the sludge occupies in 30 min.
-
-## Reading the SVI
-
-| SVI | Diagnosis |
-|---|---|
-| < 80 mL/g | Pin-floc — sludge too old, F:M too low. Settles fast but leaves a turbid supernatant |
-| 80–120 mL/g | Healthy, dense floc |
-| 120–150 mL/g | Borderline — early filamentous |
-| > 150 mL/g | Bulking — filamentous overgrowth |
-| > 300 mL/g | Severe bulking — clarifier failure imminent |
-
-## Causes of bulking
-
-- Persistent low DO (< 1 mg/L) — favours filamentous _Microthrix_
-- Low nutrient (low P / low pH) — favours _Type 021N_, _Sphaerotilus_
-- Septic recycle from primary or thickener — favours _Beggiatoa_, _Thiothrix_
-- Industrial discharges (FOG, sulfide) — _Nocardia_, foam-causing
-
-## Microscopic exam
-
-A drop of mixed liquor under 100× phase contrast. Look for:
-
-- Floc structure: open vs compact
-- Filamentous count: few = healthy, many = bulking
-- Identify dominant filament type (Eikelboom guide) → root cause
-- Protozoa: stalked ciliates indicate good treatment; free-swimming dominant = young sludge; absence = toxicity
-
-## Bulking control
-
-Address root cause first:
-- Raise DO to 2 mg/L if sustained low
-- Add P or alkalinity if deficient
-- Eliminate septic recycle
-- Source-control industrial inputs
-
-Symptomatic control (when running while fixing):
-- Selector tank (high F:M zone at front of aeration) — re-establishes dominance of floc-formers
-- Chlorination of RAS to selectively kill filaments (RAS-Cl₂). Dose on sludge mass: 2–10 kg Cl₂ per 1 000 kg MLVSS a day. Start low and watch the effluent turbidity
-
-_Source: Eikelboom — _Process Control of Activated Sludge Plants by Microscopic Investigation_; Jenkins — _Manual on the Causes and Control of Activated Sludge Bulking_._`,
-
-  'c-sew-201/m4': `## Why DO matters
-
-Aerobic bacteria need dissolved oxygen. Below 2 mg/L, oxygen transfer into floc becomes diffusion-limited; below 0.5 mg/L, anaerobic zones form inside floc and filamentous organisms (which tolerate low DO better than floc-formers) gain advantage.
-
-## DO targets
-
-| Mode | DO target |
-|---|---|
-| Carbonaceous oxidation only | 1.5–2.0 mg/L |
-| Nitrification | 2.0 mg/L (AOB cap at 0.5) |
-| Pre-anoxic for denitrification | < 0.2 mg/L |
-| Anaerobic for bio-P | < 0.1 mg/L |
-
-In a single tank, DO varies along its length — uniform DO mixing isn't usually possible; instead, design as plug-flow with DO gradient.
-
-## Oxygen demand and α-factor
-
-  AOTR (actual oxygen transfer rate) = SOTR × α × β × (Cs* − C) / Cs(20) × 1.024^(T-20)
-
-α (alpha-factor) is the ratio of mass-transfer in mixed liquor vs clean water — typically 0.5–0.85 for diffused aeration. β is salinity correction (typical 0.95). The α drops as MLSS rises; modern fine-bubble diffusers in deep tanks (6–9 m) achieve SOTE 25–30 %.
-
-## Blower turn-down
-
-Blowers are typically 50 % of total plant energy. DO-based blower control trims air supply to match demand:
-
-- Most-Open-Valve (MOV) control — tracks the most-demanded zone, sets blower output
-- Ammonia-based control — blower output set to keep effluent NH₃ at target (saves 10–25 % energy vs DO-only)
-
-## Diurnal sag
-
-DO drops at peak load (10:00, 19:00) when oxygen demand exceeds blower output. Operators should expect this and design for peak-hour demand, not 24 h average.
-
-## Compound loop control
-
-Modern PLCs run NH₃ + DO control: ammonia analyser drives blower base output; DO sensor trims it for transient response. Well-tuned plants save 10–25 % of aeration energy against fixed-DO control.
-
-_Source: Metcalf & Eddy Ch 8; EPRI Wastewater Energy Performance database._`,
-
-  'c-sew-201/m5': `## RAS — return activated sludge
-
-The clarifier collects MLSS as settled sludge at the bottom. Most of it is recirculated to the head of aeration as RAS to maintain MLSS. Typical RAS rates:
-
-- 50–100 % of plant flow Q for conventional AS
-- 100–150 % Q for nitrification
-- BNR plants also run an internal mixed-liquor recycle from the aerobic zone to the anoxic zone, at 100–400 % of Q. That is a separate stream from the RAS
-
-Higher RAS rate = higher MLSS at given WAS rate. RAS adjusts MLSS, WAS adjusts SRT.
-
-## WAS — waste activated sludge
-
-A small fraction of returned sludge is wasted to control SRT. WAS pump rate (m³/h) typically 0.5–3 % of plant flow. Calculation:
-
-  WAS rate = MLSS × V_aeration / (RAS_solids × SRT_target)
-
-Most plants waste 3–6× per day in pulses rather than continuously, to keep RAS thickener consistent.
-
-## Day-to-day strategy
-
-The operator's three-step routine:
-
-1. **Measure** MLSS at 09:00 daily
-2. **Compare** to target (e.g. 3 000 mg/L)
-3. **Adjust**:
-   - If MLSS rising — increase WAS slightly (e.g. + 5 % rate)
-   - If MLSS falling — decrease WAS
-   - If MLSS swinging — check RAS pump operation, clarifier sludge depth
-
-## Sludge age 10–20 days for nitrification
-
-Nitrifiers grow at ~0.5 d⁻¹. To prevent washout, SRT must exceed 1/μ = 2 d. Add safety factor 5× for cold winter and target 10–15 d. Below 10 d, NH₃ will rise; above 25 d, biomass goes endogenous and effluent quality may worsen.
-
-## Integration with chemistry
-
-For BNR plants: keep RAS DO low (< 0.5) so denitrification can complete in pre-anoxic zone before recirculation. RAS that arrives oxic carries NO₃ into the anaerobic P-release zone, ruining bio-P.
-
-_Source: Metcalf & Eddy Ch 8; WRC TT 685/16; WISA 2008 P112._`,
-
   /* ───── SEW-202 — Sludge Treatment & Nutrient Removal ───── */
 
   'c-sew-202/m1': `## Two sludge streams
@@ -2890,7 +2665,27 @@ Two conversions for when the lab data is incomplete, for **domestic effluent**:
 
 **F/M and MLVSS are important design criteria for sizing the aeration basin**, and together with **sludge age** they are the important **operating** criteria. Use the **Effluent Tools** tool to compute and trend them.
 
-_Source: The Nalco Water Handbook, 3rd ed., Ch.23 — activated sludge process, process equipment, process control concepts (Eqs. 23.9–23.10)._`,
+_Source: The Nalco Water Handbook, 3rd ed., Ch.23 — activated sludge process, process equipment, process control concepts (Eqs. 23.9–23.10)._
+
+## Typical targets
+These are the usual operating ranges. They hold roughly whether F/M is worked on BOD applied or BOD removed (above); when the plant removes most of the BOD the two differ by only a few per cent, but always say which basis you use.
+
+| Mode | F/M (kg BOD/kg MLVSS·d) |
+|---|---|
+| Extended aeration | 0.05–0.15 |
+| Conventional | 0.2–0.4 |
+| High-rate | 0.5–1.5 |
+
+| Process goal | SRT |
+|---|---|
+| Carbon (BOD) removal only | 4–6 d |
+| Nitrification | 10–15 d |
+| Biological N + P removal | 15–25 d |
+| Extended aeration | 25 d and more |
+
+MLSS is usually 2 500–3 500 mg/L on a conventional plant, 3 500–5 000 mg/L on a BNR plant and 8 000–12 000 mg/L in a membrane bioreactor. **F/M and SRT are two faces of the same number**: a low F/M goes with a long SRT, a high F/M with a short one. SRT is the lever you actually pull — change the WAS rate, and over a few days the whole microbial population shifts to suit.
+
+_Source: Metcalf & Eddy, Wastewater Engineering, Ch. 8; WISA 2008, P112 Plant Operations._`,
 
   'c-sew-203/m5': `## Sludge volume index
 **SVI** is defined as the **volume in millilitres occupied by one gram of activated sludge mixed liquor solids, dry weight, after settling for 30 minutes in a 1000 mL graduated cylinder**:
@@ -2943,6 +2738,109 @@ The three levers now become three diagnoses.
 And when ammonia is passing through untreated, check the **sludge age before the aeration**: below **five days**, nitrification is simply not available to you.
 
 _Source: The Nalco Water Handbook, 3rd ed., Ch.23 — sludge volume index, dissolved oxygen uptake, process control concepts (Eqs. 23.11–23.12)._`,
+  'c-sew-203/m7': `## When the SVI says bulking
+The settling module showed how to measure the SVI. A plant whose SVI climbs and stays above about 150 mL/g is **bulking**: the floc is held open by **filamentous organisms**, it settles and compacts badly, and the sludge blanket rises in the clarifier. Above about 300 mL/g the clarifier is close to losing solids over the weirs. Bulking is a symptom. The filament that has taken over tells you the cause.
+
+## Causes of bulking
+Each condition favours particular filaments. Identify the dominant one and you know where to look:
+
+| Condition | Filaments it favours |
+|---|---|
+| Low dissolved oxygen (below about 1 mg/L for long periods) | _Sphaerotilus natans_, Type 1701, _Haliscomenobacter hydrossis_ |
+| Low F/M (old sludge, long SRT) | _Microthrix parvicella_, Types 0041, 0675, 0092 |
+| Septic wastewater or sulphide (septic primary sludge or thickener return) | _Thiothrix_, _Beggiatoa_, Type 021N |
+| Nitrogen or phosphorus deficiency | _Thiothrix_, Type 021N |
+| Fats, oils and grease | _Nocardia_ (_Gordonia_), _Microthrix parvicella_ — these also cause thick brown foam |
+| Low pH (below about 6.5) | Fungi |
+
+## The microscope
+Put a drop of mixed liquor on a slide and look at it at about 100× (phase contrast if you have it). Check:
+
+- **Floc structure** — compact and firm, or open and diffuse
+- **How many filaments** — a few inside the floc are normal; many bridging between flocs means bulking
+- **Which filament dominates** — identify it with the Eikelboom key, then go back to the table above for the cause
+- **Protozoa** — stalked ciliates point to good treatment; mostly free-swimming ciliates and flagellates mean young sludge; no protozoa at all suggests a toxic load
+
+## Bulking control
+**Fix the cause first:**
+- Raise the DO to about 2 mg/L if it has been running low
+- Add nitrogen or phosphorus if the 100/5/1 ratio from the control-parameters module is not met, and alkalinity if the pH is low
+- Stop septic returns from primary sludge or thickeners
+- Control fats, oils, grease and sulphide at the source
+
+**Hold the clarifier while you fix it:**
+- A **selector** — a small high-F/M contact zone at the head of the aeration tank — gives floc-formers the advantage over filaments again.
+- **Chlorinate the RAS** to kill exposed filaments. Dose on the sludge mass: **2–10 kg Cl₂ per 1 000 kg MLVSS per day**, and make sure the whole sludge inventory passes the dose point at least 3 times a day. Start low and watch the effluent turbidity: if it rises you are damaging the floc as well.
+
+_Source: Jenkins, Richard & Daigger — Manual on the Causes and Control of Activated Sludge Bulking, Foaming and Other Solids Separation Problems; Eikelboom — Process Control of Activated Sludge Plants by Microscopic Investigation._`,
+  'c-sew-203/m8': `## Why DO matters
+Aerobic bacteria need dissolved oxygen. Below about 2 mg/L, oxygen has to diffuse into the floc and the inside of the floc starts to run short. Below about 0.5 mg/L, anaerobic pockets form inside the floc, and filaments — which cope with low DO better than floc-formers — gain the advantage (see the bulking module).
+
+## DO targets
+
+| Zone | DO target |
+|---|---|
+| Carbon (BOD) removal only | 1.5–2.0 mg/L |
+| Nitrification | about 2.0 mg/L — nitrification slows sharply below about 0.5 mg/L |
+| Anoxic zone (denitrification) | < 0.2 mg/L |
+| Anaerobic zone (biological P removal) | < 0.1 mg/L |
+
+In a long tank the oxygen demand is highest at the inlet, so DO varies along the length. Plants are designed as plug flow with more air at the head end, rather than trying to hold one DO everywhere.
+
+## Oxygen transfer and the α-factor
+Aerator ratings are given for clean water at 20 °C (the standard oxygen transfer rate, SOTR). In mixed liquor the actual rate (AOTR) is lower:
+
+  AOTR = SOTR × α × (β × Cs,T − C) ÷ Cs,20 × 1.024^(T − 20)
+
+- **α (alpha)** — transfer in mixed liquor compared with clean water; typically 0.5–0.85 for diffused air, and lower as MLSS rises
+- **β (beta)** — the salinity correction to saturation; typically about 0.95
+- **Cs,T** — DO saturation at the basin temperature; **C** — the DO you are holding; **Cs,20** — saturation at 20 °C
+
+The higher the DO you hold, the smaller (β × Cs,T − C) becomes and the more air each kilogram of oxygen costs. That is why running at 4 mg/L "to be safe" wastes power. Modern fine-bubble diffusers in deep tanks (6–9 m) reach standard transfer efficiencies of 25–30 %.
+
+## Blowers and control
+Aeration is typically about half of a works' total energy use. DO-based blower control trims air to match demand:
+
+- **Most-open-valve control** — the blower output follows the zone that needs the most air
+- **Ammonia-based control** — an ammonia analyser sets the air needed to keep effluent NH₃ on target, and the DO probe trims it for fast changes. Well-tuned plants save 10–25 % of aeration energy against fixed-DO control
+
+## The daily DO sag
+DO drops at the morning and evening load peaks, when oxygen demand outruns the blowers. Expect it, and check that the blowers can meet peak-hour demand, not only the 24-hour average.
+
+_Source: Metcalf & Eddy, Wastewater Engineering, Ch. 5 and 8._`,
+  'c-sew-203/m9': `## RAS — return activated sludge
+The clarifier collects the settled mixed liquor at the bottom. Most of it is pumped back to the head of the aeration tank as **RAS**, to hold the MLSS. Typical RAS rates:
+
+- 50–100 % of the plant flow (Q) for a conventional plant
+- 100–150 % of Q for nitrification
+- BNR plants also run an **internal mixed-liquor recycle** from the aerobic zone to the anoxic zone, at 100–400 % of Q. That is a separate stream from the RAS
+
+**RAS adjusts MLSS; WAS adjusts SRT.**
+
+## WAS — waste activated sludge
+A small part of the returned sludge is wasted to control SRT. The WAS flow is usually 0.5–3 % of plant flow. To set it for a target SRT (ignoring the solids lost in the effluent):
+
+  WAS flow (m³/d) = MLSS × V_aeration ÷ (RAS solids × SRT target)
+
+with MLSS and RAS solids in the same units (mg/L) and V_aeration in m³. Many plants waste in several pulses a day rather than continuously, which keeps the RAS concentration steadier.
+
+## Day-to-day routine
+1. **Measure** MLSS at the same time every day
+2. **Compare** it with your target (for example 3 000 mg/L)
+3. **Adjust:**
+   - MLSS rising — increase WAS a little (about 5 %)
+   - MLSS falling — reduce WAS
+   - MLSS swinging — check the RAS pumps and the clarifier sludge blanket depth
+
+Change WAS in small steps and wait: the plant takes about one SRT to settle at the new value.
+
+## SRT for nitrification
+Nitrifiers grow slowly — roughly 0.5 per day at 20 °C, and much slower in a cold winter. To stop them washing out, the SRT must be well above 1 ÷ 0.5 = 2 days. With a safety factor for cold weather, aim for 10–15 days. Below about 10 days in winter, effluent ammonia will rise; above about 25 days the biomass becomes endogenous and pin floc can appear (see Activated sludge process control).
+
+## RAS and nutrient removal
+On a BNR plant keep the RAS low in DO and nitrate. RAS that arrives oxygenated or full of nitrate in the anaerobic zone uses up the food the phosphorus-removing organisms need, and biological P removal fails.
+
+_Source: Metcalf & Eddy, Wastewater Engineering, Ch. 8; WRC TT 685/16; WISA 2008, P112 Plant Operations._`,
 
   /* SEW-204 - Fixed-Film & Natural Treatment Systems */
 
@@ -3121,7 +3019,7 @@ _Source: The Nalco Water Handbook, 3rd ed., Ch.23 — Sludge Reduction Process; 
 Green Drop is the DWS incentive-based audit of wastewater systems: the sewer network, the pump stations, and the treatment works. Each system scores from 0 to 100 % across five key performance areas. The 2022 audit used these:
 
 ### A. Capacity management
-- Design capacity against the flow and load that the works receives
+- The works registered with DWS, and a competent maintenance team
 - Registered process controllers and supervisors of the right class on every shift
 - Access to engineering, scientific, and maintenance skills
 
@@ -3132,29 +3030,31 @@ Green Drop is the DWS incentive-based audit of wastewater systems: the sewer net
 
 ### C. Financial management
 - An operations and maintenance budget, and proof that it is spent on the works
-- Known energy and asset costs
+- The operating cost per m³ and the energy cost known
 
 ### D. Technical management
+- Design capacity against the flow and load that the works receives
 - A recent process audit and a sewer condition assessment
-- An asset register and maintenance records
+- An asset register that gives condition, remaining life and replacement value
 - Evidence that findings are acted on
 
 ### E. Effluent and sludge compliance
 - Effluent results against the works' authorisation over 12 months
 - Sludge classified and managed under the sludge guidelines
+- Monthly compliance data submitted to DWS (IRIS), and the works' water use authorised
 
-Effluent and sludge compliance carries the most weight. The detailed criteria change between audit cycles, so read the requirements for the current cycle.
+Effluent and sludge compliance carries the most weight (30 %; capacity and environmental management 15 % each, financial and technical management 20 % each). The detailed criteria change between audit cycles, so read the requirements for the current cycle.
 
 ## The Green Drop scorecard
 
 Score bands:
-- ≥ 90 % = Green Drop certification
-- 80 to < 90 % = excellent
-- 50 to < 80 % = good to average
+- 90 to 100 % = excellent (Green Drop certification also needs at least 90 % microbiological and chemical effluent compliance)
+- 80 to < 90 % = good
+- 50 to < 80 % = average
 - 31 to < 50 % = poor
 - < 31 % = critical state
 
-The 2022 report found 334 of 850 municipal systems (39 %) in a critical state, up from 29 % in 2013. Only 22 municipal systems earned Green Drop certification. Check the latest Green Drop report for the current figures and for your own system's score.
+The 2022 report found 334 of 850 municipal systems (39 %) in a critical state, up from 30 % (248 of 824) in 2013. Only 22 municipal systems earned Green Drop certification. Check the latest Green Drop report for the current figures and for your own system's score.
 
 ## Works classes and process controller classes
 
@@ -3935,14 +3835,14 @@ _Source: Hadron Paint Detack Treatment Guide, Section 6; site case-studies._`,
 
 The cleanest of the F&B effluents in some ways — high carbohydrate, no surfactants beyond CIP. But _huge_ batch peaks (yeast pull, tank wash, line CIP).
 
-- COD: 2–8 kg per m³ of effluent (2 000–8 000 mg/L). A brewery discharges roughly 3–6 hL of effluent for each hL of beer
+- COD: typically 2–6 kg per m³ of effluent (2 000–6 000 mg/L), with peaks to about 8 kg/m³. A brewery discharges roughly 3–6 hL of effluent for each hL of beer
 - BOD: 1.5–5 kg per m³ of effluent
 - BOD/COD ratio: 0.6–0.7 (highly biodegradable)
 - pH: 4–11 swings hour by hour (CIP cycles)
 - TSS: 100–500 mg/L
 - N + P: usually adequate ratio for biology
 
-A 100 hL/day micro-brewery discharges about 40 m³/day of effluent that carries 80–320 kg COD/day — the load of a town of about 700 to 2 700 people, at 120 g COD per person a day.
+A 100 hL/day micro-brewery discharges about 40 m³/day of effluent that carries 80–240 kg COD/day (up to about 320 at peaks) — the load of a town of about 700 to 2 000 people, at 120 g COD per person a day.
 
 ## Dairy
 
@@ -4158,7 +4058,7 @@ The single most important sizing number:
 
   A:S = 1.3 × sₐ × (f × P − 1) × R / (Q × X)
 
-where sₐ = solubility of air in water (about 18.7 mL/L at 20 °C), f = saturator efficiency (0.7–0.8), P = absolute saturator pressure (atm), R = recycle flow, Q = feed flow, X = feed solids (mg/L), and 1.3 is the mass of 1 mL of air in mg. The term (f × P − 1) is the air that comes out of solution when the pressure drops back to 1 atm.
+where sₐ = solubility of air in water (about 18.7 mL/L at 20 °C), f = saturator efficiency (about 0.5 for an unpacked saturator, 0.7–0.9 for a packed one), P = absolute saturator pressure (atm), R = recycle flow, Q = feed flow, X = feed solids (mg/L), and 1.3 is the mass of 1 mL of air in mg. The term (f × P − 1) is the air that comes out of solution when the pressure drops back to 1 atm.
 
 Typical:
 - Clarification: A:S = 0.005–0.015
@@ -4410,7 +4310,7 @@ _Source: Crites & Tchobanoglous Ch 12; Lewatit / Purolite resin manuals._`,
 Metal hydroxide sludge from chemical precipitation is normally a **hazardous waste**. Three sets of rules under the National Environmental Management: Waste Act (NEMWA) apply:
 
 - **Waste Classification and Management Regulations** (GN R634 of 2013, as amended) — the generator must classify the waste within 180 days and keep a safety data sheet for it
-- **Norms and Standards for Assessment of Waste for Landfill Disposal** (GN R635 of 2013) — laboratory tests of total and leachable concentrations place the waste in Type 0 to Type 4. Type 0 waste may not go to landfill until it has been treated
+- **Norms and Standards for Assessment of Waste for Landfill Disposal** (GN R635 of 2013, as amended) — laboratory tests of total and leachable concentrations place the waste in Type 0 to Type 4. Type 0 waste may not go to landfill until it has been treated
 - **Norms and Standards for Disposal of Waste to Landfill** (GN R636 of 2013) — the type decides the landfill: Type 1 goes to a Class A landfill, Type 2 to Class B, Type 3 to Class C, and Type 4 to Class D
 
 Disposal also requires:
@@ -4448,7 +4348,7 @@ Better than treatment:
 
 These cut metal load to the wastewater plant by 50–90 %, often saving more than the treatment plant ever could.
 
-_Source: NEMWA — GN R634, R635 and R636 of 23 August 2013; HASA and CMP local case-studies; Eskom mining-effluent papers._`,
+_Source: NEMWA — GN R634, R635 and R636 of 23 August 2013, as amended 7 November 2024; HASA and CMP local case-studies; Eskom mining-effluent papers._`,
 
   /* EFF-302 - Tertiary Treatment, Heavy Metal Removal & Sludge Handling */
 
@@ -5530,12 +5430,12 @@ Limits for boiler water tighten dramatically with pressure. ABMA / ASME guidelin
 
 | Parameter | Limit |
 |---|---|
-| Total alkalinity | 350–700 mg/L CaCO₃ |
+| Total alkalinity | ≤ 700 mg/L CaCO₃ (ABMA); ASME ≤ 350 |
 | OH alkalinity | 100–500 |
 | TDS | ≤ 3 500 |
 | Silica | ≤ 150 |
-| Iron | ≤ 0.1 |
-| Hardness | < 1 |
+| Feedwater iron | ≤ 0.1 |
+| Feedwater hardness | ≤ 0.3 |
 
 Forgiving regime — most industrial process boilers.
 
@@ -5543,11 +5443,11 @@ Forgiving regime — most industrial process boilers.
 
 | Parameter | Limit |
 |---|---|
-| Total alkalinity | 250–500 |
+| Total alkalinity | ≤ 600 (20–31 bar); ≤ 500 (31–41 bar) |
 | TDS | ≤ 3 000 (20–31 bar); ≤ 2 500 (31–41 bar) |
 | Silica | ≤ 90 (20–31 bar); ≤ 40 (31–41 bar) |
-| Iron | ≤ 0.05 |
-| Hardness | < 0.5 |
+| Feedwater iron | ≤ 0.05 (20–31 bar); ≤ 0.03 (31–41 bar) |
+| Feedwater hardness | ≤ 0.3 (20–31 bar); ≤ 0.2 (31–41 bar) |
 
 Tighter feedwater spec, demin or RO-prepared make-up.
 
@@ -5563,7 +5463,7 @@ Limits keep tightening as pressure rises:
 
 Above 69 bar the limits fall sharply (silica to 2 mg/L or less, with very low dissolved solids), and they depend on the steam purity that the turbine needs. Follow the boiler maker's limits.
 
-Feedwater iron and hardness must be near zero at these pressures (iron ≤ 0.02 mg/L, hardness < 0.05 mg/L). That means demineralised make-up, and volatile or low-solids chemistry at the top of the range.
+Feedwater iron and hardness must be very low at these pressures (iron ≤ 0.025–0.02 mg/L; hardness ≤ 0.2 mg/L at 41–52 bar, falling to ≤ 0.05 mg/L at 62–69 bar). That means demineralised make-up, and volatile or low-solids chemistry at the top of the range.
 
 ### Supercritical (> 220 bar)
 
@@ -6033,7 +5933,7 @@ _Source: Nalco Water Handbook Ch 12._`,
 
 Triggers for an off-line cleaning:
 
-- Deposit weight density (DWD) > 30 g/ft² (HP) or > 60 g/ft² (LP), which is about 320 and 650 g/m² → clean before tube failure
+- Deposit weight density (DWD) above about 20–40 g/ft² (215–430 g/m²) below 69 bar, or 12–20 g/ft² (130–215 g/m²) at 69–138 bar → clean before tube failure
 - Heat-flux loss > 5 % → economic case for cleaning
 - Tube failure → forced cleaning + RCA
 - Approaching scheduled outage → opportunistic clean
@@ -6092,12 +5992,11 @@ _Source: Nalco Water Handbook Ch 12._`,
 
 Standard inspection metric. Cut a section of tube, weigh deposits per unit area:
 
-- < 15 g/ft² (about 160 g/m²) — clean
-- 15–30 g/ft² (160–320 g/m²) — light deposits
-- 30–60 g/ft² (320–650 g/m²) — moderate, schedule cleaning
-- > 60 g/ft² (650 g/m²) — heavy, immediate cleaning + tube damage check
+- < 20 g/ft² (about 215 g/m²) — light deposits, keep monitoring
+- 20–40 g/ft² (215–430 g/m²) — schedule cleaning
+- > 40 g/ft² (430 g/m²) — heavy: clean at the next outage and check the tubes for damage
 
-Deposit charts usually use g/ft² (1 g/ft² = 10.8 g/m²). These bands suit low and medium pressure; high-pressure boilers need cleaning at lower deposit weights, so use the boiler maker's chart.
+Deposit charts usually use g/ft² (1 g/ft² = 10.76 g/m²). These bands are for boilers below 69 bar. At 69–138 bar, clean from 12–20 g/ft² (130–215 g/m²); above that, use the boiler maker's chart.
 
 DWD measurements at multiple locations (steam-drum, mud-drum, water-tube headers) reveal deposit pattern.
 
@@ -6858,7 +6757,7 @@ Two main cleanings, sometimes combined:
 - 30–60 min recirculation
 
 ### Low-pH (acid) clean — for scale
-- 0.2 % HCl or 2 % citric acid (pH about 2; never below the membrane maker's limit)
+- 0.2 % HCl (pH about 1–2) or 2 % citric acid (pH about 2–3); never below the membrane maker's limit
 - Or 1 % oxalic for iron scale
 - Temperature 30–35 °C
 - 30–60 min recirculation
@@ -7228,7 +7127,7 @@ Outlet weirs limit how fast water leaves:
 - **Suction-tube** — for shallow / dilute sludges
 - **Helical scraper** — modern, energy-efficient, low-RPM
 
-_Source: WRC Handbook Ch B2; Kawamura — _Integrated Design and Operation of Water Treatment Facilities__.`,
+_Source: WRC Handbook Ch B2; Kawamura — _Integrated Design and Operation of Water Treatment Facilities_._`,
 
   'c-eq-201/m2': `## Filter design parameters
 
@@ -7529,7 +7428,7 @@ When the auditor asks "show me calibration records for instrument X over past 12
 
 This is what good vs bad plant looks like.
 
-_Source: ISO/IEC 17025:2017 §6.5; SANAS R 47._`,
+_Source: ISO/IEC 17025:2017 § 6.5 (SANAS accreditation)._`,
 
   'c-eq-202/m4': `## The Hadron Calibration module
 
@@ -7896,7 +7795,7 @@ Modern plants use SCADA-integrated logging:
 
 Hadron Service Report tool acts as digital logbook.
 
-_Source: WISA P112; SANAS R47 — Records and Documentation._`,
+_Source: WISA P112; ISO/IEC 17025:2017 § 7.5 and 8.4 — records._`,
 
   'c-ops-101/m3': `## The escalation matrix
 
@@ -8323,7 +8222,7 @@ Per analyte:
 
 Refrigerate to 4 °C immediately. Carry samples in cooler with ice packs; verify temperature on receipt at lab.
 
-_Source: APHA Standard Methods Pt 1060; SANS 5667 (water sampling); SANS 241-2; SANAS R47._`,
+_Source: APHA Standard Methods Pt 1060; SANS 5667-3 (preservation and handling of water samples); SANS 241-2; ISO/IEC 17025:2017 (SANAS accreditation)._`,
 
   'c-ops-202/m2': `## What a CoC form does
 
@@ -8387,7 +8286,7 @@ Sample arrives at lab:
 
 A weak CoC = the result is contestable.
 
-_Source: SANAS R47; ISO 17025 § 7.4._`,
+_Source: ISO/IEC 17025:2017 § 7.4 (SANAS accreditation)._`,
 
   'c-ops-202/m3': `## ISO 17025 sampling clauses
 
@@ -8454,7 +8353,7 @@ When auditor asks "show me your sampling procedure":
 
 If any link is missing, the sampling result is contestable.
 
-_Source: ISO/IEC 17025:2017 § 7.3, 7.4, 7.8; SANAS R47._`,
+_Source: ISO/IEC 17025:2017 § 7.3, 7.4, 7.8 (SANAS accreditation)._`,
 
   /* ───── OPS-301 — Emergency Response & Incident Management ───── */
 
@@ -8661,7 +8560,7 @@ Sodium hypochlorite mixed with an acid or an acidic coagulant (alum, ferric chlo
 - **Emergency services:** for any gas release, any injury, and any spill you cannot contain
 - **NEMA section 30:** an incident that harms, or may harm, people or the environment must be reported to the authorities as soon as you know of it, followed by a written report within 14 days
 - **National Water Act section 20:** a spill that reaches, or may reach, a water resource must be reported to DWS
-- **OHS Act section 24:** an injury or a major release must be reported to the Department of Employment and Labour inspector
+- **OHS Act section 24:** report a serious injury or a major incident to the Department of Employment and Labour at once by phone, then give written notice within 7 days (General Administrative Regulations, regulation 8)
 
 Your site emergency plan lists the names and numbers. Know where it is before you need it.
 
@@ -8962,7 +8861,7 @@ Compare P and M to determine ratio:
 | 2P > M | OH⁻ + CO₃²⁻ |
 | P = M | Only OH⁻ |
 
-This is the classic "Walker test" pattern — useful for diagnosing pH > 8.3 conditions.
+This is the standard alkalinity relationship table (Standard Methods 2320 B) — useful for diagnosing pH > 8.3 conditions.
 
 ## Carbonate-bicarbonate-hydroxide split
 
@@ -9346,55 +9245,38 @@ R2A is "low-nutrient" medium — slow-growing oligotrophs (typical drinking-wate
 
 _Source: APHA 9215; SANS 241:2015 § 5; AWWA M48 — Water Quality Surveillance._`,
 
-  'c-chem-202/m3': `## Legionella — the cooling-tower bacterium
+  'c-chem-202/m3': `## Legionella in a cooling tower
+_Legionella pneumophila_ causes Legionnaires' disease, a pneumonia that kills 5–20 % of those who contract it. This module is the cooling-water view of it. **POT-303 is the full course on Legionella**: its biology, who is at risk, the risk assessment and the water management programme under SANS 893-1 and SANS 893-2. Take POT-303 if you are responsible for a site's Legionella control.
 
-_Legionella pneumophila_ causes Legionnaires' disease — pneumonia with 10–25 % mortality in untreated cases. The bacterium grows in warm water, especially in:
-- Cooling towers (35–45 °C)
-- Hot-water systems (35–55 °C)
-- Spa and pool plumbing
-- Decorative fountains
+## Why cooling towers
+The bacteria grow between about 20 and 50 °C, best at 35–45 °C — the normal temperature of a cooling-tower basin. A tower also makes **aerosol**: drift droplets of 1–5 µm are small enough to reach deep into the lungs, and they can carry hundreds of metres downwind. Warm water, nutrients, biofilm and aerosol together make the cooling tower the classic outbreak source.
 
-## Aerosol generation = transmission
+## Where it grows in a tower
+- Biofilm on the fill and in the basin
+- Sediment and sludge at the bottom of the basin
+- Dead legs and stagnant piping
+- Standby towers and pipework that sit idle, then start up
+- Damaged or missing drift eliminators let more of it out
 
-Inhalation of small droplets (1–5 µm) carrying Legionella infects the alveoli. Cooling towers naturally generate aerosols via drift. Estimated infectious dose: < 100 cfu inhaled.
+## Monitoring and action levels
+Sample at least quarterly for _Legionella_ (more often after a positive result or a change to the system), and keep the routine microbiological checks (dip slides or HPC) going weekly. Typical action levels for a cooling tower, following HSE L8:
 
-## High-risk zones
+| Legionella (cfu/L) | Action |
+|---|---|
+| 100 or less | Under control — continue routine monitoring |
+| More than 100, up to 1 000 | Resample, and review the control measures and the risk assessment |
+| More than 1 000 | Resample at once, review and correct the control, and disinfect the system |
 
-- 35 °C tower bath water
-- Stagnant zones in piping
-- Biofilm on tower fill
-- Sediment at tank bottom
-- Inactive piping after layoffs
+Your site's risk assessment may set stricter levels; follow it.
 
-## Risk assessment per OHS / SANS 893
+## Control in the tower
+- Hold the oxidising biocide residual — for example 0.5–1 mg/L free chlorine (COOL-201 covers biocide choice)
+- Add a non-oxidising biocide and a biodispersant to reach biofilm
+- Keep the water moving: remove dead legs, and circulate standby towers regularly
+- Clean and disinfect the fill, basin and pack at least once a year, and keep the drift eliminators intact
+- Shock disinfection when the results call for it — the regime (free chlorine strength and hold time) is set out in POT-303
 
-SANS 893 (similar to UK HSE L8) requires:
-- Annual written risk assessment
-- Routine monitoring (Legionella culture or PCR, monthly to quarterly)
-- Documented control programme
-- Trained competent person
-- Action plan if Legionella > thresholds
-
-Action thresholds:
-- < 100 cfu/L: routine monitoring continues
-- 100–1 000 cfu/L: enhanced monitoring + biocide review
-- 1 000–10 000 cfu/L: shock biocide + investigation
-- > 10 000 cfu/L: shock biocide + immediate notification + suspect source
-
-## Prevention
-
-- Maintain free chlorine residual 0.5+ mg/L or equivalent biocide
-- Eliminate stagnation (deadlegs, intermittent operation)
-- Annual mechanical clean of cooling tower fill + basin
-- Drift eliminator in good condition
-- Monthly biocide rotation (oxidising + non-oxidising)
-- Periodic shock chlorination (5–10 mg/L for 4 h)
-
-## Outbreak history
-
-Outbreaks worldwide have been traced to cooling towers, hospital hot-water systems, and spa pools. Each becomes a major public-health investigation, and the system involved is shut down, disinfected, and often rebuilt. POT-303 covers Legionella control in depth.
-
-_Source: SANS 893; OHS Act § 11; HSE L8 ACoP (UK)._`,
+_Source: SANS 893-1 and SANS 893-2; HSE L8 Approved Code of Practice and HSG274 Part 1 — evaporative cooling systems; The Nalco Water Handbook, 3rd ed., Ch.21._`,
 
   'c-chem-202/m4': `## How an MPN report looks
 
