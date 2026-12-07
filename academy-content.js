@@ -269,7 +269,7 @@ Plug into Camp's equation, solve for the impeller speed that gives the target G.
 - Over-baffling the rapid mix → dead zones, plug-flow rather than complete-mix
 - Variable plant flow → G drops at low flow because most flocculators are fixed-speed; consider VSDs or a step-down train
 
-_Source: WRC Handbook Ch B1.5; Kawamura — _Integrated Design and Operation of Water Treatment Facilities_._`,
+_Source: WRC Handbook Ch B1.5; Kawamura — Integrated Design and Operation of Water Treatment Facilities._`,
 
   'c-pot-201/m5': `## The three contenders for clarification
 
@@ -547,7 +547,7 @@ Sludge dewaterability — affected by pH, temperature and viscosity — also ten
 
 ## Worked example: part-replacing alum with a blend
 Suppose a works doses **alum at 40 mg/L** treating **10 ML/d**.
-- Alum consumption: \`40 mg/L × 10 ML/d = 400 kg/day\` (use **Dosage Calculator** and **Unit Converters**; note 1 mg/L × 1 ML = 1 kg).
+- Alum consumption: \`40 mg/L × 10 ML/d = 400 kg/day\` (use **Dosage Calculator** and **Converters**; note 1 mg/L × 1 ML = 1 kg).
 
 A blend trial settles on a blend dose of about **20 mg/L** for the same clarified turbidity — roughly half, in line with blend studies.
 - New consumption: \`20 mg/L × 10 ML/d = 200 kg/day\`.
@@ -716,7 +716,7 @@ The logic is that several related substances, each at a fraction of its limit, c
 ## Worked example: a compliance check
 A sample returns **nitrate as N = 8 mg/L** (limit 11) and **nitrite as N = 0.5 mg/L** (limit 0.9). Each is below its own limit — so is the water compliant?
 
-Apply the sum-of-ratios rule (use **Unit Converters** if the lab reports as NO₃/NO₂, and record against limits in **LIMS**):
+Apply the sum-of-ratios rule (use **Converters** if the lab reports as NO₃/NO₂, and record against limits in **LIMS**):
 - nitrate ratio: \`8 ÷ 11 = 0.73\`
 - nitrite ratio: \`0.5 ÷ 0.9 = 0.56\`
 - sum: \`0.73 + 0.56 = 1.29\`
@@ -1221,7 +1221,11 @@ Pump rate from saturator:
 
 ## Sanity check at far end of system
 
-Take a residual sample at the furthest network point (typically 4–8 h hydraulic age). If residual there is < 0.2 mg/L, demand has caught up — increase plant dose. If > 1 mg/L there too, you can ease back at the plant. The Hadron Chlorine (TCCA) calculator gives the kg/day directly; HTH version differs only in product strength.
+Take a residual sample at the furthest network point (typically 4–8 h hydraulic age). If residual there is < 0.2 mg/L, demand has caught up — increase plant dose. If > 1 mg/L there too, you can ease back at the plant.
+
+## Check with the app
+
+The Dosage Calculator's chlorine tool does this sum for TCCA at 90 % available chlorine, and gives kg/day and kg/month. It has no HTH option, so for HTH work it out by hand as shown here. To check your active-chlorine figure, enter the same flow and the same total dose (2.0 mg/L) in the tool: its TCCA mass × 0.90 should equal your active chlorine. Here that is 4 kg/d, so the tool should show about 4.4 kg/d of TCCA.
 
 _Source: Hadron Chlorine Calculator user guide; WRC Handbook Ch B4.6._`,
 
@@ -1258,7 +1262,7 @@ The operator must monitor both. A DPD-based residual analyser doesn't distinguis
 - Iron / manganese / sulfide oxidation
 - Odour / taste removal (much better than free Cl)
 
-_Source: WRC Handbook Ch B4.4; Nalco Water Handbook Ch 9; Hadron ClO₂ Skid Calculator._`,
+_Source: WRC Handbook Ch B4.4; Nalco Water Handbook Ch 9; Hadron Dosage Calculator (ClO₂ Skid Sizing)._`,
 
   'c-dis-202/m2': `## The skid components
 
@@ -1273,7 +1277,7 @@ A typical 2 ML/d ClO₂ skid:
 
 ## Sizing the skid
 
-Hadron's ClO₂ Skid calculator does this:
+The ClO₂ Skid Sizing tool in the Dosage Calculator does this:
 
 - Plant flow × dose ppm × hours = daily mass ClO₂
 - Stock strength (e.g. 2 500 ppm) → daily L of generated ClO₂ solution
@@ -1292,7 +1296,7 @@ Keep at least two weeks of both in stock, and never let either run dry — gener
 
 Daily routine: catch the generator output for one minute, measure ClO₂ concentration with analyser. Confirm matches the calculated stock strength (typically 2 500 ppm). If output drifts, suspect pump tubing wear, blockage, or feed-tank dilution.
 
-_Source: Hadron ClO₂ Skid Calculator + Hadron skid datasheet; WRC Handbook Ch B4.4._`,
+_Source: Hadron Dosage Calculator (ClO₂ Skid Sizing) + Hadron skid datasheet; WRC Handbook Ch B4.4._`,
 
   'c-dis-202/m3': `## How UV inactivates pathogens
 
@@ -1468,7 +1472,7 @@ The moment you find the source, **close the container valve** and follow your ma
 You cannot pull gas out of a container as fast as you like. Drawing too hard cools the container, **frosts** the pipework and makes the flow erratic. The supplier's rule (Chlorine Handling Information Pack): **draw no more than 1 % of the container's contents per hour**, at 18–20 °C. That is about **0.7 kg/h from a 70 kg cylinder** and **9 kg/h from a 925 kg tank**. The safe rate falls in cold weather. (Older references such as the WRC handbook quote higher rates — 1.3 kg/h from a 68 kg cylinder; use the supplier's lower figure.)
 
 **Worked example.** A works dosing chlorine uses **50 kg/day**. How many 70 kg cylinders must be online?
-- Convert to an hourly rate: \`50 kg/day ÷ 24 h = 2.1 kg/h\` (use the **Unit Converters** and **Dosage Calculator** tools).
+- Convert to an hourly rate: \`50 kg/day ÷ 24 h = 2.1 kg/h\` (use the **Converters** and **Dosage Calculator** tools).
 - Each cylinder safely delivers \`1 % × 70 kg = 0.7 kg/h\`.
 - Cylinders needed: \`2.1 ÷ 0.7 = 3\`.
 
@@ -1570,7 +1574,7 @@ A hard rule: **dedicate a feeder to one product**. Never load a second chlorine 
 
 ## Worked example: dosing to a target residual
 The available-chlorine figure lets you size a dose. Suppose you must lift free chlorine by **2 mg/L** in a **50 m³** tank.
-- Chlorine required: \`2 mg/L × 50 000 L = 100 000 mg = 100 g\` of available chlorine (use **Unit Converters** for the units).
+- Chlorine required: \`2 mg/L × 50 000 L = 100 000 mg = 100 g\` of available chlorine (use **Converters** for the units).
 - With **SDIC at 56%**: \`100 g ÷ 0.56 ≈ 179 g\` of product.
 - With **TCCA at 90%**: \`100 g ÷ 0.90 ≈ 111 g\` of product.
 
@@ -1855,7 +1859,7 @@ Trend the applied **ClO₂ dose against the resulting chlorite and chlorate**: a
 
 ## Worked example: ClO₂ dose versus chlorite formed
 Estimate the chlorite a dose will create before you commit to it. Suppose a works applies **ClO₂ at 1.0 mg/L**, and field experience puts the conversion at about **60%**.
-- Expected chlorite: \`1.0 mg/L × 0.60 = 0.6 mg/L\` (use **Dosage Calculator** and **Unit Converters**).
+- Expected chlorite: \`1.0 mg/L × 0.60 = 0.6 mg/L\` (use **Dosage Calculator** and **Converters**).
 - Compare with the guideline value: **0.6 mg/L against 0.7 mg/L** — already close.
 
 At the top of the 50–70% range the same dose gives \`1.0 × 0.70 = 0.7 mg/L\`, sitting **on the limit**. **Sanity-check:** chlorite can never exceed the applied ClO₂ (1.0 mg/L), so any computed value above that is an error. The lesson is that even a modest ClO₂ dose can take chlorite to its guideline value, so dose discipline and chlorite removal are not optional.
@@ -2709,7 +2713,7 @@ For mixed liquor concentrations in the range **1500–3500 mg/L**:
 Alongside SVI, track **oxygen uptake rate**, **microscopic examination**, **aerator loading**, **detention time** and **mixed liquor DO level**. Oxygen uptake rate follows Eq. 23.12: \`OUR = (DO0 − DO10) × 60 ÷ 10\`, from a short-duration DO test in a standard 300 mL BOD bottle, taken once or twice a shift.
 
 ## Worked example: a full process check
-A works treats **Q₀ = 5000 m³/d**. Influent BOD₅ **S₀ = 250 mg/L**, effluent **S_e = 20 mg/L**. Aeration basin **V_A = 2000 m³**, **MLSS = 3000 mg/L**. The 30-minute settled volume is **300 mL/L**. Work it with the **Effluent Tools** and **Unit Converters** tools.
+A works treats **Q₀ = 5000 m³/d**. Influent BOD₅ **S₀ = 250 mg/L**, effluent **S_e = 20 mg/L**. Aeration basin **V_A = 2000 m³**, **MLSS = 3000 mg/L**. The 30-minute settled volume is **300 mL/L**. Work it with the **Effluent Tools** and **Converters** tools.
 
 **Step 1 — SVI.**
 \`SVI = 300 mL/L ÷ 3.0 g/L = 100 mL/g\` → sits in the **80–120 band: good settling**.
@@ -2996,7 +3000,7 @@ The **sludge reduction process** works by returning solubilised sludge to the bi
 One limit: **about 8% of cell mass is non-biodegradable in aeration basin conditions**, so **inert material can accumulate** in the loop.
 
 ## Worked example: RBC area and lagoon oxygen
-A small municipality discharges **Q = 2000 m³/d**, influent **BOD₅ = 250 mg/L**, target effluent **25 mg/L**. Summer temperature exceeds 15 °C. Use the **Effluent Tools** and **Unit Converters** tools.
+A small municipality discharges **Q = 2000 m³/d**, influent **BOD₅ = 250 mg/L**, target effluent **25 mg/L**. Summer temperature exceeds 15 °C. Use the **Effluent Tools** and **Converters** tools.
 
 **Option A — RBC.**
 - Secondary treatment only, at the upper rate **0.16 m³/(d·m²)**:
@@ -3329,7 +3333,7 @@ Chemical phosphorus removal is not free, and both penalties land on the biology.
 **The mitigation.** **Where chemical phosphorus removal is intended to take place in activated sludge, tests should be run to see if sodium aluminate can be substituted for the acid metal salts of iron or aluminium.** Sodium aluminate is the alkaline aluminium coagulant — it delivers Al³⁺ without the acid load, sparing the alkalinity the biology needs. **Run the test; do not assume.**
 
 ## Worked example: carbon and alkalinity check
-A works receives **BOD 250 mg/L** and **TKN 45 mg/L**, with influent alkalinity **200 mg/L as CaCO₃**. It nitrifies. Should it denitrify, and can it? Use the **Effluent Tools** and **Unit Converters** tools.
+A works receives **BOD 250 mg/L** and **TKN 45 mg/L**, with influent alkalinity **200 mg/L as CaCO₃**. It nitrifies. Should it denitrify, and can it? Use the **Effluent Tools** and **Converters** tools.
 
 **Step 1 — carbon check.**
 \`BOD ÷ TKN = 250 ÷ 45 = 5.6\`
@@ -3488,7 +3492,7 @@ Test it. At an effluent **S = 200 mg/L**:
 ## Worked example: methane yield and self-heating
 **One key yield figure:** **0.45 kg of COD or ultimate BOD_L removed in the process yields 0.16 m³ of methane at standard conditions (0 °C and one atmosphere).** That is approximately **0.36 m³ of methane per kg of COD removed**.
 
-A brewery discharges **Q = 500 m³/d** at **COD = 3000 mg/L**, and the anaerobic reactor achieves **85% removal** (within the stated 75–95%). Use the **Effluent Tools** and **Unit Converters** tools.
+A brewery discharges **Q = 500 m³/d** at **COD = 3000 mg/L**, and the anaerobic reactor achieves **85% removal** (within the stated 75–95%). Use the **Effluent Tools** and **Converters** tools.
 
 - COD removed: \`500 m³/d × 3.0 kg/m³ × 0.85 = 1275 kg COD/d\`
 - Methane: \`1275 × 0.36 = 459 m³ CH4 per day\`
@@ -4516,7 +4520,7 @@ Understand the distinction from clarification, because it decides how a unit is 
 The **nature of the sludge** covers **viscosity, volatile (organic) content, compressibility, and particle size, shape, density and electrical surface charge**. Some of these are design considerations beyond operational control. **Within plant control are: feed solids concentration, accumulation of fines, sludge age, and biological health** — and **a change in feed solids concentration can affect solids capture, cake solids, polymer dosage and sludge throughput** of the dewatering device.
 
 ## Worked example: thickening and the chemical choice
-A works produces **100 m³/d of sludge at 1% dry solids**. It thickens to **5%**. Use the **Effluent Tools** and **Unit Converters** tools.
+A works produces **100 m³/d of sludge at 1% dry solids**. It thickens to **5%**. Use the **Effluent Tools** and **Converters** tools.
 
 **Step 1 — solids mass (unchanged by thickening).**
 \`100 m³/d × 1% ≈ 1.0 t/d of dry solids\`
@@ -4752,7 +4756,7 @@ Forms from phosphate-based programmes if Ca × PO₄ × pH product exceeds thres
 - **PSI** (Puckorius) — empirical, for cooling water specifically (corrects for high-cycle effects)
 - **S&DSI** (Stiff-Davis) — for high-TDS waters (> 4 000 mg/L)
 
-Use the Hadron LSI calc which computes all four.
+Use the app's LSI & RSI Index tool for LSI and RSI. It does not calculate PSI or S&DSI; CHEM-201 m2 gives those formulas.
 
 ## Threshold inhibitors
 
@@ -4918,7 +4922,7 @@ This is a step-change in control vs traditional weekly residual testing — keep
 
 Every test result, every dose change, every cleaning event logged in LIMS / Service Report. Cooling-water records are often the first thing an auditor asks for in a Legionella outbreak investigation.
 
-_Source: Nalco Water Handbook Ch 18; Hadron Service Report; Hadron Calibration module._`,
+_Source: Nalco Water Handbook Ch 18; Hadron Service Report; Hadron LIMS (Instruments)._`,
 
   /* ───── COOL-202 — Cooling System Dynamics ───── */
 
@@ -5071,13 +5075,13 @@ Most common limit. Cycle limit set by LSI < +2.5 (polymer-supported) or +1.5 (no
 SiO₂ ceiling 150 mg/L (some chemistry to 180). For makeup with 30 mg/L silica, max cycles = 5.
 
 ### Chloride
-> 1 500 mg/L promotes pitting of stainless steel and Cu alloys. Limit: cycles such that recirc Cl⁻ < 1 500.
+Above 1 500 mg/L, chloride promotes pitting of stainless steel and Cu alloys. Limit: cycles such that recirc Cl⁻ < 1 500.
 
 ### Calcium × sulfate
 Ca × SO₄ < 500 000 (mg/L)² — calcium sulfate solubility limit.
 
 ### Conductivity
-> 4 000–5 000 µS/cm risks corrosion of Cu, Zn, galvanised. Above 5 000, condenser tube life shortens noticeably.
+Above 4 000–5 000 µS/cm, conductivity risks corrosion of Cu, Zn, and galvanised steel. Above 5 000, condenser tube life shortens noticeably.
 
 ## Acid feed for cycle bump
 
@@ -5325,7 +5329,7 @@ A variety of empirical and theoretical indices have been used to predict the pro
 - **RSI > 6.0** → corrosive
 - **RSI < 6.0** → scaling
 
-Note that pHs itself is obtained from the water analysis — calcium, alkalinity, total dissolved solids and temperature — and is normally reported by the laboratory or computed by the **LSI / RSI Index** tool.
+Note that pHs itself is obtained from the water analysis — calcium, alkalinity, total dissolved solids and temperature — and is normally reported by the laboratory or computed by the **LSI & RSI Index** tool.
 
 ## Worked example: when the indices disagree
 A cooling water is measured at **pH 8.3**, and the laboratory reports **pHs = 7.5**. Compute both.
@@ -5853,12 +5857,12 @@ The reason is chemical. Boiler water carries **hydrate (O) alkalinity**, and hyd
 
 Follow the consequence through to the plant floor. The operator reads 3% blowdown when the truth is 5%. Believing there is headroom, they cycle the boiler up. The boiler water concentrates past its real limit, and scale, corrosion or carryover follow — all from an un-neutralised sample.
 
-Ideally, **both the feedwater and the boiler water samples** are handled with this discipline, and the **Boiler / Steam** tool should refuse to display TDS-derived results until both conditions are confirmed.
+Ideally, **both the feedwater and the boiler water samples** are handled with this discipline, and the **Boiler / Steam** tool shows its TDS-based cycles and percent blowdown only after you tick both sample conditions.
 
 ## When TDS methods do not apply
 There is a case where these equations simply cannot be used. Where the makeup is **demineralised or otherwise of high purity**, the **TDS in the feedwater is too low to measure accurately**, and dividing one unreliable small number by another gives nonsense.
 
-For those systems, cycles are determined by **tracer methods** instead: an inert, soluble, non-volatile, accurately measurable species is fed to the feedwater until it reaches equilibrium, and cycles are derived from the relative tracer concentrations in feedwater and blowdown. The **Boiler / Steam** tool routes you to the tracer method automatically when feedwater TDS is too low.
+For those systems, cycles are determined by **tracer methods** instead: an inert, soluble, non-volatile, accurately measurable species is fed to the feedwater until it reaches equilibrium, and cycles are derived from the relative tracer concentrations in feedwater and blowdown. The **Boiler / Steam** tool warns you to use the tracer method when feedwater TDS is below 5 mg/L. It does not switch over by itself: open the tracer section of the tool.
 
 _Source: The Nalco Water Handbook, 3rd ed., Ch.9 — sampling requirements for percent blowdown; Ch.33 — tracer determination of cycles._`,
 
@@ -6160,7 +6164,7 @@ Recovery limit set by:
 
 You always pay the osmotic-pressure tax. A perfect RO system at 50 % recovery on 35 g/L seawater has minimum specific energy ≈ 1 kWh/m³ permeate. Real systems hit 2.5–3 kWh/m³ at best, 4–6 kWh/m³ typical.
 
-_Source: AWWA M46; Wilf — _The Guidebook to Membrane Desalination Technology__.`,
+_Source: AWWA M46; Wilf — The Guidebook to Membrane Desalination Technology._`,
 
   'c-ro-101/m3': `## Membrane chemistry
 
@@ -6346,7 +6350,7 @@ Industry benchmark:
 
 Real plant SEC depends on permeate quality, feed temperature, fouling, and ancillary loads (pumps, controls).
 
-_Source: ERI PX brochures; IDA Desalination Yearbook; Wilf — _Membrane Desalination Technology__.`,
+_Source: ERI PX brochures; IDA Desalination Yearbook; Wilf — Membrane Desalination Technology._`,
 
   'c-ro-201/m3': `## Daily routine
 
@@ -6647,7 +6651,7 @@ Many antiscalants are 50–100 % active. Dilute 1:10 with permeate (not raw wate
 - Skin contact = irritation
 - Eye contact = serious
 - Required PPE: nitrile gloves + splash goggles for transfers
-- SDS in Hadron LIMS Documents
+- SDS in the app's MSDS Library (under Safety)
 
 _Source: Hadron Coagulants Calculator; Avista / GE / Hydranautics antiscalant SDS._`,
 
@@ -7145,7 +7149,7 @@ Outlet weirs limit how fast water leaves:
 - **Suction-tube** — for shallow / dilute sludges
 - **Helical scraper** — modern, energy-efficient, low-RPM
 
-_Source: WRC Handbook Ch B2; Kawamura — _Integrated Design and Operation of Water Treatment Facilities_._`,
+_Source: WRC Handbook Ch B2; Kawamura — Integrated Design and Operation of Water Treatment Facilities._`,
 
   'c-eq-201/m2': `## Filter design parameters
 
@@ -7434,7 +7438,7 @@ Critical: traceability of calibration standards to national reference (NMISA in 
 
 ## Documentation in LIMS
 
-Hadron LIMS Calibration module records each cal event. Overdue alerts when interval expires. Master calibration register for the audit.
+LIMS → Instruments records each calibration and shows the next due date in red when it is overdue. Its history is your calibration register for the audit.
 
 ## Audit defence
 
@@ -7448,15 +7452,20 @@ This is what good vs bad plant looks like.
 
 _Source: ISO/IEC 17025:2017 § 6.5 (SANAS accreditation)._`,
 
-  'c-eq-202/m4': `## The Hadron Calibration module
+  'c-eq-202/m4': `## Where calibration lives in the app
 
-In LIMS or in the Calibration sub-app:
+The app keeps calibration in two places:
+
+- **LIMS → Instruments** holds the calibration record for each instrument. You log each calibration there, and you see its history and its next due date. The due date turns red when it is overdue, and a "Cal overdue" count shows how many instruments are late
+- The **Calibration** tile keeps a reminder for each meter, and shows how many days a meter is overdue
+
+Between them you get:
 
 - Per-meter / per-instrument record
 - Calibration interval (days)
 - Last cal date + result
 - Next cal due date
-- Auto-alarm when overdue
+- A warning in red when a calibration is overdue
 - Calibration history visible to auditor
 
 ## What goes in each record
@@ -7485,21 +7494,21 @@ For every instrument:
 
 ## Logging cal events
 
-Use the Hadron Calibration app:
+In LIMS → Instruments:
 
-1. Open the meter's record
-2. Click "Log calibration"
-3. Enter:
+1. Open the instrument's record
+2. Log the calibration
+3. Record at least:
    - As-found reading
    - As-left reading
    - Slope (for pH/ORP)
    - Pass / fail
    - Notes
-4. Save → calibration history updated, next cal date scheduled
+4. Save → the calibration history is updated and the next due date moves on
 
 ## Overdue alerts
 
-When a cal expires, the instrument shows in red on the Calibration dashboard. Manager reviews weekly. Action either:
+When a calibration is overdue, its next due date shows in red in LIMS → Instruments, and the Calibration tile shows the number of days overdue. The manager reviews the overdue list weekly. Action either:
 - Recalibrate (if instrument still in service)
 - Decommission (if replaced or removed)
 - Justify the delay (rare — needs manager + QA sign-off)
@@ -7514,7 +7523,7 @@ Audit trail in Hadron LIMS shows:
 
 This is the kind of digital audit trail SANAS / ISO auditors increasingly expect.
 
-_Source: Hadron Calibration module user guide; ISO 17025 calibration requirements._`,
+_Source: Hadron LIMS (Instruments) and Calibration reminders; ISO/IEC 17025 calibration requirements._`,
 
   /* ───── EQ-301 — Maintenance & Troubleshooting ───── */
 
@@ -7559,7 +7568,7 @@ Quarterly thermography survey on critical motor circuits and gearbox housings.
 
 ## PM register + overdue alerts
 
-Hadron Service Report + Calibration modules log every PM event. Monthly review by maintenance manager.
+Log every PM event in the app: use Service Report for maintenance work, and LIMS → Instruments for calibrations. Monthly review by maintenance manager.
 
 _Source: SAE JA-1011 (RCM); ISO 17359 (Condition Monitoring)._`,
 
@@ -7622,7 +7631,7 @@ _Source: Apollo Root Cause Analysis methodology; Six Sigma DMAIC._`,
 
   'c-eq-301/m3': `## Pre-built decision trees
 
-For common faults, a decision tree gets the operator to root cause in minutes. Hadron Troubleshoot module has trees for the big-five plant faults:
+For common faults, a decision tree gets the operator to root cause in minutes. The app's Troubleshoot tool (Learn → Troubleshoot) has decision trees for the first four faults that follow. The fifth is not in the app; it is an example of a tree that you can write for your own plant:
 
 ### RO permeate TDS rising
 - Q: Salt passage normalised? Yes/No
@@ -7645,27 +7654,27 @@ For common faults, a decision tree gets the operator to root cause in minutes. H
   - No → reject batch
   - Yes → flow rate too low (fluidisation issue), water ageing, calcium buildup on basket
 
-### Coag floc carry-over
+### Coagulation floc carry-over (example; not in the app)
 - Q: pH in coag window?
   - No → adjust pH
   - Yes → dose too low / too high (re-jar), turbulence at clarifier inlet (baffling), sludge wasting overdue
 
 ## How operators use trees
 
-The decision tree is visible in the Hadron Troubleshoot app. When a fault occurs:
+The decision trees are in the app under Learn → Troubleshoot. When a fault occurs:
 1. Open Troubleshoot, select the fault
 2. Walk the questions in order
 3. Capture observations along the way
 4. Reach root cause in 5–10 minutes
 5. Apply documented fix
 
-If the tree leads nowhere (root cause not in tree) → flag for engineer review and add new branch to tree.
+If the tree leads nowhere (root cause not in tree) → flag for engineer review, and write the new branch into your plant's own fault-finding notes.
 
 ## Continuously evolving
 
-Each new RCA closes a fault → update the relevant tree with the new branch. Over years, trees become institutional knowledge.
+Each new RCA closes a fault → add what you learned to your plant's fault-finding notes. Over years, these notes become institutional knowledge.
 
-_Source: Hadron Troubleshoot module; WRC Handbook Ch C3 (operational trouble-shooting)._`,
+_Source: Hadron Troubleshoot tool (Learn → Troubleshoot); WRC Handbook Ch C3 (operational trouble-shooting)._`,
 
   'c-eq-301/m4': `## Writing a CAPA that survives audit
 
@@ -7973,7 +7982,7 @@ Read both. Hazards tell you what can happen; precautions tell you what to do.
 - PPE selection — section 8
 - Fire emergency — section 5
 
-The SDS is the most accessible, authoritative source. Hadron LIMS Documents holds all SDSes per chemical.
+The SDS is the most accessible, authoritative source. Keep the current SDS for every chemical in the app under Safety → MSDS Library. The library starts empty: add the supplier's SDS for each chemical on your site.
 
 _Source: GHS; SANS 10234 (current edition); Regulations for Hazardous Chemical Agents, 2021._`,
 
@@ -8044,7 +8053,7 @@ Flammable; bond + ground for transfers.
 - First-aid kit + SDS at every transfer point
 - After-hours visits: full PPE always (no shortcuts when alone)
 
-_Source: SDSes for HCl, NaOH, NaOCl, HTH, TCCA, Cl₂; Chlorine Handling Information Pack; Regulations for Hazardous Chemical Agents, 2021; Hadron MSDS Library._`,
+_Source: SDSes for HCl, NaOH, NaOCl, HTH, TCCA, Cl₂; Chlorine Handling Information Pack; Regulations for Hazardous Chemical Agents, 2021; Hadron MSDS Library (under Safety in the app)._`,
 
   'c-ops-201/m3': `## A typical transfer scenario
 
@@ -8100,7 +8109,7 @@ Re-energising requires the same operator to remove their lock, in person.
 - Closing receiving valve before tanker valve → pressure buildup
 - Walking away during transfer
 
-_Source: SDS section 7; OHS Act and General Safety Regulations; Hadron Chemical Handling SOP._`,
+_Source: SDS section 7; OHS Act and General Safety Regulations; your site's chemical offloading procedure._`,
 
   'c-ops-201/m4': `## Spill response framework
 
@@ -8164,7 +8173,9 @@ Standard kit per chemical area:
 
 Annually: inspect, replace expired items, train staff on use.
 
-_Source: NEMA section 30; National Water Act section 20; OHS Act; Hadron Spill Response Library._`,
+The app's **Spill Quick Reference** has a card each for acid, caustic, chlorine/TCCA, and coagulant spills. Read the card before you approach a spill.
+
+_Source: NEMA section 30; National Water Act section 20; OHS Act; Hadron Spill Quick Reference._`,
 
   /* ───── OPS-202 — Sampling Best Practice & QMS ───── */
 
@@ -8640,7 +8651,7 @@ Most water-treatment chemistry involves:
 
 You don't need to memorise the whole table — just the chemistry that affects water.
 
-_Source: WRC Handbook Ch A3; Stumm & Morgan — _Aquatic Chemistry__.`,
+_Source: WRC Handbook Ch A3; Stumm & Morgan — Aquatic Chemistry._`,
 
   'c-chem-101/m2': `## mg/L = ppm (in water)
 
@@ -9060,7 +9071,7 @@ This is why high-TDS solubility indices (S&DSI, Stiff-Davis) replace the simple 
 
 The numbers shift with temperature — CaCO₃ becomes _less_ soluble at higher temperature (unusual for salts), which is why hot-water heaters scale.
 
-_Source: Stumm & Morgan Ch 6; Snoeyink & Jenkins — _Water Chemistry__.`,
+_Source: Stumm & Morgan Ch 6; Snoeyink & Jenkins — Water Chemistry._`,
 
   'c-chem-201/m2': `## Indices side-by-side
 
@@ -9111,7 +9122,7 @@ For pipe corrosion (not CaCO₃ scaling). Based on Cl⁻ + SO₄²⁻ vs HCO₃�
 | Seawater RO | S&DSI |
 | Mining process water | Larson-Skold for pipes |
 
-The Hadron LSI calc gives all four. Compare them; consistent direction = robust answer. Disagreement between indices = water is in a transition regime, dose carefully.
+The app's LSI & RSI Index tool calculates LSI and RSI. Work out PSI and S&DSI by hand, from the formulas in this module, when you need them. Compare the indices; consistent direction = robust answer. Disagreement between indices = water is in a transition regime, dose carefully.
 
 _Source: AWWA M58 — Internal Corrosion Control; Nalco Water Handbook Ch 2; Hadron LSI Calc._`,
 

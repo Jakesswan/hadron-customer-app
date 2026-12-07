@@ -325,11 +325,11 @@
   // Map app-window IDs to friendly labels so lessons can deep-link cleanly.
   const TOOLS = {
     dosage:        { label: 'Dosage Calculator (Cl, ClO₂, Coagulants, Skid)', icon: '💊' },
-    waterindex:    { label: 'LSI / RSI Index',                                icon: '🧮' },
+    waterindex:    { label: 'LSI & RSI Index',                                icon: '🧮' },
     coolingtower:  { label: 'Cooling Tower',                                  icon: '🏭' },
     boiler:        { label: 'Boiler / Steam',                                 icon: '🔥' },
     rocalc:        { label: 'RO Performance',                                 icon: '💧' },
-    converters:    { label: 'Unit Converters (M ↔ N ↔ ppm)',                  icon: '🔁' },
+    converters:    { label: 'Converters (M ↔ N ↔ ppm)',                       icon: '🔁' },
     neutralise:    { label: 'Acid / Alkali Neutralisation',                   icon: '⚗️' },
     effluent:      { label: 'Effluent Tools (BOD / F:M / SRT / Jar Test)',    icon: '🌊' },
     servicereport: { label: 'Service Report',                                 icon: '📝' },
@@ -828,8 +828,8 @@
           summary:'PPE, leak detection, emergency response, decommissioning a leaking cylinder.',
           sections:['PPE for each task: gloves, respirator, SCBA','Cl₂ leak: ammonia vapour test → scrubber or ventilation','Chlorinator maintenance under lock-out','Spill response per the Chlorine Safety Pack'] },
         { id:'m6', title:'Worked example: 2 ML/d plant', duration:'25 min',
-          summary:'Design the dose, monthly consumption and pump rate for a plant on HTH, then check the result in the chlorine calculator.',
-          sections:['Pull plant size, target free Cl, demand','Calculate kg/day and kg/month, then check with the calculator','Sanity-check residual at far end of system'] }
+          summary:'Design the dose, monthly consumption and pump rate for a plant on HTH by hand, and see how the app’s TCCA calculator does the same sum for TCCA.',
+          sections:['Pull plant size, target free Cl, demand','Calculate kg/day and kg/month by hand; compare with the TCCA calculator','Sanity-check residual at far end of system'] }
       ]
     },
 
@@ -846,13 +846,13 @@
       ],
       prereqs: ['c-dis-201'],
       linkedTools: ['dosage', 'converters'],
-      sources: ['WRC Handbook — Ch B4', 'Hadron ClO₂ Skid Calculator', 'IUVA — UV Disinfection Guidelines'],
+      sources: ['WRC Handbook — Ch B4', 'Hadron Dosage Calculator (ClO₂ Skid Sizing)', 'IUVA — UV Disinfection Guidelines'],
       modules: [
         { id:'m1', title:'ClO₂ chemistry & generation', duration:'45 min',
           summary:'ClO₂ is a true oxidant rather than a chlorinating agent. Generator chemistry decides skid layout.',
           sections:['ClO₂ vs Cl₂ — selectivity','5 NaClO₂ + 4 HCl → 4 ClO₂ + 5 NaCl + 2 H₂O','By-products: chlorite and chlorate (WHO provisional 0.7 mg/L each)','Chlorate management at high pH'] },
         { id:'m2', title:'Skid design & sizing', duration:'50 min',
-          summary:'Pump, tank, dilution-water flow and refill interval — using the Hadron Skid calc.',
+          summary:'Pump, tank, dilution-water flow and refill interval — using the ClO₂ Skid Sizing tool in the Dosage Calculator.',
           sections:['Stock strength (typical 2500 ppm)','Pump turn-down & calibration','Tank size from refill interval × consumption','Recommended skid for plant flow band'] },
         { id:'m3', title:'UV disinfection', duration:'40 min',
           summary:'Low-pressure vs medium-pressure lamps, UVT, fouling, and validated dose.',
@@ -2589,7 +2589,7 @@
           summary:'Two-point cal, slope, drift, validation against grab sample.',
           sections:['Slope 92–102 % healthy','Daily zero, monthly cal','Documentation in LIMS'] },
         { id:'m4', title:'Audit trail', duration:'25 min',
-          summary:'Use the Hadron Calibration module to keep an SANAS-friendly register.',
+          summary:'Use LIMS → Instruments and the Calibration reminders to keep a register that an auditor can follow.',
           sections:['Per-meter interval','Log cal events','Overdue alerts'] }
       ]
     },
@@ -2616,7 +2616,7 @@
           summary:'Beyond "operator error" — actually finding the root.',
           sections:['5-Why technique','Ishikawa fishbone','Pareto of failures'] },
         { id:'m3', title:'Decision trees', duration:'45 min',
-          summary:'Pre-built trees for the common big-five plant faults.',
+          summary:'Decision trees for five common plant faults. Four are built into the app’s Troubleshoot tool.',
           sections:['RO permeate TDS rising','Cooling tower algae bloom','Dosing pump no output','Chlorinator not dissolving','Coag floc carry-over'] },
         { id:'m4', title:'Documenting CAPA', duration:'30 min',
           summary:'Write a CAPA that an auditor (and your replacement) can read.',
