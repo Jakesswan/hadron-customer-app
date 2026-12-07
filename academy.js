@@ -342,7 +342,7 @@
           summary:'Coagulation → flocculation → sedimentation → filtration → disinfection → stabilisation. The skeleton of 95 % of plants you\'ll meet.',
           sections:['Block diagram and why each step exists','Direct filtration vs conventional vs DAF-conventional','Membrane and hybrid trains — when they fit','Storage, reservoir cycling and contact time'] },
         { id:'m4', title:'The operator\'s daily checks', duration:'30 min',
-          summary:'A short, repeatable routine that catches 80 % of plant problems before the public ever sees them.',
+          summary:'A short, repeatable routine that catches most plant problems before the public ever sees them.',
           sections:['Pre-shift walk-down checklist','On-line vs grab sampling regime','Logbooks, hand-overs and audit trails','Escalation: when to phone the manager'] },
         { id:'m5', title:'Knowledge check', duration:'15 min',
           summary:'8 interactive multi-choice questions covering the train, SANS 241 classes and operator routine. 70% to pass.',
@@ -360,16 +360,16 @@
             { q:'Direct filtration (no sedimentation stage) is best suited to:',
               options:['High-turbidity, variable surface water','Low-turbidity, low-colour raw water','Algae-heavy water','Seawater desalination'],
               answer:1, explain:'Without a settling stage it only suits low-turbidity (<10 NTU), low-colour water. Variable or high-turbidity water needs full conventional treatment.' },
-            { q:'Why can a chlorinator not develop a free residual at high turbidity?',
-              options:['Particles exert continuous chlorine demand that is never satisfied','Chlorine evaporates','Turbidity lowers the pH','Turbidity neutralises chlorine gas'],
-              answer:0, explain:'Suspended particles keep consuming chlorine and shield pathogens, so a stable free residual only forms once turbidity is about 1 NTU or less.' },
+            { q:'Why is chlorine disinfection unreliable at high turbidity?',
+              options:['Particles shield organisms and keep consuming chlorine','Chlorine evaporates','Turbidity lowers the pH','Turbidity neutralises chlorine gas'],
+              answer:0, explain:'Suspended particles shield pathogens and keep consuming chlorine, so disinfection is only reliable once turbidity is about 1 NTU or less.' },
             { q:'Manganese in groundwater fails SANS 241 and stains fixtures black above roughly:',
               options:['0.01 mg/L','0.1 mg/L','1.0 mg/L','10 mg/L'],
               answer:1, explain:'Manganese above ~0.1 mg/L stains black; iron above ~0.3 mg/L stains orange. Both are removed by aeration plus filtration.' },
             { q:'What key disinfection parameter does a clear well (contact tank) provide?',
               options:['G-value','Ct — concentration × contact time','Surface overflow rate','Zeta potential'],
               answer:1, explain:'The clear well supplies contact time for Ct. A well-baffled tank reaches a t10/T ratio of 0.7+, so less chlorine is needed for the same kill.' },
-            { q:'Which routine catches roughly 80% of plant problems before the public is affected?',
+            { q:'Which routine catches most plant problems before the public is affected?',
               options:['The annual external audit','The operator pre-shift walk-down','The monthly SANS 241 report','Turbidimeter calibration'],
               answer:1, explain:'A short, repeatable pre-shift walk-down is the single highest-value operator habit for catching problems early.' }
           ] }
@@ -387,7 +387,7 @@
         'Calculate dose in kg/day and L/h on the dosing pump',
         'Design rapid-mix and slow-mix energy (G·t) targets'
       ],
-      prereqs: ['c-pot-101'],
+      prereqs: ['c-pot-101', 'c-chem-101'],
       linkedTools: ['dosage', 'effluent', 'converters'],
       sources: ['WRC Handbook (Schutte) — Ch B1', 'AWWA Coagulation & Flocculation', 'Hadron Coagulants Calculator'],
       modules: [
@@ -429,7 +429,7 @@
       modules: [
         { id:'m1', title:'Filter types & media', duration:'40 min',
           summary:'Rapid sand, dual-media, multimedia, slow sand, GAC sandwich.',
-          sections:['Effective size, uniformity coefficient, depth','Anthracite-silica-garnet (1.0 / 0.5 / 0.25 mm)','Slow sand still works — when to use it'] },
+          sections:['Effective size, uniformity coefficient, depth','Anthracite-silica-garnet (1.0 / 0.5 / 0.3 mm)','Slow sand still works — when to use it'] },
         { id:'m2', title:'Underdrains & wash systems', duration:'45 min',
           summary:'The Leopold / Tetra / nozzle underdrain decides whether your backwash is even.',
           sections:['Leopold Type-S blocks, gravel layers, plenum','Air-scour + water sequence','Wash-trough geometry and rise rate'] },
@@ -486,44 +486,34 @@
           quiz:[
             { q:'A polyaluminium chloride (PAC) used on its own often gives:',
               options:['Large, fast-settling flocs','No flocs at all','Small flocs that settle slowly and can carry over','Excessive sludge'],
-              answer:2,
-              explain:'PACs — especially sulphate-free grades — tend to form small flocs that settle slowly and carry over, which is why they are usually blended with a polyelectrolyte that builds floc size and settling rate.' },
+              answer:2, explain:'PACs — especially sulphate-free grades — tend to form small flocs that settle slowly and carry over, which is why they are usually blended with a polyelectrolyte that builds floc size and settling rate.' },
             { q:'In a PAC-plus-polyelectrolyte blend, what does each component mainly contribute?',
               options:['The PAC gives clarity and ‘sparkle’; the polyelectrolyte gives floc size and settling rate','The PAC builds large flocs; the polymer adds sludge','Both only neutralise charge','The polymer lowers the pH'],
-              answer:0,
-              explain:'The best-of-both-worlds blend pairs the PAC’s high clarity with the polyelectrolyte’s floc-building and settling, covering the PAC’s small-floc weakness.' },
+              answer:0, explain:'The best-of-both-worlds blend pairs the PAC’s high clarity with the polyelectrolyte’s floc-building and settling, covering the PAC’s small-floc weakness.' },
             { q:'Compared with aluminium sulphate (alum), polyaluminium chlorides such as ACH tend to:',
               options:['Produce more sludge and need more lime','Produce significantly less sludge and have little effect on pH','Be far more acidic','Have no coagulating power'],
-              answer:1,
-              explain:'ACH has a high cation-to-anion ratio, so it produces significantly less sludge than alum or iron salts, and being much less acidic it barely shifts pH — cutting the lime needed for correction.' },
+              answer:1, explain:'ACH has a high cation-to-anion ratio, so it produces significantly less sludge than alum or iron salts, and being much less acidic it barely shifts pH — cutting the lime needed for correction.' },
             { q:'How does polyDADMAC typically differ from a polyamine?',
               options:['It is more acidic and smells strongly of amine','It contains no charge','It is sold at around 50% solids like polyamine','It has a higher molecular weight, is more viscous, has no amine smell and is non-hazardous'],
-              answer:3,
-              explain:'PolyDADMAC is a higher-molecular-weight cationic polymer, more viscous (sold around 25% solids versus a polyamine’s ~50%), without the amine odour, and non-hazardous — differences an experienced operator can even tell by smell.' },
+              answer:3, explain:'PolyDADMAC is a higher-molecular-weight cationic polymer, more viscous (sold around 25% solids versus a polyamine’s ~50%), without the amine odour, and non-hazardous — differences an experienced operator can even tell by smell.' },
             { q:'A noted advantage of natural coagulants such as chitin, sago or Moringa in a blend is that they:',
               options:['Sharply raise the pH','Do not alter the pH, so little or no lime is needed','Add large amounts of sludge','Only work in hot water'],
-              answer:1,
-              explain:'Plant-based coagulants generally do not shift the water’s pH, so they avoid the lime or bicarbonate dosing that metal salts often require, adding a cost saving when used to part-replace alum.' },
+              answer:1, explain:'Plant-based coagulants generally do not shift the water’s pH, so they avoid the lime or bicarbonate dosing that metal salts often require, adding a cost saving when used to part-replace alum.' },
             { q:'Blend studies typically find that the optimum dose of a blended coagulant is about:',
               options:['Twice the single-coagulant dose','The same as the single-coagulant dose','Half the single-coagulant dose, with less sludge','Ten times the single-coagulant dose'],
-              answer:2,
-              explain:'Blended coagulants commonly reach the same or better turbidity removal at roughly half the dose of a single coagulant, which also reduces the sludge produced.' },
+              answer:2, explain:'Blended coagulants commonly reach the same or better turbidity removal at roughly half the dose of a single coagulant, which also reduces the sludge produced.' },
             { q:'A works dosing alum at 40 mg/L treats 10 ML/d. Its alum consumption is:',
-              options:['40 kg/day','400 kg/day','4,000 kg/day','4 kg/day'],
-              answer:1,
-              explain:'40 mg/L × 10 ML/d = 400 kg/day (since 1 mg/L × 1 ML = 1 kg). If a blend trial halves the dose to ~20 mg/L, consumption falls to ~200 kg/day — with a matching drop in sludge and lime — once the jar test and plant confirm the clarified and filtered turbidity still meet target.' },
+              options:['40 kg/day','400 kg/day','4 000 kg/day','4 kg/day'],
+              answer:1, explain:'40 mg/L × 10 ML/d = 400 kg/day (since 1 mg/L × 1 ML = 1 kg). If a blend trial halves the dose to ~20 mg/L, consumption falls to ~200 kg/day — with a matching drop in sludge and lime — once the jar test and plant confirm the clarified and filtered turbidity still meet target.' },
             { q:'Good practice when running a coagulant blend trial on a plant is to:',
               options:['Start at the lowest dose and work up at night','Change several variables at once to save time','Avoid recording the raw-water turbidity','Start at the higher end of the dose curve and optimise downward, making changes on the day shift and logging data regularly'],
-              answer:3,
-              explain:'Trials begin at the high end of the dose curve and optimise down, with changes made on the daylight shift and raw, clarified and filtered readings logged hourly so the effect of each change is clear and reversible.' },
+              answer:3, explain:'Trials begin at the high end of the dose curve and optimise down, with changes made on the daylight shift and raw, clarified and filtered readings logged hourly so the effect of each change is clear and reversible.' },
             { q:'During a blend trial, a floc comparator chart is used to:',
               options:['Judge floc size against a standard reference set','Measure the pH of the water','Count bacteria','Set the pump speed'],
-              answer:0,
-              explain:'A floc comparator lets the operator grade the floc size produced (for example from well under a millimetre up to several millimetres) against a reference, a practical check that the blend and dose are building settleable floc.' },
+              answer:0, explain:'A floc comparator lets the operator grade the floc size produced (for example from well under a millimetre up to several millimetres) against a reference, a practical check that the blend and dose are building settleable floc.' },
             { q:'Foam collecting at the flocculation chamber usually signals:',
               options:['Too little coagulant','The water is too cold','Overdosing of the polyelectrolyte','Perfect dosing'],
-              answer:2,
-              explain:'Foam at the flocculator is a sign of polyelectrolyte overdosing; it can be confirmed by adding a little bentonite to filtered water and running a jar test — floc formation indicates excess polyelectrolyte carrying over.' }
+              answer:2, explain:'Foam at the flocculator is a sign of polyelectrolyte overdosing; it can be confirmed by adding a little bentonite to filtered water and running a jar test — floc formation indicates excess polyelectrolyte carrying over.' }
           ] }
       ]
     },
@@ -569,48 +559,37 @@
           quiz:[
             { q:'Water that complies with SANS 241-1:2015 is considered safe for:',
               options:['Lifetime consumption — about 2 litres a day for 70 years by a 60 kg person','A single glass only','One year of use','Industrial use only'],
-              answer:0,
-              explain:'SANS 241 limits are set so that water meeting them presents an acceptable health risk over a lifetime — modelled as 2 L/day for 70 years for a 60 kg adult.' },
+              answer:0, explain:'SANS 241 limits are set so that water meeting them presents an acceptable health risk over a lifetime — modelled as 2 L/day for 70 years for a 60 kg adult.' },
             { q:'Which SANS 241 risk category denotes a determinand that poses an immediate unacceptable health risk if its limit is exceeded?',
               options:['Aesthetic','Operational','Acute health','Chronic health'],
-              answer:2,
-              explain:'Acute-health determinands (such as E. coli, nitrate and cyanide) pose an immediate risk; chronic-health determinands act over long exposure, aesthetic ones affect only taste/odour/colour, and operational ones flag treatment or infrastructure issues.' },
+              answer:2, explain:'Acute-health determinands (such as E. coli, nitrate and cyanide) pose an immediate risk; chronic-health determinands act over long exposure, aesthetic ones affect only taste/odour/colour, and operational ones flag treatment or infrastructure issues.' },
             { q:'What is the SANS 241 limit for E. coli in drinking water?',
               options:['≤ 10 per 100 mL','Not detected per 100 mL','≤ 1 per litre','≤ 100 per 100 mL'],
-              answer:1,
-              explain:'E. coli (or faecal coliforms) must be Not detected per 100 mL — it is the preferred indicator of faecal pollution and an acute-health determinand.' },
+              answer:1, explain:'E. coli (or faecal coliforms) must be Not detected per 100 mL — it is the preferred indicator of faecal pollution and an acute-health determinand.' },
             { q:'Heterotrophic plate count and total coliforms are classified as operational determinands because they:',
               options:['Pose an immediate health risk','Only affect taste','Are never measured','Indicate treatment efficiency and after-growth in the network'],
-              answer:3,
-              explain:'As process indicators, HPC (≤ 1000/mL) and total coliforms (≤ 10/100 mL) tell you about treatment efficiency, disinfectant adequacy and after-growth in distribution, rather than signalling direct disease risk.' },
+              answer:3, explain:'As process indicators, HPC (≤ 1000/mL) and total coliforms (≤ 10/100 mL) tell you about treatment efficiency, disinfectant adequacy and after-growth in distribution, rather than signalling direct disease risk.' },
             { q:'The SANS 241 turbidity limits are:',
               options:['Operational ≤ 1 NTU and aesthetic ≤ 5 NTU','A single limit of 10 NTU','Operational ≤ 5 NTU only','No limit applies'],
-              answer:0,
-              explain:'Turbidity carries an operational limit of ≤ 1 NTU and an aesthetic limit of ≤ 5 NTU; values above the operational figure may also impair disinfection, which is why it is watched closely.' },
+              answer:0, explain:'Turbidity carries an operational limit of ≤ 1 NTU and an aesthetic limit of ≤ 5 NTU; values above the operational figure may also impair disinfection, which is why it is watched closely.' },
             { q:'Nitrate (as N) is an acute-health determinand with a SANS 241 limit of:',
-              options:['≤ 50 mg/L','≤ 11 mg/L','≤ 0,9 mg/L','≤ 1,5 mg/L'],
-              answer:1,
-              explain:'Nitrate as N is limited to ≤ 11 mg/L (equivalent to 50 mg/L as NO₃), an acute-health limit set to protect bottle-fed infants; it applies at the point of consumption.' },
+              options:['≤ 50 mg/L','≤ 11 mg/L','≤ 0.9 mg/L','≤ 1.5 mg/L'],
+              answer:1, explain:'Nitrate as N is limited to ≤ 11 mg/L (equivalent to 50 mg/L as NO₃), an acute-health limit set to protect bottle-fed infants; it applies at the point of consumption.' },
             { q:'Both arsenic and lead are chronic-health determinands. Their SANS 241 limit is:',
               options:['10 mg/L','10 µg/L','100 µg/L','1 µg/L'],
-              answer:1,
-              explain:'Arsenic and lead are both limited to ≤ 10 µg/L (note the units — micrograms, not milligrams); these limits protect susceptible subpopulations over a lifetime.' },
+              answer:1, explain:'Arsenic and lead are both limited to ≤ 10 µg/L (note the units — micrograms, not milligrams); these limits protect susceptible subpopulations over a lifetime.' },
             { q:'Iron and manganese each carry two SANS 241 limits. In practice this means:',
               options:['Only the health limit ever matters','They have no aesthetic effect','The lower aesthetic limit is usually reached first, before the health limit','The two limits are identical'],
-              answer:2,
-              explain:'Iron (chronic-health ≤ 2000 µg/L, aesthetic ≤ 300 µg/L) and manganese (≤ 400 and ≤ 100 µg/L) discolour and taint water well below their health limits, so the aesthetic limit is usually the binding one.' },
-            { q:'A sample has nitrate-N at 8 mg/L (limit 11) and nitrite-N at 0,5 mg/L (limit 0,9). For combined nitrate-plus-nitrite, the result is:',
+              answer:2, explain:'Iron (chronic-health ≤ 2000 µg/L, aesthetic ≤ 300 µg/L) and manganese (≤ 400 and ≤ 100 µg/L) discolour and taint water well below their health limits, so the aesthetic limit is usually the binding one.' },
+            { q:'A sample has nitrate-N at 8 mg/L (limit 11) and nitrite-N at 0.5 mg/L (limit 0.9). For combined nitrate-plus-nitrite, the result is:',
               options:['Compliant — each is below its own limit','Non-compliant — the sum of the ratios exceeds 1','Not assessable','Compliant only in winter'],
-              answer:1,
-              explain:'The sum-of-ratios rule applies: 8/11 + 0,5/0,9 = 0,73 + 0,56 = 1,29, which exceeds 1 — so the water fails the combined limit even though each determinand individually passes.' },
+              answer:1, explain:'The sum-of-ratios rule applies: 8/11 + 0.5/0.9 = 0.73 + 0.56 = 1.29, which exceeds 1 — so the water fails the combined limit even though each determinand individually passes.' },
             { q:'If an aesthetic determinand such as colour or chloride exceeds its limit, it means the water:',
               options:['Is an immediate poisoning risk','Cannot be supplied under any circumstances','May be unappealing in taste, odour or colour but is not a direct health risk at that level','Has failed microbiologically'],
-              answer:2,
-              explain:'Aesthetic determinands taint taste, odour or colour without posing a health risk at the exceedance; they still matter for consumer acceptability, and a complaints register must be kept.' },
+              answer:2, explain:'Aesthetic determinands taint taste, odour or colour without posing a health risk at the exceedance; they still matter for consumer acceptability, and a complaints register must be kept.' },
             { q:'When sampling for a metal determinand under SANS 241, the sample should be:',
               options:['Filtered and left unpreserved','Frozen immediately','Boiled before testing','Acidified to pH < 2 and not filtered, to capture acid-soluble metals'],
-              answer:3,
-              explain:'For metals the sample is acidified to below pH 2 and not filtered, so the acid-soluble metal content is measured; results below the limit of quantification are reported with a ‘<’ sign.' }
+              answer:3, explain:'For metals the sample is acidified to below pH 2 and not filtered, so the acid-soluble metal content is measured; results below the limit of quantification are reported with a ‘<’ sign.' }
           ] }
       ]
     },
@@ -628,7 +607,7 @@
         'Integrate climate resilience into each step of the WSP, with appropriate adaptation and contingency measures',
         'Run and review a WSP as a living document aligned with SANS 241'
       ],
-      prereqs: ['c-pot-204','c-pot-302'],
+      prereqs: ['c-pot-204'],
       linkedTools: ['lims','servicereport'],
       sources: [
         'Training Manual on Climate Resilient Water Safety Plans (CR-WSP): Facilitator’s Handbook (DWSS/WHO)',
@@ -739,7 +718,39 @@
           sections:['Source quality & residual requirement','Capital vs operating cost','Operator competency required','Regulatory acceptance'] },
         { id:'m5', title:'Knowledge check', duration:'15 min',
           summary:'10 MCQ on Ct, log-reduction and disinfectant trade-offs.',
-          sections:['10 MCQ assessment'] }
+          sections:['10 MCQ assessment'],
+          quiz:[
+            { q:'What does a 3-log reduction of a pathogen mean?',
+              options:['90 % of the organisms are removed or inactivated','99 % of the organisms are removed or inactivated','99.9 % of the organisms are removed or inactivated','99.99 % of the organisms are removed or inactivated'],
+              answer:2, explain:'Each log is a factor of 10. One log is 90 %, two logs 99 %, three logs 99.9 %, and four logs 99.99 %.' },
+            { q:'What is Ct?',
+              options:['Residual disinfectant concentration × effective contact time, in mg·min/L','Disinfectant dose × contact tank volume, in mg·L','Chlorine demand ÷ plant flow rate, in mg per minute','Contact time ÷ residual concentration, in min·L/mg'],
+              answer:0, explain:'Ct is the residual concentration C (mg/L) multiplied by the effective contact time t (min). It is the basis of disinfection design.' },
+            { q:'Which time do you use for "t" when you calculate Ct?',
+              options:['The theoretical retention time: tank volume ÷ flow','The t10: the time in which the first 10 % of the water passes through','The time for all of the water to leave the tank','The number of hours a day that the dosing pump runs'],
+              answer:1, explain:'Some water short-circuits through the tank. The t10 from a tracer test, or the retention time × the baffling factor, gives the contact time you can rely on.' },
+            { q:'A 600 m³ contact tank treats 300 m³/h. Baffling is poor (factor 0.3) and the free chlorine residual is 1.0 mg/L. What is the Ct?',
+              options:['120 mg·min/L','60 mg·min/L','12 mg·min/L','36 mg·min/L'],
+              answer:3, explain:'Retention time = 600 ÷ 300 = 2 h = 120 min. Effective time = 120 × 0.3 = 36 min. Ct = 1.0 × 36 = 36 mg·min/L.' },
+            { q:'A final water sample shows no E. coli. Why does that not prove that Cryptosporidium is absent?',
+              options:['E. coli grows too slowly to show up in a laboratory test','Chlorine kills E. coli far more easily than it kills Cryptosporidium','Cryptosporidium is a virus and E. coli is a bacterium','E. coli only occurs in groundwater, not in surface water'],
+              answer:1, explain:'E. coli is an indicator of faecal contamination and dies quickly in chlorine. Cryptosporidium oocysts resist chlorine, so they can survive where E. coli does not.' },
+            { q:'Which of these leaves no disinfectant residual in the distribution network?',
+              options:['Free chlorine','Monochloramine','Chlorine dioxide','UV light'],
+              answer:3, explain:'UV and ozone disinfect at the works but leave nothing in the water to protect the network. That is why they are followed by chlorine or chloramine.' },
+            { q:'At 10 °C and pH 7, which disinfectant needs the highest Ct for 3-log Giardia inactivation?',
+              options:['Monochloramine','Free chlorine','Chlorine dioxide','Ozone'],
+              answer:0, explain:'Monochloramine needs a Ct of about 1 850 mg·min/L, against 112 for free chlorine, 23 for chlorine dioxide, and 1.43 for ozone.' },
+            { q:'Why is ozone a poor choice for raw water that contains bromide?',
+              options:['It forms trihalomethanes','It leaves too high a residual in the network','It forms bromate','It raises the pH of the water'],
+              answer:2, explain:'Ozone oxidises bromide to bromate, a by-product with a WHO guideline of 10 µg/L. Ozone does not form THMs and leaves no lasting residual.' },
+            { q:'What happens to free chlorine disinfection when the pH rises from 7 to 8?',
+              options:['It gets stronger, because more hypochlorous acid forms','It stops completely, because chlorine cannot dissolve','It does not change, because Ct does not depend on pH','It gets weaker, because more of the chlorine is hypochlorite ion'],
+              answer:3, explain:'At higher pH more of the free chlorine is the hypochlorite ion (OCl⁻), which is far weaker than hypochlorous acid (HOCl). The required Ct rises.' },
+            { q:'Which statement about SANS 241 and pathogens is correct?',
+              options:['SANS 241 requires a 3-log reduction of Giardia at every works','SANS 241 requires that the organisms are not detected; log targets come from USEPA and WHO','SANS 241 sets a Ct value for each disinfectant','SANS 241 does not cover microbiological quality'],
+              answer:1, explain:'SANS 241 sets limits such as "E. coli not detected in 100 mL". Log-reduction targets and Ct tables come from the USEPA and WHO, and are used to design the treatment that meets those limits.' }
+          ] }
       ]
     },
 
@@ -759,7 +770,7 @@
       sources: ['Basic Chemistry of Chlorination (USEPA)', 'WHO Chlorine Safety Handling Pack', 'Hadron Chlorine Calculator'],
       modules: [
         { id:'m1', title:'Aqueous chlorine chemistry', duration:'45 min',
-          summary:'HOCl ↔ OCl⁻, the pH-driven dissociation curve, and why pH 7.2 is the disinfection sweet spot.',
+          summary:'HOCl ↔ OCl⁻, the pH-driven dissociation curve, and why pH 7.0–7.5 is the disinfection sweet spot.',
           sections:['Cl₂ + H₂O → HOCl + HCl','HOCl/OCl⁻ pKa ≈ 7.5','HOCl is 80–100× more germicidal than OCl⁻','Implication for dose at high pH'] },
         { id:'m2', title:'Free, combined & breakpoint', duration:'40 min',
           summary:'How chloramines form, why the curve looks the way it does, and where breakpoint sits.',
@@ -772,10 +783,10 @@
           sections:['Diaphragm vs peristaltic dosing pumps','DPD analysers (Hach CL17, etc.) — care & calibration','Compound-loop control (residual + flow)','Contact tank baffling factor 0.3–0.7'] },
         { id:'m5', title:'Chlorine safety in practice', duration:'45 min',
           summary:'PPE, leak detection, emergency response, decommissioning a leaking cylinder.',
-          sections:['SCBA, butyl gloves, splash goggles','Cl₂ leak: ammonia rag → fan to safe area','Chlorinator maintenance under positive lockout','Spill response per the Chlorine Safety Pack'] },
+          sections:['PPE for each task: gloves, respirator, SCBA','Cl₂ leak: ammonia vapour test → scrubber or ventilation','Chlorinator maintenance under lock-out','Spill response per the Chlorine Safety Pack'] },
         { id:'m6', title:'Worked example: 2 ML/d plant', duration:'25 min',
-          summary:'Use the Chlorine (TCCA) calc to design dose, monthly consumption and pump rate.',
-          sections:['Pull plant size, target free Cl, demand','Run TCCA calc → kg/day, kg/month','Sanity-check residual at far end of system'] }
+          summary:'Design the dose, monthly consumption and pump rate for a plant on HTH, then check the result in the chlorine calculator.',
+          sections:['Pull plant size, target free Cl, demand','Calculate kg/day and kg/month, then check with the calculator','Sanity-check residual at far end of system'] }
       ]
     },
 
@@ -796,7 +807,7 @@
       modules: [
         { id:'m1', title:'ClO₂ chemistry & generation', duration:'45 min',
           summary:'ClO₂ is a true oxidant rather than a chlorinating agent. Generator chemistry decides skid layout.',
-          sections:['ClO₂ vs Cl₂ — selectivity','5 NaClO₂ + 4 HCl → 4 ClO₂ + 5 NaCl + 2 H₂O','By-products: chlorite (ClO₂⁻) ≤ 1 mg/L SANS','Chlorate management at high pH'] },
+          sections:['ClO₂ vs Cl₂ — selectivity','5 NaClO₂ + 4 HCl → 4 ClO₂ + 5 NaCl + 2 H₂O','By-products: chlorite and chlorate (WHO provisional 0.7 mg/L each)','Chlorate management at high pH'] },
         { id:'m2', title:'Skid design & sizing', duration:'50 min',
           summary:'Pump, tank, dilution-water flow and refill interval — using the Hadron Skid calc.',
           sections:['Stock strength (typical 2500 ppm)','Pump turn-down & calibration','Tank size from refill interval × consumption','Recommended skid for plant flow band'] },
@@ -804,7 +815,7 @@
           summary:'Low-pressure vs medium-pressure lamps, UVT, fouling, and validated dose.',
           sections:['Wavelength 254 nm — DNA dimerisation','UVT (transmittance) and dose mJ/cm²','Validated dose 40 mJ/cm² typical','Quartz sleeve fouling & wiper systems'] },
         { id:'m4', title:'Chloramination & long networks', duration:'40 min',
-          summary:'Why huge cities (Sydney, Pretoria) chloraminate — and the nitrification risk that comes with it.',
+          summary:'Why utilities with long networks chloraminate — and the nitrification risk that comes with it.',
           sections:['Mono- vs di-chloramine','Cl : NH₃-N 4–5 : 1 monochloramine target','Nitrification in dead-ends','Switching free / chloramine seasonally'] }
       ]
     },
@@ -934,44 +945,34 @@
           quiz:[
             { q:'Roughly how much available chlorine do TCCA and SDIC contain?',
               options:['TCCA ~90%, SDIC ~56–60%','TCCA ~30%, SDIC ~15%','Both about 100%','TCCA ~56%, SDIC ~90%'],
-              answer:0,
-              explain:'TCCA (trichlor) is about 90% available chlorine and SDIC (dichlor) about 56–60%, so TCCA is the more concentrated of the two and a little goes a long way.' },
+              answer:0, explain:'TCCA (trichlor) is about 90% available chlorine and SDIC (dichlor) about 56–60%, so TCCA is the more concentrated of the two and a little goes a long way.' },
             { q:'When dissolved in water, how do dichlor (SDIC) and trichlor (TCCA) affect pH?',
               options:['Both strongly raise pH','SDIC is nearly neutral; TCCA is acidic (~pH 2.8) and lowers pH slightly','SDIC is acidic; TCCA is neutral','Neither has any effect on pH'],
-              answer:1,
-              explain:'SDIC is close to pH-neutral in water, while TCCA is acidic (solution pH around 2.5–3) and pulls pH and alkalinity down with continued use.' },
+              answer:1, explain:'SDIC is close to pH-neutral in water, while TCCA is acidic (solution pH around 2.5–3) and pulls pH and alkalinity down with continued use.' },
             { q:'What does the cyanuric acid in SDIC and TCCA do?',
               options:['It increases calcium hardness','It acts like a sunscreen, protecting free chlorine from UV breakdown','It makes the chlorine dissolve faster','It neutralises acidity in the water'],
-              answer:1,
-              explain:'Cyanuric acid (CYA) shields free chlorine from the sun’s UV, so “stabilised” chlorine lasts far longer in an outdoor pool or open tank than unstabilised cal-hypo or liquid bleach.' },
+              answer:1, explain:'Cyanuric acid (CYA) shields free chlorine from the sun’s UV, so “stabilised” chlorine lasts far longer in an outdoor pool or open tank than unstabilised cal-hypo or liquid bleach.' },
             { q:'What happens if cyanuric acid is allowed to build up too high (around 80–100 ppm)?',
               options:['The chlorine dissolves more slowly','Nothing — more CYA is always better','Chlorine’s ability to kill germs and algae drops (“over-stabilisation”); the fix is partial dilution','The water turns acidic'],
-              answer:2,
-              explain:'Above roughly 80–100 ppm CYA, chlorine becomes “locked” and loses effectiveness. Because CYA does not evaporate, it is controlled by partially draining and refilling, or by using unstabilised chlorine for a while. Around 30–50 ppm is ideal.' },
+              answer:2, explain:'Above roughly 80–100 ppm CYA, chlorine becomes “locked” and loses effectiveness. Because CYA does not evaporate, it is controlled by partially draining and refilling, or by using unstabilised chlorine for a while. Around 30–50 ppm is ideal.' },
             { q:'Compared with SDIC/TCCA, what does calcium hypochlorite add to the water over time?',
               options:['Cyanuric acid','Sodium','Calcium hardness, which can cause scaling','Nothing measurable'],
-              answer:2,
-              explain:'Cal-hypo is a calcium compound, so it raises calcium hardness and can scale surfaces and equipment; SDIC and TCCA instead add cyanuric acid as their side-product.' },
+              answer:2, explain:'Cal-hypo is a calcium compound, so it raises calcium hardness and can scale surfaces and equipment; SDIC and TCCA instead add cyanuric acid as their side-product.' },
             { q:'Which product form suits slow, continuous “maintenance” dosing through a feeder or floater?',
               options:['SDIC granules','Liquid sodium hypochlorite','Calcium hypochlorite shock powder','TCCA tablets/pucks'],
-              answer:3,
-              explain:'Slow-dissolving TCCA tablets are designed for erosion feeders and floaters, giving a steady feed; SDIC granules dissolve fast and suit quick or daily dosing instead.' },
+              answer:3, explain:'Slow-dissolving TCCA tablets are designed for erosion feeders and floaters, giving a steady feed; SDIC granules dissolve fast and suit quick or daily dosing instead.' },
             { q:'You need to lift free chlorine by 2 mg/L in a 50 m³ tank. Using SDIC at 56% available chlorine, roughly how much SDIC is required (ignoring chlorine demand)?',
               options:['About 100 g','About 179 g','About 111 g','About 50 g'],
-              answer:1,
-              explain:'Chlorine needed = 2 mg/L × 50,000 L = 100 g of available chlorine; at 56% strength, 100 ÷ 0.56 ≈ 179 g of SDIC. TCCA at 90% would need only ≈111 g — the higher strength means less product.' },
+              answer:1, explain:'Chlorine needed = 2 mg/L × 50 000 L = 100 g of available chlorine; at 56% strength, 100 ÷ 0.56 ≈ 179 g of SDIC. TCCA at 90% would need only ≈111 g — the higher strength means less product.' },
             { q:'Why must SDIC/TCCA never be mixed or stored together with calcium hypochlorite?',
               options:['It wastes product','The colours clash','Mixing incompatible chlorine products can cause a fire or explosion','It raises the pH too much'],
-              answer:2,
-              explain:'These are strong oxidisers; mixing them with cal-hypo or other incompatible chemicals can react violently and start a fire or explosion, so products are added one at a time and stored apart.' },
+              answer:2, explain:'These are strong oxidisers; mixing them with cal-hypo or other incompatible chemicals can react violently and start a fire or explosion, so products are added one at a time and stored apart.' },
             { q:'When pre-dissolving granular chlorine in a bucket, the correct method is to:',
               options:['Pour water onto the chlorine','Mix it with cal-hypo first','Use any scoop that is handy','Add the chlorine to a bucket already filled with water, stirring'],
-              answer:3,
-              explain:'Always add chemical to water, never water to chemical — dumping water onto chlorine can react violently and spatter. Use a clean, dry, product-dedicated scoop, never one shared with another chemical.' },
+              answer:3, explain:'Always add chemical to water, never water to chemical — dumping water onto chlorine can react violently and spatter. Use a clean, dry, product-dedicated scoop, never one shared with another chemical.' },
             { q:'A dry spill of chlorine granules should be:',
               options:['Hosed down with water immediately','Vacuumed up quickly','Swept into a clean, sealable plastic container, without adding water or vacuuming, then ventilated','Left to disperse on its own'],
-              answer:2,
-              explain:'Clear people and put on PPE, then sweep the spill into a clean sealable plastic container — do not add water (it can react) and do not vacuum (the motor can ignite chlorine dust), and ventilate the area afterwards.' }
+              answer:2, explain:'Clear people and put on PPE, then sweep the spill into a clean sealable plastic container — do not add water (it can react) and do not vacuum (the motor can ignite chlorine dust), and ventilate the area afterwards.' }
           ] }
       ]
     },
@@ -987,13 +988,13 @@
         'Implement enhanced coagulation to cut DBP precursors',
         'Audit a sampling regime against SANS 241-2'
       ],
-      prereqs: ['c-dis-201', 'c-pot-301'],
+      prereqs: ['c-dis-201'],
       linkedTools: ['lims', 'dosage'],
       sources: ['SANS 241-2:2015 (sampling & analytical methods)', 'USEPA — Stage 2 D/DBP Rule', 'WRC research reports on NOM removal'],
       modules: [
         { id:'m1', title:'DBP families', duration:'45 min',
           summary:'THMs, HAAs, chlorite, chlorate, NDMA, bromate — chemistry and regulated limits.',
-          sections:['THM₄: chloroform, BDCM, DBCM, bromoform','HAA₅, chlorite, chlorate, bromate','SANS 241 limit 100 µg/L (Total THMs)'] },
+          sections:['THM₄: chloroform, BDCM, DBCM, bromoform','HAA₅, chlorite, chlorate, bromate','SANS 241 limits for the four THMs, and the ratio rule'] },
         { id:'m2', title:'Predicting THM formation', duration:'40 min',
           summary:'NOM (TOC, UV-254) × Cl₂ dose × pH × time × bromide → THM µg/L.',
           sections:['Linear NOM-vs-THM correlations','SUVA as a precursor proxy','Bromide swap to brominated THMs'] },
@@ -1002,7 +1003,7 @@
           sections:['Enhanced coagulation: TOC removal targets','GAC + sand sandwich filters','Move chlorine point downstream','Reduce CT in the clear well'] },
         { id:'m4', title:'Compliance sampling', duration:'40 min',
           summary:'Where to sample, how often, and how to defend the result in a hearing.',
-          sections:['Quarterly THM at distribution extremes','Locational running annual average (LRAA)','Hold time, headspace, dechlorination at sampling'] }
+          sections:['THM sampling at distribution extremes','The ratio rule and the running annual average','Hold time, headspace, dechlorination at sampling'] }
       ]
     },
 
@@ -1047,48 +1048,37 @@
           quiz:[
             { q:'Compared with free chlorine, chlorine dioxide (ClO₂):',
               options:['Forms no THMs, but does form chlorite and chlorate','Forms more trihalomethanes (THMs)','Forms no disinfection by-products at all','Forms only bromate'],
-              answer:0,
-              explain:'A key advantage of ClO₂ is that it does not form THMs; the trade-off is that it produces the inorganic by-products chlorite and chlorate (plus some lower chlorinated organics).' },
+              answer:0, explain:'A key advantage of ClO₂ is that it does not form THMs; the trade-off is that it produces the inorganic by-products chlorite and chlorate (plus some lower chlorinated organics).' },
             { q:'Roughly what fraction of the ClO₂ that reacts in water appears immediately as chlorite?',
               options:['About 5%','Essentially 100%','About 50–70%','None — chlorite forms only from chlorine'],
-              answer:2,
-              explain:'About 50–70% of reacted ClO₂ converts straight to chlorite (and chloride), which is why chlorite is described as an inevitable by-product of ClO₂ disinfection.' },
+              answer:2, explain:'About 50–70% of reacted ClO₂ converts straight to chlorite (and chloride), which is why chlorite is described as an inevitable by-product of ClO₂ disinfection.' },
             { q:'Chlorate in treated water can arise from:',
               options:['Only chlorine dioxide','Only sodium hypochlorite','Both chlorine dioxide and ageing sodium hypochlorite','Neither — chlorate does not occur in treated water'],
-              answer:2,
-              explain:'Chlorate comes from ClO₂ (disproportionation and photolysis) and from the slow decomposition of sodium hypochlorite, so a works using either disinfectant must watch it.' },
+              answer:2, explain:'Chlorate comes from ClO₂ (disproportionation and photolysis) and from the slow decomposition of sodium hypochlorite, so a works using either disinfectant must watch it.' },
             { q:'As a sodium hypochlorite solution ages and loses available chlorine, chlorate in the treated water tends to:',
               options:['Fall, because there is less chlorine','Stay exactly the same','Disappear entirely','Rise, because more product must be dosed to hold the residual'],
-              answer:3,
-              explain:'Ageing hypochlorite both contains more chlorate and forces a higher dose to maintain disinfection, so more chlorate reaches the water. Solid calcium hypochlorite decomposes much more slowly, making it lower-risk for chlorate.' },
+              answer:3, explain:'Ageing hypochlorite both contains more chlorate and forces a higher dose to maintain disinfection, so more chlorate reaches the water. Solid calcium hypochlorite decomposes much more slowly, making it lower-risk for chlorate.' },
             { q:'Up to roughly what share of the chlorate in a distribution system can be attributed to the chlorine dioxide generator’s type and tuning?',
               options:['About 1%','About 35%','About 90%','None'],
-              answer:1,
-              explain:'As much as 35% of distribution-system chlorate can be traced to generator type and performance, which is why optimising and tuning the generator is a primary control lever.' },
+              answer:1, explain:'As much as 35% of distribution-system chlorate can be traced to generator type and performance, which is why optimising and tuning the generator is a primary control lever.' },
             { q:'What are the WHO provisional guideline values for chlorite and chlorate in drinking water?',
               options:['0.1 mg/L each','0.7 mg/L each','5 mg/L each','There is no guideline value for either'],
-              answer:1,
-              explain:'The WHO provisional guideline value is 0.7 mg/L for both chlorite and chlorate. No separate value is set for ClO₂ itself, since it reduces to chlorite on ingestion. SANS 241:2015 should be consulted for the exact South African limits.' },
+              answer:1, explain:'The WHO provisional guideline value is 0.7 mg/L for both chlorite and chlorate. No separate value is set for ClO₂ itself, since it reduces to chlorite on ingestion. SANS 241-1:2015 does not list either, so the WHO values apply (clause 4.3.6).' },
             { q:'Which health concern is most associated with chlorate specifically?',
               options:['Effects on the thyroid via reduced iodide uptake','Dental fluorosis','Improved oxygen transport','Kidney stones'],
-              answer:0,
-              explain:'Chlorate’s most sensitive effect is on the thyroid (reduced iodide transport), a particular concern for iodine-deficient pregnant women; chlorite, by contrast, is linked more to oxidative red-cell effects such as methaemoglobinaemia.' },
+              answer:0, explain:'Chlorate’s most sensitive effect is on the thyroid (reduced iodide transport), a particular concern for iodine-deficient pregnant women; chlorite, by contrast, is linked more to oxidative red-cell effects such as methaemoglobinaemia.' },
             { q:'Once chlorate has formed in water, why is it so hard to deal with?',
               options:['It evaporates and spreads','It is removed easily by sand filtration','It converts back to ClO₂','There is no low-cost removal — GAC does not work, so control relies on prevention'],
-              answer:3,
-              explain:'Chlorate has no cheap removal once formed (it is only reversibly adsorbed on GAC; anion exchange and RO are high-cost), so it must be controlled by preventing its addition from hypochlorite and its formation from ClO₂.' },
+              answer:3, explain:'Chlorate has no cheap removal once formed (it is only reversibly adsorbed on GAC; anion exchange and RO are high-cost), so it must be controlled by preventing its addition from hypochlorite and its formation from ClO₂.' },
             { q:'To stop residual chlorite turning into chlorate, the operator should:',
               options:['Add more free chlorine on top of the chlorite','Raise the pH sharply','Remove the chlorite (e.g. with ferrous iron or a sulfur reducing agent) before adding free chlorine','Do nothing — chlorite is inert'],
-              answer:2,
-              explain:'Unremoved chlorite reacts with applied free chlorine to form chlorate, so chlorite is reduced — using ferrous iron, a sulfur reducing agent or activated carbon — before any free chlorine is added.' },
+              answer:2, explain:'Unremoved chlorite reacts with applied free chlorine to form chlorate, so chlorite is reduced — using ferrous iron, a sulfur reducing agent or activated carbon — before any free chlorine is added.' },
             { q:'A works applies ClO₂ at 1.0 mg/L. Assuming about 60% converts to chlorite, the expected chlorite concentration is roughly:',
               options:['0.06 mg/L','0.6 mg/L','1.6 mg/L','6 mg/L'],
-              answer:1,
-              explain:'1.0 mg/L × 0.60 ≈ 0.6 mg/L of chlorite — already close to the 0.7 mg/L guideline value, showing how even a modest ClO₂ dose demands dose discipline and chlorite removal. Sanity-check: chlorite can never exceed the applied ClO₂.' },
+              answer:1, explain:'1.0 mg/L × 0.60 ≈ 0.6 mg/L of chlorite — already close to the 0.7 mg/L guideline value, showing how even a modest ClO₂ dose demands dose discipline and chlorite removal. Sanity-check: chlorite can never exceed the applied ClO₂.' },
             { q:'The chlorite and chlorate guideline values are “provisional”, and difficulties in meeting them mean an operator should:',
               options:['Cut the disinfectant dose until the by-product passes, even if disinfection suffers','Ignore the limits entirely','Never compromise effective disinfection — control by-products by prevention instead','Switch off chlorination at night'],
-              answer:2,
-              explain:'WHO is explicit that meeting the by-product guideline must never come at the cost of adequate disinfection; the values are provisional for exactly this reason, and by-products are controlled by prevention and removal rather than by under-dosing.' }
+              answer:2, explain:'WHO is explicit that meeting the by-product guideline must never come at the cost of adequate disinfection; the values are provisional for exactly this reason, and by-products are controlled by prevention and removal rather than by under-dosing.' }
           ] }
       ]
     },
@@ -1300,7 +1290,7 @@
           summary:'Screens → grit → primary → biological → secondary clarifier → disinfection → discharge.',
           sections:['Pre-treatment: bar screens, grit, FOG','Primary settlement','Activated sludge / trickling filter / RBCs','Tertiary polishing & disinfection'] },
         { id:'m3', title:'Discharge standards (SA)', duration:'40 min',
-          summary:'General Authorisation vs Special Standard, the dis charge licence and risk-based regulation.',
+          summary:'General Authorisation vs Special Standard, the discharge licence and risk-based regulation.',
           sections:['DWS General Auth limits (COD, NH₃, P, etc.)','Special standard for sensitive catchments','Cumulative effects and load-based limits'] },
         { id:'m4', title:'Operator\'s daily sewage routine', duration:'30 min',
           summary:'Sample regimens, sludge wasting, blockage response.',
@@ -1331,7 +1321,7 @@
           sections:['F:M = BOD-load / MLVSS-mass — typical 0.2–0.5','SRT = MLSS-mass / WAS-mass-out per day','MLSS targets 2500–4000 mg/L for conventional','Use the Hadron F:M Calc'] },
         { id:'m3', title:'Settlement & SVI₃₀', duration:'40 min',
           summary:'30-min settled volume, sludge volume index, and what bulking looks like.',
-          sections:['SVI = SV₃₀ × 1000 / MLSS — target 80–120','> 150 = filamentous bulking','< 80 = pin-floc, dispersed','Microscopic exam for filaments (Eikelboom)'] },
+          sections:['SVI = SV₃₀ × 1000 / MLSS — target 80–120','> 150 = filamentous bulking','< 80 = pin-floc (old sludge)','Microscopic exam for filaments (Eikelboom)'] },
         { id:'m4', title:'Aeration & DO control', duration:'45 min',
           summary:'DO 2 mg/L target, oxygen demand, blower turn-down.',
           sections:['α-factor and SOTE','DO sag at peak load','Compound loop: NH₃ + DO control'] },
@@ -1361,9 +1351,9 @@
           sections:['Primary + WAS sludge characteristics','Belt-press, centrifuge, screw-press dewatering','Cake disposal — landfill, agriculture, incineration'] },
         { id:'m2', title:'Anaerobic digestion', duration:'45 min',
           summary:'How a digester actually works, and the four causes of acidic upset.',
-          sections:['Hydrolysis → acidogenesis → acetogenesis → methanogenesis','HRT 15–30 d, T 35 °C','VFA / alkalinity ratio < 0.3 healthy','Biogas: 60–65 % CH₄, ~0.5 m³/kg VSS destroyed'] },
+          sections:['Hydrolysis → acidogenesis → acetogenesis → methanogenesis','HRT 15–30 d, T 35 °C','VFA / alkalinity ratio < 0.3 healthy','Biogas: 60–65 % CH₄, 0.45–0.60 m³ CH₄/kg VS destroyed'] },
         { id:'m3', title:'Biological nutrient removal', duration:'50 min',
-          summary:'The dance of anoxic + aerobic + anaerobic zones for combined N and P removal.',
+          summary:'How anoxic, aerobic, and anaerobic zones work together for combined N and P removal.',
           sections:['Modified Ludzack-Ettinger (MLE)','UCT and Johannesburg processes','5-stage Bardenpho','PAOs and the bio-P window'] },
         { id:'m4', title:'Operator targets', duration:'30 min',
           summary:'Effluent NH₃, NO₃ and total-P targets and how to chase them.',
@@ -1411,52 +1401,40 @@
           quiz:[
             { q:'The two essential components of a biological effluent treatment system are:',
               options:['A screen and a grit chamber','A reactor where organic matter contacts the microbial population, and a clarifier where biological solids settle','An aerator and a chlorinator','A digester and a drying bed'],
-              answer:1,
-              explain:'Every biological system needs a reactor in which organic matter is brought into contact with the microbial population, and a clarifier in which biological solids settle into a sludge blanket and are separated from the clarified effluent passing to receiving waters.' },
+              answer:1, explain:'Every biological system needs a reactor in which organic matter is brought into contact with the microbial population, and a clarifier in which biological solids settle into a sludge blanket and are separated from the clarified effluent passing to receiving waters.' },
             { q:'A trickling filter and a rotating biological contactor are both examples of:',
               options:['Suspended growth processes','Attached growth processes','Anoxic processes','Chemical treatment'],
-              answer:1,
-              explain:'Activated sludge and aerated lagoons are suspended growth; trickling filters, RBCs and packed bed reactors are attached growth. Denitrification appears in both forms as an anoxic process.' },
+              answer:1, explain:'Activated sludge and aerated lagoons are suspended growth; trickling filters, RBCs and packed bed reactors are attached growth. Denitrification appears in both forms as an anoxic process.' },
             { q:'The presence of rotifers in the mixed liquor indicates:',
               options:['A toxic shock load','A highly efficient aerobic biological purification process','Imminent bulking','Insufficient oxygen'],
-              answer:1,
-              explain:'Rotifers are aerobic, heterotrophic, multicellular organisms that effectively consume dispersed and flocculated bacteria and small organic particles. Their presence indicates a highly efficient aerobic purification process. Worms, by contrast, characterise systems with very high sludge age.' },
+              answer:1, explain:'Rotifers are aerobic, heterotrophic, multicellular organisms that effectively consume dispersed and flocculated bacteria and small organic particles. Their presence indicates a highly efficient aerobic purification process. Worms, by contrast, characterise systems with very high sludge age.' },
             { q:'Most biological treatment processes operate within a pH range of:',
-              options:['2 to 4','5 to 9, with an optimum of 6,5 to 7,5','9 to 12','Any pH'],
-              answer:1,
-              explain:'Operation is limited to pH 5–9, optimally 6,5–7,5. pH tends to fall because nitrate and carbon dioxide are generated from BOD and nitrogen; if the effluent lacks bicarbonate alkalinity, the pH can drop out of range and caustic, lime or another alkali must be added.' },
+              options:['2 to 4','5 to 9, with an optimum of 6.5 to 7.5','9 to 12','Any pH'],
+              answer:1, explain:'Operation is limited to pH 5–9, optimally 6.5–7.5. pH tends to fall because nitrate and carbon dioxide are generated from BOD and nitrogen; if the effluent lacks bicarbonate alkalinity, the pH can drop out of range and caustic, lime or another alkali must be added.' },
             { q:'The recommended BOD to nitrogen to phosphorus ratio for maintaining good biological conditions is:',
               options:['100/5/1','10/1/1','100/50/10','1/1/1'],
-              answer:0,
-              explain:'A ratio of BOD/N/P of 100/5/1 is recommended. For healthy growth, maintain a small excess in the final effluent — roughly 1 or 2 mg/L of nitrogen as ammonia and soluble orthophosphate on a filtered sample.' },
+              answer:0, explain:'A ratio of BOD/N/P of 100/5/1 is recommended. For healthy growth, maintain a small excess in the final effluent — roughly 1 or 2 mg/L of nitrogen as ammonia and soluble orthophosphate on a filtered sample.' },
             { q:'Which is NOT a suitable source of phosphorus for a nutrient-deficient effluent?',
               options:['Phosphoric acid','Monosodium phosphate','Polyphosphates and hexametaphosphate','Trisodium phosphate'],
-              answer:2,
-              explain:'Polyphosphates and hexametaphosphate are not a readily available source of phosphate for microorganisms and should not be used. Phosphoric acid and mono-, di- and trisodium phosphate are suitable; ammonia and urea supply nitrogen.' },
+              answer:2, explain:'Polyphosphates and hexametaphosphate are not a readily available source of phosphate for microorganisms and should not be used. Phosphoric acid and mono-, di- and trisodium phosphate are suitable; ammonia and urea supply nitrogen.' },
             { q:'For an activated sludge process operating at an SRT of 5 to 10 days, typical sludge yield when treating domestic BOD is about:',
-              options:['0,05 kg dry solids per kg BOD','0,5 to 0,6 kg dry solids per kg BOD','2 kg dry solids per kg BOD','5 kg dry solids per kg BOD'],
-              answer:1,
-              explain:'Net sludge production is mainly a function of total BOD treated and SRT. At 5–10 days SRT the yield is typically 0,5–0,6 kg dry mass per kg of domestic BOD treated, and lower with longer SRT, because endogenous respiration reduces the biomass over time.' },
+              options:['0.05 kg dry solids per kg BOD','0.5 to 0.6 kg dry solids per kg BOD','2 kg dry solids per kg BOD','5 kg dry solids per kg BOD'],
+              answer:1, explain:'Net sludge production is mainly a function of total BOD treated and SRT. At 5–10 days SRT the yield is typically 0.5–0.6 kg dry mass per kg of domestic BOD treated, and lower with longer SRT, because endogenous respiration reduces the biomass over time.' },
             { q:'When nitrification occurs, the additional oxygen demand is calculated using a conversion factor of:',
-              options:['1,42','0,68','4,57','8,34'],
-              answer:2,
-              explain:'ODN = 4,57 × Q(N₀ − N) × f_C, where 4,57 is the oxygen required for complete oxidation of TKN. In the carbonaceous equation, 0,68 converts BOD₅ to BOD_L for municipal effluent, and 1,42 relates cell mass to its oxygen equivalent.' },
+              options:['1.42','0.68','4.57','8.34'],
+              answer:2, explain:'ODN = 4.57 × Q(N₀ − N) × f_C, where 4.57 is the oxygen required for complete oxidation of TKN. In the carbonaceous equation, 0.68 converts BOD₅ to BOD_L for municipal effluent, and 1.42 relates cell mass to its oxygen equivalent.' },
             { q:'Why is nitrification impossible at a solids retention time below five days?',
               options:['The clarifier overflows','There is not enough time to grow the slowly growing autotrophic microorganisms that oxidise nitrogen','The pH is too high','Oxygen cannot dissolve'],
-              answer:1,
-              explain:'The autotrophs that oxidise ammonia grow slowly. An SRT below five days does not retain them long enough to build a population, so nitrification cannot occur regardless of aeration or loading.' },
+              answer:1, explain:'The autotrophs that oxidise ammonia grow slowly. An SRT below five days does not retain them long enough to build a population, so nitrification cannot occur regardless of aeration or loading.' },
             { q:'A mixed liquor sample settles to 300 mL/L after 30 minutes, with an MLSS of 3000 mg/L. The sludge volume index is:',
-              options:['10 mL/g','100 mL/g','900 mL/g','0,1 mL/g'],
-              answer:1,
-              explain:'SVI = Vs ÷ MLSS = 300 mL/L ÷ 3,0 g/L = 100 mL/g. For mixed liquor in the 1500–3500 mg/L range, an SVI of 80–120 is normal and indicates good settling. Sanity-check the units: mL/L divided by g/L gives mL/g.' },
+              options:['10 mL/g','100 mL/g','900 mL/g','0.1 mL/g'],
+              answer:1, explain:'SVI = Vs ÷ MLSS = 300 mL/L ÷ 3.0 g/L = 100 mL/g. For mixed liquor in the 1500–3500 mg/L range, an SVI of 80–120 is normal and indicates good settling. Sanity-check the units: mL/L divided by g/L gives mL/g.' },
             { q:'An SVI consistently above 120 most likely indicates:',
               options:['Very compact, heavy floc','Possible bulking in the clarifier','Perfect settling','A failed clarifier scraper'],
-              answer:1,
-              explain:'SVI above 120 indicates possible bulking; below 80 indicates very compact and heavy floc. Note the important caveat: a good-settling SVI varies with the type of waste and mixed liquor concentration, so a plant’s own values should not be compared with those from other plants or the literature.' },
+              answer:1, explain:'SVI above 120 indicates possible bulking; below 80 indicates very compact and heavy floc. Note the important caveat: a good-settling SVI varies with the type of waste and mixed liquor concentration, so a plant’s own values should not be compared with those from other plants or the literature.' },
             { q:'An operator finds light, fluffy, buoyant floc being pulled over the clarifier weirs, white billowy foam in the aeration basin, and a clear effluent. This is characteristic of:',
               options:['Young sludge — SRT below the recommended range','Pin floc from excessive SRT','Nutrient deficiency','Toxic shock'],
-              answer:0,
-              explain:'Operating below the recommended SRT gives “young sludge”, also called straggler floc: light, fluffy and slow-settling, with white billowy foam — typical just after startup. The opposite fault, excessive SRT, dismantles the floc into pin floc, causing solids loss and rising effluent turbidity.' }
+              answer:0, explain:'Operating below the recommended SRT gives “young sludge”, also called straggler floc: light, fluffy and slow-settling, with white billowy foam — typical just after startup. The opposite fault, excessive SRT, dismantles the floc into pin floc, causing solids loss and rising effluent turbidity.' }
           ] }
       ]
     },
@@ -1490,8 +1468,8 @@
           summary:'Activated sludge without recycle: solids retention time, BOD removal, pH, oxygen and the temperature problem.',
           sections:['Activated sludge without the recycle','Solids retention time and BOD removal','pH, oxygen and temperature'] },
         { id:'m4', title:'Stabilization ponds', duration:'40 min',
-          summary:'How ponds are classified, the aerobic, facultative and anaerobic types, and why they are out of favour.',
-          sections:['Classifying a pond','Aerobic, facultative and anaerobic ponds','Why ponds are out of favour'] },
+          summary:'How ponds are classified, the aerobic, facultative and anaerobic types, their limits, and where they still fit.',
+          sections:['Classifying a pond','Aerobic, facultative and anaerobic ponds','The limits of ponds, and where they still fit'] },
         { id:'m5', title:'Choosing a process & reducing the sludge', duration:'45 min',
           summary:'Comparing the options, the sludge reduction process, and a worked RBC and lagoon sizing example.',
           sections:['Comparing the options','The sludge reduction process','Worked example: RBC area and lagoon oxygen'] },
@@ -1501,52 +1479,40 @@
           quiz:[
             { q:'A trickling filter removes BOD by:',
               options:['Straining solids out of the effluent','Providing large surface area on which microorganisms grow in slime and feed on organic matter','Chemical precipitation','Filtering through fine sand'],
-              answer:1,
-              explain:'Trickling filters are not a filtering or straining process, despite the name. The rocks are 25 to 102 mm in diameter — far too large to strain solids. They provide surface area for microorganisms to cling and grow in slime as they feed on organic matter.' },
+              answer:1, explain:'Trickling filters are not a filtering or straining process, despite the name. The rocks are 25 to 102 mm in diameter — far too large to strain solids. They provide surface area for microorganisms to cling and grow in slime as they feed on organic matter.' },
             { q:'A secondary clarifier follows a trickling filter because:',
               options:['The filter cannot remove BOD','Excess microbial growths wash off the media and would otherwise raise effluent suspended solids','Chemicals must be added','The filter produces foam'],
-              answer:1,
-              explain:'Excess growths of microorganisms wash from the media and would cause high suspended solids in the plant effluent if not removed, so flow from the filter passes through a secondary clarifier to let those solids settle.' },
+              answer:1, explain:'Excess growths of microorganisms wash from the media and would cause high suspended solids in the plant effluent if not removed, so flow from the filter passes through a secondary clarifier to let those solids settle.' },
             { q:'The under-drain system of a trickling filter serves to:',
               options:['Support the media, drain flow to the collection channel, and permit air circulation up through the media to supply oxygen','Distribute effluent evenly','Prevent flies','Store sludge'],
-              answer:0,
-              explain:'The under-drain does three jobs at once. Its air circulation function is easily forgotten — the microorganisms in a trickling filter are aerobic, and the air rises through the bed from below.' },
+              answer:0, explain:'The under-drain does three jobs at once. Its air circulation function is easily forgotten — the microorganisms in a trickling filter are aerobic, and the air rises through the bed from below.' },
             { q:'Compared with 76 mm rock, synthetic trickling filter media offers:',
-              options:['Less surface area but better drainage','Larger surface area, greatly increased void ratio, and about 30 times lower weight, allowing depths of 6,1 m or more','The same surface area at higher cost','Lower airflow'],
-              answer:1,
-              explain:'Synthetic media give roughly 2,5 m² per 0,028 m³ versus 1,1–1,7 m² for rock, greatly increase void ratio for airflow, and are about 30 times lighter. Rock filters are usually no more than 3 m deep; synthetic media often reach 6,1 m or more, reducing plant footprint.' },
+              options:['Less surface area but better drainage','Larger surface area, greatly increased void ratio, and about 30 times lower weight, allowing depths of 6.1 m or more','The same surface area at higher cost','Lower airflow'],
+              answer:1, explain:'Synthetic media give roughly 90 m² per m³ versus 40–60 m² per m³ for rock, greatly increase void ratio for airflow, and are about 30 times lighter. Rock filters are usually no more than 3 m deep; synthetic media often reach 6.1 m or more, reducing plant footprint.' },
             { q:'Recirculating trickling filter effluent:',
               options:['Increases odour and reduces efficiency','Prevents the biological slime drying out at low flows, reduces odour potential and improves efficiency','Is only done in winter','Replaces the secondary clarifier'],
-              answer:1,
-              explain:'Recirculation keeps the filter wet when effluent flows are too low, reduces odour potential, and improves efficiency by giving microbes another chance at organics that escaped the first pass. For stronger effluents, two filters in series — a two-stage system — is the alternative.' },
+              answer:1, explain:'Recirculation keeps the filter wet when effluent flows are too low, reduces odour potential, and improves efficiency by giving microbes another chance at organics that escaped the first pass. For stronger effluents, two filters in series — a two-stage system — is the alternative.' },
             { q:'The essential difference between an RBC and a trickling filter is that in an RBC:',
               options:['There are no microorganisms','The microbes are passed through the effluent, rather than the effluent passing over the microbes','Treatment is anaerobic','No clarifier is needed'],
-              answer:1,
-              explain:'Both are attached growth processes, but the RBC rotates its discs so the attached growth is carried through the effluent and then up into the air. Rotation provides fresh media surface, brings growth into contact with effluent, and aerates both.' },
+              answer:1, explain:'Both are attached growth processes, but the RBC rotates its discs so the attached growth is carried through the effluent and then up into the air. Rotation provides fresh media surface, brings growth into contact with effluent, and aerates both.' },
             { q:'At temperatures above 15 °C, 90% nitrification can be obtained in an RBC at a loading of about:',
-              options:['0,06 m³/(d·m²)','0,16 m³/(d·m²)','1,6 m³/(d·m²)','6,0 m³/(d·m²)'],
-              answer:0,
-              explain:'Common loading for secondary treatment of municipal effluent is 0,08 to 0,16 m³/(d·m²) of effective media area. To nitrify, the loading must be cut to about 0,06 m³/(d·m²) — roughly a third of the upper secondary rate. Placing several sets of discs in series raises the degree of treatment further.' },
+              options:['0.06 m³/(d·m²)','0.16 m³/(d·m²)','1.6 m³/(d·m²)','6.0 m³/(d·m²)'],
+              answer:0, explain:'Common loading for secondary treatment of municipal effluent is 0.08 to 0.16 m³/(d·m²) of effective media area. To nitrify, the loading must be cut to about 0.06 m³/(d·m²) — roughly a third of the upper secondary rate. Placing several sets of discs in series raises the degree of treatment further.' },
             { q:'An aerated lagoon differs from an activated sludge system in that it:',
               options:['Has no aeration','Is operated as a flow-through system without sludge recycle, usually followed by large settling ponds','Uses attached growth','Operates anaerobically'],
-              answer:1,
-              explain:'All solids are maintained in suspension, but aerated lagoons run as flow-through activated sludge systems without recycle. Add a clarifier with sludge recycle and they become very similar to activated sludge in operation and control.' },
+              answer:1, explain:'All solids are maintained in suspension, but aerated lagoons run as flow-through activated sludge systems without recycle. Add a clarifier with sludge recycle and they become very similar to activated sludge in operation and control.' },
             { q:'For an aerated lagoon, the amount of oxygen required varies from:',
-              options:['0,1 to 0,3 times the BOD₅ removed','0,7 to 1,4 times the BOD₅ removed','2 to 4 times the BOD₅ removed','10 times the BOD₅ removed'],
-              answer:1,
-              explain:'Based on results from industrial and domestic installations, the oxygen requirement is 0,7 to 1,4 times the amount of BOD₅ removed. Aerated lagoons operate most satisfactorily at pH 7,2 to 7,8, achieved by holding influent pH between 6,5 and 8,3.' },
+              options:['0.1 to 0.3 times the BOD₅ removed','0.7 to 1.4 times the BOD₅ removed','2 to 4 times the BOD₅ removed','10 times the BOD₅ removed'],
+              answer:1, explain:'Based on results from industrial and domestic installations, the oxygen requirement is 0.7 to 1.4 times the amount of BOD₅ removed. Aerated lagoons operate most satisfactorily at pH 7.2 to 7.8, achieved by holding influent pH between 6.5 and 8.3.' },
             { q:'In an aerated lagoon, halving the surface area to reduce icing:',
               options:['Has no effect on biology','Increases effluent temperature, corresponding roughly to a 50% increase in the rate of biological activity','Halves the biological activity','Prevents all treatment'],
-              answer:1,
-              explain:'The two most important temperature effects are reduced biological activity and treatment efficiency, and formation of ice. Icing is minimised by increasing lagoon depth or altering operation; reducing area by one-half increases effluent temperature and corresponds to roughly a 50% increase in biological activity rate.' },
+              answer:1, explain:'The two most important temperature effects are reduced biological activity and treatment efficiency, and formation of ice. Icing is minimised by increasing lagoon depth or altering operation; reducing area by one-half increases effluent temperature and corresponds to roughly a 50% increase in biological activity rate.' },
             { q:'A facultative stabilization pond is characterised by:',
               options:['Aerobic conditions throughout the full liquid depth','Aerobic stabilization in the upper layers from photosynthesis and surface reaeration, facultative lower layers, and anaerobic digestion of the bottom solids','Complete anaerobic conditions','Mechanical aeration only'],
-              answer:1,
-              explain:'The facultative (aerobic–anaerobic) pond is the most common type. It is deeper than a high-rate pond; photosynthesis and surface reaeration oxygenate the upper layers, the lower layers are facultative, and the bottom layer of solids undergoes anaerobic digestion.' },
+              answer:1, explain:'The facultative (aerobic–anaerobic) pond is the most common type. It is deeper than a high-rate pond; photosynthesis and surface reaeration oxygenate the upper layers, the lower layers are facultative, and the bottom layer of solids undergoes anaerobic digestion.' },
             { q:'The expense of treating excess sludge has been estimated at what share of the total cost of effluent treatment?',
               options:['5 to 10%','15 to 20%','40 to 60%','Over 90%'],
-              answer:2,
-              explain:'Biological treatment always generates considerable excess sludge — generally 0,5 to 0,6 kg dry sludge per kg BOD treated — and its treatment is estimated at 40 to 60% of the total expense of effluent treatment. That figure is why sludge disintegration processes exist.' }
+              answer:2, explain:'Biological treatment always generates considerable excess sludge — generally 0.5 to 0.6 kg dry sludge per kg BOD treated — and its treatment is estimated at 40 to 60% of the total expense of effluent treatment. That figure is why sludge disintegration processes exist.' }
           ] }
       ]
     },
@@ -1558,7 +1524,7 @@
       summary: 'Green-Drop, energy optimisation, instrumentation control loops, and digital tools to get the most from an existing works.',
       outcomes: [
         'Read a Green-Drop report',
-        'Optimise blower turn-down to halve aeration energy',
+        'Optimise blower control to cut aeration energy by 10–25 %',
         'Set up a real-time dashboard from existing instruments',
         'Lead a plant-wide audit'
       ],
@@ -1568,9 +1534,9 @@
       modules: [
         { id:'m1', title:'Green-Drop framework', duration:'45 min',
           summary:'The audit dimensions and how to score well in each.',
-          sections:['Process control','Effluent quality','Capacity','Compliance management'] },
+          sections:['The five key performance areas','Score bands','Works classes and process controller classes','Recovery roadmap'] },
         { id:'m2', title:'Aeration energy', duration:'45 min',
-          summary:'Aeration is 50 % of plant energy. DO control + blower turn-down typically halves it.',
+          summary:'Aeration is 50 % of plant energy. DO control and blower turn-down typically cut it by 10–25 %.',
           sections:['Most-open valve (MOV) control','Ammonia-based aeration control','Turbo-blowers vs lobe blowers'] },
         { id:'m3', title:'Digital tools & dashboards', duration:'40 min',
           summary:'How to wire the existing plant SCADA into a phone dashboard your manager actually checks.',
@@ -1595,7 +1561,7 @@
         'Select between biological and chemical phosphorus removal, accounting for the alkalinity and sludge penalties'
       ],
       prereqs: ['c-sew-203'],
-      linkedTools: ['effluent','lims','dosage'],
+      linkedTools: ['effluent', 'lims', 'dosage', 'neutralise'],
       sources: [
         'The Nalco Water Handbook, 3rd ed. (Ed. Flynn, McGraw-Hill) — Ch.23, Secondary Effluent Treatment: Nutrient Removal in Activated Sludge (Eqs. 23.14–23.17)'
       ],
@@ -1621,52 +1587,40 @@
           quiz:[
             { q:'In rivers, lakes and oceans, which nutrient is the most stringent limit on algal growth?',
               options:['Nitrogen','Phosphorus','Carbon','Potassium'],
-              answer:1,
-              explain:'Phosphorus is the most stringent nutrient for algal growth, so controlling phosphorus is the single most effective means to maintain clean water and prevent eutrophication. Nitrogen is next, though some algae can fix gaseous nitrogen from the air.' },
+              answer:1, explain:'Phosphorus is the most stringent nutrient for algal growth, so controlling phosphorus is the single most effective means to maintain clean water and prevent eutrophication. Nitrogen is next, though some algae can fix gaseous nitrogen from the air.' },
             { q:'Why is controlling ammonia nitrogen given higher priority than controlling nitrate nitrogen?',
               options:['Ammonia is the most readily utilised form for organisms that contaminate water, and it consumes dissolved oxygen when biologically oxidised','Nitrate is harmless','Ammonia is easier to measure','Nitrate cannot be removed'],
-              answer:0,
-              explain:'Ammonia nitrogen is the most readily utilised nitrogen form for most organisms contaminating water, and when biologically oxidised it consumes dissolved oxygen and may suffocate fish and higher life forms. Nitrate is comparatively less harmful.' },
+              answer:0, explain:'Ammonia nitrogen is the most readily utilised nitrogen form for most organisms contaminating water, and when biologically oxidised it consumes dissolved oxygen and may suffocate fish and higher life forms. Nitrate is comparatively less harmful.' },
             { q:'Microorganisms treating effluent contain approximately:',
-              options:['8,7% phosphorus and 1,7% nitrogen','1,7% phosphorus and 8,7% nitrogen','50% phosphorus and 50% nitrogen','No phosphorus or nitrogen'],
-              answer:1,
-              explain:'The biomass contains about 1,7% phosphorus and 8,7% nitrogen, so some nitrogen and phosphorus is converted to cells and removed through sludge wastage — before any dedicated nutrient removal step is applied.' },
+              options:['8.7% phosphorus and 1.7% nitrogen','1.7% phosphorus and 8.7% nitrogen','50% phosphorus and 50% nitrogen','No phosphorus or nitrogen'],
+              answer:1, explain:'The biomass contains about 1.7% phosphorus and 8.7% nitrogen, so some nitrogen and phosphorus is converted to cells and removed through sludge wastage — before any dedicated nutrient removal step is applied.' },
             { q:'Nitrification is carried out by:',
               options:['Heterotrophs under anoxic conditions','Autotrophs under aerobic conditions, consuming dissolved oxygen','Protozoa','Polyphosphate accumulating organisms'],
-              answer:1,
-              explain:'Nitrification occurs by autotrophs in aerobic conditions with consumption of DO. Nitrosomonas oxidises ammonium to nitrite, and Nitrobacter oxidises nitrite to nitrate. Any biological process with oxygen-rich stages and long sludge age can achieve it.' },
+              answer:1, explain:'Nitrification occurs by autotrophs in aerobic conditions with consumption of DO. Nitrosomonas oxidises ammonium to nitrite, and Nitrobacter oxidises nitrite to nitrate. Any biological process with oxygen-rich stages and long sludge age can achieve it.' },
             { q:'Below a solids retention time of five days, nitrification fails because:',
               options:['Autotrophs rarely build up to a sufficient level due to washout','The pH is too high','There is too much oxygen','Heterotrophs die'],
-              answer:0,
-              explain:'The autotrophs grow slowly, so below five days SRT they are washed out of the system faster than they reproduce and never reach a sufficient population. Sludge age, not aeration, is the governing variable.' },
+              answer:0, explain:'The autotrophs grow slowly, so below five days SRT they are washed out of the system faster than they reproduce and never reach a sufficient population. Sludge age, not aeration, is the governing variable.' },
             { q:'Nitrification can be severely affected below which temperature?',
               options:['25 °C','20 °C','10 °C','0 °C'],
-              answer:2,
-              explain:'Autotrophs are more sensitive to temperature than heterotrophs, and nitrification can be severely affected below 10 °C (50 °F) — except where MLSS is very high, such as in membrane bioreactor processes running around 10 g/L.' },
+              answer:2, explain:'Autotrophs are more sensitive to temperature than heterotrophs, and nitrification can be severely affected below 10 °C (50 °F) — except where MLSS is very high, such as in membrane bioreactor processes running around 10 g/L.' },
             { q:'Denitrification occurs when heterotrophs:',
               options:['Consume free dissolved oxygen','Respire using the combined oxygen in nitrate, under anoxic conditions, converting it to nitrogen gas','Accumulate polyphosphate','Oxidise ammonia to nitrite'],
-              answer:1,
-              explain:'In the absence of free oxygen, most heterotrophs can respire by consuming combined oxygen in the form of nitrate or nitrite, releasing nitrogen gas. Because they use nitrate as the oxygen source while oxidising BOD, denitrification requires a carbon supply.' },
+              answer:1, explain:'In the absence of free oxygen, most heterotrophs can respire by consuming combined oxygen in the form of nitrate or nitrite, releasing nitrogen gas. Because they use nitrate as the oxygen source while oxidising BOD, denitrification requires a carbon supply.' },
             { q:'Theoretically, what minimum BOD to TKN ratio is required to denitrify all the nitrogen?',
-              options:['1,0:1','3,4:1','7,1:1','10:1'],
-              answer:1,
-              explain:'A BOD/TKN ratio of at least 3,4:1 is needed to denitrify all nitrogen, because BOD is the electron donor consumed while nitrate supplies the oxygen. Below that ratio, nitrogen removal is limited in proportion to the BOD deficiency.' },
+              options:['1.0:1','3.4:1','7.1:1','10:1'],
+              answer:1, explain:'A BOD/TKN ratio of at least 3.4:1 is needed to denitrify all nitrogen, because BOD is the electron donor consumed while nitrate supplies the oxygen. Below that ratio, nitrogen removal is limited in proportion to the BOD deficiency.' },
             { q:'An industrial effluent has BOD 100 mg/L and TKN 40 mg/L. To achieve complete denitrification the operator should:',
               options:['Do nothing — the ratio is adequate','Reduce the sludge age','Add a carbon source such as methanol to the denitrification basin','Increase aeration'],
-              answer:2,
-              explain:'BOD/TKN = 100 ÷ 40 = 2,5, which is below the 3,4:1 minimum, so the effluent is carbon deficient. A carbon source such as methanol is added to the denitrification basin. Sanity-check: adding aeration would supply free oxygen and stop denitrification entirely.' },
+              answer:2, explain:'BOD/TKN = 100 ÷ 40 = 2.5, which is below the 3.4:1 minimum, so the effluent is carbon deficient. A carbon source such as methanol is added to the denitrification basin. Sanity-check: adding aeration would supply free oxygen and stop denitrification entirely.' },
             { q:'In the activated sludge process, pH in the aeration basin often falls below the optimum range mainly because:',
               options:['Denitrification consumes alkalinity','Nitrates form during oxidation of TKN, consuming alkalinity','Phosphorus is removed','Oxygen dissolves as carbonic acid'],
-              answer:1,
-              explain:'Nitrate formation during oxidation of TKN generates acid and consumes alkalinity. Where denitrification is also performed, the net acid formation by nitrification is reduced and pH is maintained more easily — one of the strongest arguments for pairing the two.' },
+              answer:1, explain:'Nitrate formation during oxidation of TKN generates acid and consumes alkalinity. Where denitrification is also performed, the net acid formation by nitrification is reduced and pH is maintained more easily — one of the strongest arguments for pairing the two.' },
             { q:'Polyphosphate accumulating organisms (PAO) gain their advantage because they:',
               options:['Can make energy without oxygen by hydrolysing polyphosphate stored in the cell','Grow faster than all other bacteria','Do not need phosphorus','Only survive in aerobic conditions'],
-              answer:0,
-              explain:'Most heterotrophs make energy only in an oxygen-rich environment, but PAO can generate energy anaerobically by hydrolysing accumulated intracellular polyphosphate. Cycling the sludge between anaerobic and DO-rich conditions therefore selects for them.' },
+              answer:0, explain:'Most heterotrophs make energy only in an oxygen-rich environment, but PAO can generate energy anaerobically by hydrolysing accumulated intracellular polyphosphate. Cycling the sludge between anaerobic and DO-rich conditions therefore selects for them.' },
             { q:'A drawback of removing phosphorus chemically with acid salts of iron or aluminium is that:',
               options:['It removes too much phosphorus','It neutralises the alkalinity of the waste and drops pH, which can inhibit the biological process','It cannot be done in a clarifier','It produces no sludge'],
-              answer:1,
-              explain:'Acid metal salts neutralise alkalinity and drop pH, and the reduction in alkalinity sometimes inhibits biological treatment in the activated sludge process. Substantial insoluble iron or aluminium hydroxide also increases sludge handling and dewatering costs. Testing whether sodium aluminate can substitute is worthwhile.' }
+              answer:1, explain:'Acid metal salts neutralise alkalinity and drop pH, and the reduction in alkalinity sometimes inhibits biological treatment in the activated sludge process. Substantial insoluble iron or aluminium hydroxide also increases sludge handling and dewatering costs. Testing whether sodium aluminate can substitute is worthwhile.' }
           ] }
       ]
     },
@@ -1711,52 +1665,40 @@
           quiz:[
             { q:'A standard-rate anaerobic digester has a detention time of:',
               options:['15 days or less','60 to 90 days','1 to 2 days','About 6 months'],
-              answer:1,
-              explain:'In the standard-rate system the reactor contents are unmixed and unheated, requiring 60 to 90 days. The high-rate reactor is completely mixed and heated to 29–38 °C, giving a typical detention time of 15 days or less.' },
+              answer:1, explain:'In the standard-rate system the reactor contents are unmixed and unheated, requiring 60 to 90 days. The high-rate reactor is completely mixed and heated to 29–38 °C, giving a typical detention time of 15 days or less.' },
             { q:'In the common two-stage digestion system, the second-stage reactor:',
               options:['Is heated and mixed','Is neither mixed nor heated, and is allowed to stratify to remove digested sludge, supernatant liquor and methane gas','Is aerated','Adds coagulant'],
-              answer:1,
-              explain:'The first stage is heated and mixed; the second stage is left to stratify so that concentrated digested sludge, supernatant liquor and methane gas separate. A scum layer generally develops on the liquor surface in domestic systems.' },
+              answer:1, explain:'The first stage is heated and mixed; the second stage is left to stratify so that concentrated digested sludge, supernatant liquor and methane gas separate. A scum layer generally develops on the liquor surface in domestic systems.' },
             { q:'Anaerobic digestion reduces total solids by approximately:',
               options:['5 to 10% by weight','20 to 25% by weight','45 to 50% by weight','Over 90% by weight'],
-              answer:2,
-              explain:'The resulting sludge is well stabilised, with total solids reduced 45 to 50% by weight. The methane produced is used to heat the digester, heat buildings, generate electricity, or drive mechanical equipment such as pumps and blowers.' },
+              answer:2, explain:'The resulting sludge is well stabilised, with total solids reduced 45 to 50% by weight. The methane produced is used to heat the digester, heat buildings, generate electricity, or drive mechanical equipment such as pumps and blowers.' },
             { q:'Compared with the activated sludge process, anaerobic treatment has:',
               options:['A faster rate of treatment and higher sludge yield','A slower rate of treatment and considerably lower sludge yield','The same rate and yield','No sludge at all'],
-              answer:1,
-              explain:'Conversion of organics to methane yields little energy, so cell growth is slow and organic growth is low. Both the rate of treatment and the sludge solids yield are considerably less than in activated sludge — meaning long detention times, but minimal sludge for disposal.' },
+              answer:1, explain:'Conversion of organics to methane yields little energy, so cell growth is slow and organic growth is low. Both the rate of treatment and the sludge solids yield are considerably less than in activated sludge — meaning long detention times, but minimal sludge for disposal.' },
             { q:'Anaerobic treatment is chiefly used for effluents that are:',
               options:['Very dilute','High in organic content, such as from meatpacking, breweries, alcohol production and pulp and paper','High in heavy metals','Cold'],
-              answer:1,
-              explain:'It suits high-organic effluents from meatpacking, breweries, alcohol production, pharmaceutical and food processing, pulp and paper, and oilfield produced water. Alcohol stillage can reach 40 g/L BOD and 120 g/L COD. Typical organic removals are 75 to 95%.' },
+              answer:1, explain:'It suits high-organic effluents from meatpacking, breweries, alcohol production, pharmaceutical and food processing, pulp and paper, and oilfield produced water. Alcohol stillage can reach 40 g/L BOD and 120 g/L COD. Typical organic removals are 75 to 95%.' },
             { q:'During the acidification stage of anaerobic degradation:',
               options:['Most of the COD is destroyed','There is minimal reduction of COD; any reduction via hydrogen formation seldom exceeds 10%','Methane is the main product','Nitrogen gas is released'],
-              answer:1,
-              explain:'Acidification produces acetic, propionic and butyric acids with minimal COD reduction. Should a large amount of hydrogen occur, some COD reduction results, but this seldom exceeds 10%. The COD is rearranged, not removed.' },
+              answer:1, explain:'Acidification produces acetic, propionic and butyric acids with minimal COD reduction. Should a large amount of hydrogen occur, some COD reduction results, but this seldom exceeds 10%. The COD is rearranged, not removed.' },
             { q:'Acetogenic microorganisms convert:',
               options:['Acetic acid to methane','All acids higher than acetic acid to acetic acid and hydrogen','Methane to carbon dioxide','Ammonia to nitrate'],
-              answer:1,
-              explain:'Acetogens convert higher acids — for example propionic acid, per Eq. 23.18 — to acetic acid, carbon dioxide and hydrogen. In this reaction COD reduction does occur, in the form of hydrogen. Methanogens then convert the acetic acid and hydrogen to methane.' },
-            { q:'How much methane is produced per 0,45 kg of COD or ultimate BOD removed, at standard conditions?',
-              options:['0,016 m³','0,16 m³','1,6 m³','16 m³'],
-              answer:1,
-              explain:'0,45 kg of COD or BOD_L removed yields 0,16 m³ of methane at 0 °C and one atmosphere — roughly 0,36 m³ of methane per kg of COD removed. Low BOD and COD effluents may not produce enough gas to heat the reactor; high-strength wastes produce excess gas usable as heat or electricity.' },
+              answer:1, explain:'Acetogens convert higher acids — for example propionic acid, per Eq. 23.18 — to acetic acid, carbon dioxide and hydrogen. In this reaction COD reduction does occur, in the form of hydrogen. Methanogens then convert the acetic acid and hydrogen to methane.' },
+            { q:'How much methane is produced per 0.45 kg of COD or ultimate BOD removed, at standard conditions?',
+              options:['0.016 m³','0.16 m³','1.6 m³','16 m³'],
+              answer:1, explain:'0.45 kg of COD or BOD_L removed yields 0.16 m³ of methane at 0 °C and one atmosphere — roughly 0.36 m³ of methane per kg of COD removed. Low BOD and COD effluents may not produce enough gas to heat the reactor; high-strength wastes produce excess gas usable as heat or electricity.' },
             { q:'In the Monod relationship for anaerobic degradation, dropping the temperature from 35 °C to 20 °C changes the half-saturation constant Ks from about 164 mg/L to about:',
               options:['16 mg/L','164 mg/L','930 mg/L','2130 mg/L'],
-              answer:3,
-              explain:'Ks rises from 164 mg/L at 35 °C to 930 at 25 °C and 2130 at 20 °C, while Kmax falls from 6,67 to 3,85 per day. Because Ks appears in the denominator, the effect on rate at low substrate concentration is far more severe than the fall in Kmax alone would suggest.' },
+              answer:3, explain:'Ks rises from 164 mg/L at 35 °C to 930 at 25 °C and 2130 at 20 °C, while Kmax falls from 6.67 to 3.85 per day. Because Ks appears in the denominator, the effect on rate at low substrate concentration is far more severe than the fall in Kmax alone would suggest.' },
             { q:'A membrane bioreactor replaces the secondary clarifier with ultrafiltration or microfiltration membranes of pore size:',
-              options:['0,04 to 0,4 µm','4 to 40 µm','0,4 to 4 mm','Under 0,001 µm'],
-              answer:0,
-              explain:'These microporous membranes have a pore size range between 0,04 and 0,4 µm, allowing almost complete particle separation from the mixed liquor and giving lower effluent TSS than a conventional settling basin.' },
+              options:['0.04 to 0.4 µm','4 to 40 µm','0.4 to 4 mm','Under 0.001 µm'],
+              answer:0, explain:'These microporous membranes have a pore size range between 0.04 and 0.4 µm, allowing almost complete particle separation from the mixed liquor and giving lower effluent TSS than a conventional settling basin.' },
             { q:'The most important consequence of the MBR is that it:',
               options:['Removes the need for aeration','Decouples the biological process from the settling of biomass, permitting MLSS of 8 to 15 g/L, long SRT and low HRT','Eliminates sludge entirely','Removes dissolved salts'],
-              answer:1,
-              explain:'By separating solids with a membrane rather than gravity, the MBR allows operation at conditions that would be untenable in a conventional system — high MLSS, long SRT and low hydraulic retention time — which in a conventional plant would cause sludge bulking and poor settleability.' },
+              answer:1, explain:'By separating solids with a membrane rather than gravity, the MBR allows operation at conditions that would be untenable in a conventional system — high MLSS, long SRT and low hydraulic retention time — which in a conventional plant would cause sludge bulking and poor settleability.' },
             { q:'To maintain flux across an MBR membrane, the main operating variables are:',
               options:['Aeration rate and suction pressure, supported by intermittent operation and periodic chemical cleaning','Temperature and pH only','Sludge age alone','Coagulant dose'],
-              answer:0,
-              explain:'Aeration rate and suction pressure control flux in a submerged MBR; cross-flow velocity does so in an external MBR. Both rely on intermittent operation, during which the surface is scoured by water and air, and hollow fibre systems add a periodic back pulse of permeate. Membranes are cleaned chemically with sodium hypochlorite, caustic or organic acids.' }
+              answer:0, explain:'Aeration rate and suction pressure control flux in a submerged MBR; cross-flow velocity does so in an external MBR. Both rely on intermittent operation, during which the surface is scoured by water and air, and hollow fibre systems add a periodic back pulse of permeate. Membranes are cleaned chemically with sodium hypochlorite, caustic or organic acids.' }
           ] }
       ]
     },
@@ -1813,7 +1755,7 @@
           sections:['Cationic detack (kill float)','Anionic floc (form sludge)','Dose ranges 50–250 mg/L'] },
         { id:'m3', title:'Daily operator checks', duration:'40 min',
           summary:'pH, conductivity, residual coag, sludge depth — the four-test daily round.',
-          sections:['pH 7.5–9','Conductivity drift','Sludge depth in the pit','Booth-floor stickiness'] },
+          sections:['pH 7.5–8.5','Conductivity drift','Sludge depth in the pit','Booth-floor stickiness'] },
         { id:'m4', title:'Trouble-shooting', duration:'30 min',
           summary:'Common faults: sticky floor, foam, sludge that won\'t skim.',
           sections:['Under-dosed cation → sticky','Over-dosed cation → re-dispersed','Foam: try defoamer or anionic boost'] }
@@ -1837,7 +1779,7 @@
       modules: [
         { id:'m1', title:'Sector profiles', duration:'50 min',
           summary:'Brewery, dairy, abattoir, soft-drink, sugar — load profiles & seasonal swings.',
-          sections:['Brewery: COD 2–8 kg/HL beer','Dairy: COD 1–5 kg/m³','Abattoir: COD 5–15 kg/m³, high N'] },
+          sections:['Brewery: COD 2–8 kg per m³ of effluent','Dairy: COD 1–5 kg/m³','Abattoir: COD 5–15 kg/m³, high N'] },
         { id:'m2', title:'Pre-treatment', duration:'50 min',
           summary:'pH adjust, FOG separation, screening — before any biology.',
           sections:['Equalisation tank: 6–24 h volume','Static skimmers vs DAF / IGF','Auto-pH dosing'] },
@@ -1897,16 +1839,16 @@
       modules: [
         { id:'m1', title:'Metal hydroxide chemistry', duration:'45 min',
           summary:'Each metal has its own solubility minimum — the regulatory limit decides which pH you target.',
-          sections:['Cu min ≈ pH 9.0–9.5','Zn min ≈ pH 9.5–10.5','Cr(III) ≈ pH 8.5; Cr(VI) → reduce first','Ni / Cd / Pb minima'] },
+          sections:['Cu min ≈ pH 9.0–9.5','Zn min ≈ pH 9.5–10.5','Cr(III) ≈ pH 8.5; Cr(VI) → reduce first','Ni / Cd / Pb minima','Cyanide: destroy it first, never acidify'] },
         { id:'m2', title:'Two-stage neutraliser', duration:'45 min',
           summary:'Acid attack → caustic neutralise — with safe G-values and pH instruments.',
-          sections:['HCl / H₂SO₄ acid feed','NaOH / Ca(OH)₂ / Na₂CO₃ neutralise','Stage 1 pH 4 (Cr reduction), Stage 2 pH 9.5'] },
+          sections:['HCl / H₂SO₄ acid feed','NaOH / Ca(OH)₂ / Na₂CO₃ neutralise','Stage 1 pH 2–3 (Cr reduction), Stage 2 pH 9–10'] },
         { id:'m3', title:'Polishing techniques', duration:'45 min',
           summary:'Sulfide precipitation and ion-exchange resins for sub-ppm metals.',
           sections:['Na₂S / TMT-15 sulfide polish','Chelating resin (Lewatit TP207)','Membrane diffusion'] },
         { id:'m4', title:'Sludge & disposal', duration:'30 min',
           summary:'Hazardous classification, encapsulation, recycling routes.',
-          sections:['HW01 hazardous waste classification','Encapsulation / S/S','Resource recovery (Cu, Ni)'] }
+          sections:['Hazardous waste classification (GN R634, R635, R636)','Encapsulation / S/S','Resource recovery (Cu, Ni)'] }
       ]
     },
 
@@ -1923,8 +1865,8 @@
         'Describe the two-stage alkaline chlorination of cyanide and the pretreatment of hexavalent chromium',
         'Calculate the volume reduction achieved by sludge thickening and select a dewatering target from the disposal route'
       ],
-      prereqs: ['c-eff-201'],
-      linkedTools: ['effluent','dosage','lims'],
+      prereqs: ['c-eff-101', 'c-eff-301'],
+      linkedTools: ['effluent', 'dosage', 'neutralise', 'lims'],
       sources: [
         'The Nalco Water Handbook, 3rd ed. (Ed. Flynn, McGraw-Hill) — Ch.24, Tertiary Effluent Treatment (Eqs. 24.4–24.6)',
         'The Nalco Water Handbook, 3rd ed. (Ed. Flynn, McGraw-Hill) — Ch.25, Heavy Metal Removal (Eqs. 25.17–25.18, Table 25.2)',
@@ -1952,52 +1894,40 @@
           quiz:[
             { q:'Ultraviolet light, radiation and heat can all kill bacteria in effluent, but:',
               options:['None of them leave a residual effect, so bacteria can recontaminate the water afterwards','They are more expensive than any chemical','They only work at high pH','They produce trihalomethanes'],
-              answer:0,
-              explain:'Mechanical or physical disinfection kills but leaves no persistence, so treated water can be recontaminated. Mechanical treatment is therefore often followed by a chemical treatment that has disinfection persistence in water.' },
+              answer:0, explain:'Mechanical or physical disinfection kills but leaves no persistence, so treated water can be recontaminated. Mechanical treatment is therefore often followed by a chemical treatment that has disinfection persistence in water.' },
             { q:'Ozone and chlorine dioxide are less commonly used for effluent disinfection because:',
               options:['They are ineffective against bacteria','As gases they tend to flash off and do not provide long-term microbial control','They are illegal','They cannot be generated on site'],
-              answer:1,
-              explain:'Both are effective oxidants but, being gases, they flash off and give no lasting residual. Chlorination remains the most common practice because of extensive knowledge of how it works, industry-wide acceptance and overall lower cost.' },
-            { q:'A phosphate residual of about 0,5 mg/L in the aeration basin effluent is:',
+              answer:1, explain:'Both are effective oxidants but, being gases, they flash off and give no lasting residual. Chlorination remains the most common practice because of extensive knowledge of how it works, industry-wide acceptance and overall lower cost.' },
+            { q:'A phosphate residual of about 0.5 mg/L in the aeration basin effluent is:',
               options:['A discharge violation','Required to ensure biomass health','The maximum allowed anywhere','Only relevant to drinking water'],
-              answer:1,
-              explain:'Phosphate is required in secondary treatment to maintain healthy biomass for efficient BOD reduction, and around 0,5 mg/L residual ensures it. That level suits most surface water discharge requirements, though regulations trend lower — hence tertiary phosphate removal.' },
+              answer:1, explain:'Phosphate is required in secondary treatment to maintain healthy biomass for efficient BOD reduction, and around 0.5 mg/L residual ensures it. That level suits most surface water discharge requirements, though regulations trend lower — hence tertiary phosphate removal.' },
             { q:'Polyphosphates and organic phosphates cannot be precipitated directly with metal ions because:',
               options:['They are gases','They do not readily react with metallic ions until converted to orthophosphate','They are already insoluble','They react too violently'],
-              answer:1,
-              explain:'Only orthophosphate readily reacts with aluminium, iron or calcium ions. Polyphosphates and organic phosphates must first be converted to orthophosphate by biological treatment and hydrolysis; small amounts may be removed by absorption on the floc solids formed.' },
+              answer:1, explain:'Only orthophosphate readily reacts with aluminium, iron or calcium ions. Polyphosphates and organic phosphates must first be converted to orthophosphate by biological treatment and hydrolysis; small amounts may be removed by absorption on the floc solids formed.' },
             { q:'The optimum pH for phosphate precipitation with alum is:',
-              options:['About 6,0, within a range of 5,5 to 6,5','About 8,5','About 10,0','Any pH'],
-              answer:0,
-              explain:'Optimum pH for metal phosphate precipitation with alum ranges from 5,5 to 6,5, with 6,0 being best. Adjust the water so the FINAL pH after chemical addition lands near 6,0 — this reduces aluminium hydroxide formation and maximises aluminium phosphate precipitation.' },
+              options:['About 6.0, within a range of 5.5 to 6.5','About 8.5','About 10.0','Any pH'],
+              answer:0, explain:'Optimum pH for metal phosphate precipitation with alum ranges from 5.5 to 6.5, with 6.0 being best. Adjust the water so the FINAL pH after chemical addition lands near 6.0 — this reduces aluminium hydroxide formation and maximises aluminium phosphate precipitation.' },
             { q:'Iron treatment for phosphate is most effective in the pH range:',
-              options:['4 to 5','5,5 to 6,5','7 to 8','9 to 10'],
-              answer:2,
-              explain:'Ferric treatment is effective at pH 7 to 8. As with alum, adjust so that the desired final pH is obtained once the chemical is added, maximising ferric phosphate precipitation and minimising ferric hydroxide formation.' },
+              options:['4 to 5','5.5 to 6.5','7 to 8','9 to 10'],
+              answer:2, explain:'Ferric treatment is effective at pH 7 to 8. As with alum, adjust so that the desired final pH is obtained once the chemical is added, maximising ferric phosphate precipitation and minimising ferric hydroxide formation.' },
             { q:'Compared with sodium aluminate, the total lime sludge generated for phosphate removal is:',
-              options:['About the same','More than 2,25 times as much','Half as much','Ten times as much'],
-              answer:1,
-              explain:'The total lime sludge generated is more than 2,25 times the amount produced when sodium aluminate is used for phosphate removal — a decisive figure once sludge thickening, dewatering and hauling costs are counted.' },
+              options:['About the same','More than 2.25 times as much','Half as much','Ten times as much'],
+              answer:1, explain:'The total lime sludge generated is more than 2.25 times the amount produced when sodium aluminate is used for phosphate removal — a decisive figure once sludge thickening, dewatering and hauling costs are counted.' },
             { q:'In selecting a precipitation agent for a dissolved metal, the general rule is:',
               options:['The larger the solubility product, the more effectively the metal is removed','The smaller the solubility product, the less soluble the compound and the more effectively the metal is removed','Solubility product is irrelevant','Only pH matters'],
-              answer:1,
-              explain:'The solubility product Ksp measures the tendency of a metal to precipitate when the appropriate anion is added. The smaller the Ksp, the less soluble the compound. Ferric hydroxide has a Ksp of about 1,1 × 10⁻³⁶ and is very effectively removed by caustic addition.' },
+              answer:1, explain:'The solubility product Ksp measures the tendency of a metal to precipitate when the appropriate anion is added. The smaller the Ksp, the less soluble the compound. Ferric hydroxide has a Ksp of about 1.1 × 10⁻³⁶ and is very effectively removed by caustic addition.' },
             { q:'Comparing solubility products, metal sulfides such as HgS, CuS and ZnS are generally:',
               options:['More soluble than the corresponding hydroxides and carbonates','Less soluble, making sulfide a very effective precipitation agent','Equally soluble','Not precipitates at all'],
-              answer:1,
-              explain:'Sulfides typically have far lower solubility products than the corresponding hydroxides or carbonates — mercury(II) sulfide sits around 10⁻⁵⁰. Their low Ksp makes hydroxide, sulfide and carbonate all effective precipitation agents, with sulfide the most aggressive.' },
+              answer:1, explain:'Sulfides typically have far lower solubility products than the corresponding hydroxides or carbonates — mercury(II) sulfide sits around 10⁻⁵⁰. Their low Ksp makes hydroxide, sulfide and carbonate all effective precipitation agents, with sulfide the most aggressive.' },
             { q:'In the two-stage alkaline chlorination of cyanide, the first stage:',
-              options:['Adjusts pH to about 11 and oxidises cyanide to cyanate','Lowers pH to 8,5 and produces nitrogen gas','Adds sulfuric acid only','Precipitates the metal'],
-              answer:0,
-              explain:'Stage one raises pH to approximately 11 and adds chlorine gas or sodium hypochlorite to oxidise cyanide to cyanate. Stage two lowers pH to 8 to 9 and adds more oxidant, oxidising cyanate to carbon dioxide and nitrogen. Caustic is controlled on pH, and oxidant on an ORP probe.' },
+              options:['Adjusts pH to about 11 and oxidises cyanide to cyanate','Lowers pH to 8.5 and produces nitrogen gas','Adds sulfuric acid only','Precipitates the metal'],
+              answer:0, explain:'Stage one raises pH to approximately 11 and adds chlorine gas or sodium hypochlorite to oxidise cyanide to cyanate. Stage two lowers pH to 8 to 9 and adds more oxidant, oxidising cyanate to carbon dioxide and nitrogen. Caustic is controlled on pH, and oxidant on an ORP probe.' },
             { q:'Cyanide-bearing effluent should be pretreated before mixing with other waste streams because:',
               options:['It smells','Cyanide forms soluble complexes with metals that hinder subsequent removal by precipitation','It is too dilute','It raises the temperature'],
-              answer:1,
-              explain:'Beyond its toxicity, cyanide forms soluble metal complexes that defeat downstream precipitation agents. Waste segregation — keeping hazardous and non-hazardous streams apart — is a core operational factor, because mixing wastes complicates removal of the hazardous components.' },
+              answer:1, explain:'Beyond its toxicity, cyanide forms soluble metal complexes that defeat downstream precipitation agents. Waste segregation — keeping hazardous and non-hazardous streams apart — is a core operational factor, because mixing wastes complicates removal of the hazardous components.' },
             { q:'Increasing sludge solids concentration from 1% to 10% dry solids by weight reduces sludge volume by approximately:',
               options:['10%','50%','90%','99%'],
-              answer:2,
-              explain:'Volume varies inversely with solids concentration: 1% to 2% halves the volume (50% reduction), and 1% to 10% reduces it by 90%. Since digestion, dewatering and transport costs are all sensitive to the amount of water handled, thickening pays for itself downstream.' }
+              answer:2, explain:'Volume varies inversely with solids concentration: 1% to 2% halves the volume (50% reduction), and 1% to 10% reduces it by 90%. Since digestion, dewatering and transport costs are all sensitive to the amount of water handled, thickening pays for itself downstream.' }
           ] }
       ]
     },
@@ -2027,7 +1957,7 @@
           sections:['Evaporation ≈ 1 % of recirc per 5.5 °C ΔT','Drift 0.001 – 0.2 %','Cycles 3–8 typical'] },
         { id:'m3', title:'Why cycles matter', duration:'40 min',
           summary:'Higher cycles = less make-up + chemical, but at a scaling/corrosion price.',
-          sections:['Doubling cycles halves blowdown','LSI/RSI at 5× cycles','Practical economic optimum'] },
+          sections:['Higher cycles cut blowdown: B = E ÷ (C − 1)','LSI/RSI at 5× cycles','Practical economic optimum'] },
         { id:'m4', title:'Plant walk', duration:'15 min',
           summary:'Use the Hadron Cooling Tower calc on a real installation.',
           sections:['Capture circulation, ΔT, makeup conductivity','Run the calc → cycles, blowdown, evaporation','Compare LSI before / after a cycle change'] }
@@ -2045,8 +1975,8 @@
         'Pick a corrosion inhibitor for steel + Cu/Zn',
         'Run an oxidising + non-oxidising biocide rotation'
       ],
-      prereqs: ['c-cool-101', 'c-pot-101'],
-      linkedTools: ['coolingtower', 'dosage', 'converters'],
+      prereqs: ['c-cool-101', 'c-chem-102'],
+      linkedTools: ['coolingtower', 'waterindex', 'dosage', 'converters'],
       sources: ['Nalco Water Handbook', 'AWT Technical Reference', 'Hadron LSI Calc'],
       modules: [
         { id:'m1', title:'Scale chemistry & control', duration:'60 min',
@@ -2104,52 +2034,40 @@
           quiz:[
             { q:'Which cooling system type concentrates dissolved solids because water is lost as pure vapour?',
               options:['Once-through','Open recirculating','Closed recirculating','All three equally'],
-              answer:1,
-              explain:'Only the open recirculating system evaporates water to cool it. Pure water vapour leaves, the dissolved solids stay behind and concentrate — which is why cycles of concentration, blowdown and scale control exist at all.' },
+              answer:1, explain:'Only the open recirculating system evaporates water to cool it. Pure water vapour leaves, the dissolved solids stay behind and concentrate — which is why cycles of concentration, blowdown and scale control exist at all.' },
             { q:'The “range” of a cooling tower is:',
               options:['The difference between the cold basin water and the wet-bulb temperature','The width of the tower','The hot return water temperature minus the cold basin water temperature','The recirculation rate'],
-              answer:2,
-              explain:'Range (ΔT) = T₁ − T₂, the temperature drop of the water passing through the tower. It is used to approximate the evaporation rate. Do not confuse it with approach.' },
+              answer:2, explain:'Range (ΔT) = T₁ − T₂, the temperature drop of the water passing through the tower. It is used to approximate the evaporation rate. Do not confuse it with approach.' },
             { q:'Approach temperature measures tower efficiency as:',
               options:['The cold basin water temperature minus the ambient wet-bulb temperature','The hot water temperature minus the cold water temperature','The dry-bulb minus the wet-bulb temperature','The fan power divided by the flow'],
-              answer:0,
-              explain:'Approach is how closely the cold basin water “approaches” the ambient wet-bulb temperature. Water cooling towers are economically designed for an approach of 3–6 °C (5–10 °F); a widening approach signals the tower is underperforming.' },
-            { q:'In the evaporation equation, why is the evaporation factor f typically taken as 0,85 rather than 1,0?',
+              answer:0, explain:'Approach is how closely the cold basin water “approaches” the ambient wet-bulb temperature. Water cooling towers are economically designed for an approach of 3–6 °C (5–10 °F); a widening approach signals the tower is underperforming.' },
+            { q:'In the evaporation equation, why is the evaporation factor f typically taken as 0.85 rather than 1.0?',
               options:['Because pumps are only 85% efficient','Because some heat is always rejected as sensible heat, not by evaporation','Because towers run 85% of the time','Because 15% of the water leaks'],
-              answer:1,
-              explain:'If all heat loss were latent (evaporative), f would be 1. But sensible heat loss — by conduction through piping and to the air — can be as much as 20% of the total, so a rule of thumb of f = 0,85 gives a better approximation. Ambient temperature and humidity can push f as low as 0,5.' },
+              answer:1, explain:'If all heat loss were latent (evaporative), f would be 1. But sensible heat loss — by conduction through piping and to the air — can be as much as 20% of the total, so a rule of thumb of f = 0.85 gives a better approximation. Ambient temperature and humidity can push f as low as 0.5.' },
             { q:'The most reliable way to determine cycles of concentration on an operating tower is:',
               options:['Reading the pump nameplate','Dividing the concentration of an ion in the recirculating water by its concentration in the makeup','Guessing from the tower size','Measuring the fan speed'],
-              answer:1,
-              explain:'CR = C_recirc ÷ C_makeup for any conservative ion (Eq. 14.9). It can also be found from flows as CR = MU ÷ BD (Eq. 14.10), but flows are often unmetered or inaccurate, whereas a water analysis is easy to obtain.' },
+              answer:1, explain:'CR = C_recirc ÷ C_makeup for any conservative ion (Eq. 14.9). It can also be found from flows as CR = MU ÷ BD (Eq. 14.10), but flows are often unmetered or inaccurate, whereas a water analysis is easy to obtain.' },
             { q:'As cycles of concentration increase from 1 to about 6, the makeup water demand:',
               options:['Rises steeply','Falls steeply, then falls only marginally above about 6 cycles','Stays constant','Falls to zero'],
-              answer:1,
-              explain:'Most of the water saving is won by the sixth cycle; beyond that the reduction in makeup is small. The absolute floor on makeup is the evaporation rate — makeup can never be less than what evaporates.' },
+              answer:1, explain:'Most of the water saving is won by the sixth cycle; beyond that the reduction in makeup is small. The absolute floor on makeup is the evaporation rate — makeup can never be less than what evaporates.' },
             { q:'Total blowdown (BD) in the Nalco relationships:',
               options:['Excludes drift and leakage','Equals the makeup rate','Includes controlled blowdown plus drift plus leakage','Is always metered'],
-              answer:2,
-              explain:'BD = BDᴄ + D + L (Eq. 14.14). Total blowdown is every route by which concentrated water leaves the system. The controlled blowdown the operator actually valves is therefore BDᴄ = BD − D − L — a distinction that catches people out.' },
+              answer:2, explain:'BD = BDᴄ + D + L (Eq. 14.14). Total blowdown is every route by which concentrated water leaves the system. The controlled blowdown the operator actually valves is therefore BDᴄ = BD − D − L — a distinction that catches people out.' },
             { q:'If the tower specification is unavailable, drift is estimated as:',
-              options:['0,01% of the recirculation rate','10% of the recirculation rate','1% of the makeup','Equal to the evaporation rate'],
-              answer:0,
-              explain:'D = 0,0001 × R (Eq. 14.18), i.e. 0,01% of recirculation. Modern drift eliminators achieve as low as 0,0005%, while older ones range 0,005–0,02% — always prefer the tower specification if you can find it.' },
+              options:['0.01% of the recirculation rate','10% of the recirculation rate','1% of the makeup','Equal to the evaporation rate'],
+              answer:0, explain:'D = 0.0001 × R (Eq. 14.18), i.e. 0.01% of recirculation. Modern drift eliminators achieve as low as 0.0005%, while older ones range 0.005–0.02% — always prefer the tower specification if you can find it.' },
             { q:'The holding time index (HTI) of a cooling system tells you:',
               options:['How long the pump runs per day','The time for a chemical to dilute to half its original concentration','How long the tower takes to fill','The time for one pass around the loop'],
-              answer:1,
-              explain:'HTI = 0,693 × V ÷ BD (Eq. 14.20) — the half-life of any chemical added to the system. A long HTI means a dosed chemical persists far longer, which changes how you schedule biocide and inhibitor feeds. Time per cycle (t = V ÷ R) is a different thing entirely.' },
-            { q:'A tower runs at R = 500 m³/h with a range of 8 °C. Using f = 0,85, the evaporation rate is approximately:',
-              options:['0,62 m³/h','62 m³/h','6,2 m³/h','16 m³/h'],
-              answer:2,
-              explain:'E = f × R × ΔT × Cp ÷ λ = 0,85 × 500 × 8 × 4,1868 ÷ 2300 ≈ 6,19 m³/h, roughly 1,2% of recirculation. Sanity-check: evaporation is typically around 1% of recirculation per 5,5 °C of range.' },
+              answer:1, explain:'HTI = 0.693 × V ÷ BD (Eq. 14.20) — the half-life of any chemical added to the system. A long HTI means a dosed chemical persists far longer, which changes how you schedule biocide and inhibitor feeds. Time per cycle (t = V ÷ R) is a different thing entirely.' },
+            { q:'A tower runs at R = 500 m³/h with a range of 8 °C. Using f = 0.85, the evaporation rate is approximately:',
+              options:['0.62 m³/h','62 m³/h','6.2 m³/h','16 m³/h'],
+              answer:2, explain:'E = f × R × ΔT × Cp ÷ λ = 0.85 × 500 × 8 × 4.1868 ÷ 2300 ≈ 6.19 m³/h, roughly 1.2% of recirculation. Sanity-check: the rule of thumb of 1% of recirculation per 5.5 °C of range gives about 7.3 m³/h with no allowance for sensible heat; the factor f = 0.85 brings that down to 6.2 m³/h.' },
             { q:'You calculate cycles for each ion and find the cycles for calcium and alkalinity are more than 10% below the cycles for magnesium. This most likely means:',
               options:['The magnesium result is wrong','Calcium carbonate is precipitating in the system','The tower is running too few cycles','Chlorination has increased'],
-              answer:1,
-              explain:'In a balanced system all ions concentrate equally. Calcium and alkalinity falling behind magnesium means they are leaving the water — precipitating as CaCO₃. Check the feeds first though: acid dosing depresses alkalinity cycles, sulfuric acid raises sulfate cycles, and chlorination raises chloride cycles.' },
+              answer:1, explain:'In a balanced system all ions concentrate equally. Calcium and alkalinity falling behind magnesium means they are leaving the water — precipitating as CaCO₃. Check the feeds first though: acid dosing depresses alkalinity cycles, sulfuric acid raises sulfate cycles, and chlorination raises chloride cycles.' },
             { q:'Large miscellaneous losses of recirculating water (leakage) in a plant typically:',
-              options:['Improve chemical treatment','Have no effect on cycles','Increase the holding time index','Prevent operation above about 1,2 to 1,5 cycles of concentration'],
-              answer:3,
-              explain:'Leakage is uncontrolled loss of concentrated water. Heavy leakage — gland cooling, floor washing, valve leaks — forces so much fresh makeup in that the system cannot cycle up, which severely limits economical chemical treatment and wastes water.' }
+              options:['Improve chemical treatment','Have no effect on cycles','Increase the holding time index','Prevent operation above about 1.2 to 1.5 cycles of concentration'],
+              answer:3, explain:'Leakage is uncontrolled loss of concentrated water. Heavy leakage — gland cooling, floor washing, valve leaks — forces so much fresh makeup in that the system cannot cycle up, which severely limits economical chemical treatment and wastes water.' }
           ] }
       ]
     },
@@ -2180,7 +2098,7 @@
           sections:['Quality screen','Pre-treatment for second pass','Operator practice'] },
         { id:'m4', title:'Chemical programme audit', duration:'25 min',
           summary:'A repeatable annual audit format.',
-          sections:['Cost per cooled MJ','Inhibitor residual KPI','Microbial KPI'] }
+          sections:['Cost per unit of heat rejected','Inhibitor residual KPI','Microbial KPI'] }
       ]
     },
 
@@ -2225,52 +2143,40 @@
           quiz:[
             { q:'Scale inhibitors work by affecting:',
               options:['Only the water temperature','The formation of initial molecule clusters, or the growing crystal steps','The pump flow rate','The colour of the deposit'],
-              answer:1,
-              explain:'Scale grows by nucleation into clusters, then outward in molecule-thick layers called terraces, with new crystals forming along the steps at each terrace edge. Inhibitors intervene at one or both points — nucleation, or step growth.' },
+              answer:1, explain:'Scale grows by nucleation into clusters, then outward in molecule-thick layers called terraces, with new crystals forming along the steps at each terrace edge. Inhibitors intervene at one or both points — nucleation, or step growth.' },
             { q:'Quartz has a much lower solubility than amorphous silica, yet quartz never forms in a cooling system. This illustrates:',
               options:['That thermodynamics always wins','A measurement error','That the kinetic rate of formation, not just the energy, governs what actually deposits','That silica cannot scale'],
-              answer:2,
-              explain:'Thermodynamics says which state has lower energy; kinetics says how fast it gets there. Quartz is favoured thermodynamically but forms so slowly it never appears. Control system conditions to reduce the driving force, and use inhibitors to slow the kinetic rate.' },
+              answer:2, explain:'Thermodynamics says which state has lower energy; kinetics says how fast it gets there. Quartz is favoured thermodynamically but forms so slowly it never appears. Control system conditions to reduce the driving force, and use inhibitors to slow the kinetic rate.' },
             { q:'Compared with freshly precipitated scale, aged scale is generally:',
               options:['Softer and easier to remove','Harder, denser and more adherent','Unchanged','More porous'],
-              answer:1,
-              explain:'Rapidly precipitated scale is relatively porous and removable with little mechanical effort, but ageing — by dissolution, redeposition and regrowth — hardens and densifies it. Ageing is accelerated on heat transfer surfaces, which is exactly where you least want it.' },
+              answer:1, explain:'Rapidly precipitated scale is relatively porous and removable with little mechanical effort, but ageing — by dissolution, redeposition and regrowth — hardens and densifies it. Ageing is accelerated on heat transfer surfaces, which is exactly where you least want it.' },
             { q:'Why does adherent scale form more readily on a corroding surface?',
               options:['Corrosion raises the pH','Because surface roughness is a primary factor in adherence, and corrosion products mix with the scale','Corroding metal is hotter','It does not — corrosion prevents scale'],
-              answer:1,
-              explain:'Microscopic surface roughness, natural or produced by corrosion, increases scale adherence, and corrosion by-products mix into the forming scale and increase adhesion. Easily corroded metals therefore accumulate significantly more deposit than metals that do not corrode.' },
+              answer:1, explain:'Microscopic surface roughness, natural or produced by corrosion, increases scale adherence, and corrosion by-products mix into the forming scale and increase adhesion. Easily corroded metals therefore accumulate significantly more deposit than metals that do not corrode.' },
             { q:'An inversely soluble mineral — one less soluble at high temperature — will tend to precipitate:',
               options:['In the cooling tower fill','In the heat exchangers','In the makeup line','Nowhere'],
-              answer:1,
-              explain:'Inversely soluble minerals drop out where it is hot: the heat exchangers. Directly soluble minerals, being less soluble when cold, tend instead to precipitate in the cooling tower fill. Knowing which you have tells you where to look.' },
+              answer:1, explain:'Inversely soluble minerals drop out where it is hot: the heat exchangers. Directly soluble minerals, being less soluble when cold, tend instead to precipitate in the cooling tower fill. Knowing which you have tells you where to look.' },
             { q:'A high concentration of non-precipitating ions such as sodium, potassium and chloride will:',
               options:['Always cause immediate scaling','Have no effect','Extend the solubility of some scaling salts such as calcium sulfate','Lower the pH to 4'],
-              answer:2,
-              explain:'High TDS from ions that do not themselves precipitate raises ionic strength and extends the solubility of scaling salts like CaSO₄, so high-TDS systems benefit most from this effect. High suspended solids do the opposite — they add nucleation sites and increase scale potential.' },
+              answer:2, explain:'High TDS from ions that do not themselves precipitate raises ionic strength and extends the solubility of scaling salts like CaSO₄, so high-TDS systems benefit most from this effect. High suspended solids do the opposite — they add nucleation sites and increase scale potential.' },
             { q:'Adding magnesium chloride to water increases calcium carbonate solubility because:',
               options:['Magnesium forms soluble carbonate and bicarbonate ion pairs, freeing calcium','Chloride destroys carbonate','It lowers the temperature','Magnesium precipitates the calcium'],
-              answer:0,
-              explain:'This is ion pairing: Mg²⁺ forms weak, soluble associations as MgCO₃ and Mg(HCO₃)₂, which raises the solubility of Ca²⁺. It is the opposite of the common ion effect — and it is one of the effects the simple scaling indices ignore entirely.' },
+              answer:0, explain:'This is ion pairing: Mg²⁺ forms weak, soluble associations as MgCO₃ and Mg(HCO₃)₂, which raises the solubility of Ca²⁺. It is the opposite of the common ion effect — and it is one of the effects the simple scaling indices ignore entirely.' },
             { q:'In a cooling tower, the contact between air and water strips CO₂ from carbonate-buffered water. The consequence is:',
               options:['pH falls, causing corrosion only','pH rises and the bicarbonate/carbonate balance shifts, promoting scale if cycles and pH are uncontrolled','Nothing measurable','Alkalinity is destroyed'],
-              answer:1,
-              explain:'Stripping CO₂ drives the pH up and pushes bicarbonate toward carbonate. Since scaling potential for calcium carbonate, calcium and zinc phosphates, zinc hydroxide and magnesium silicate all rise with pH, uncontrolled cycles plus this shift means scale.' },
-            { q:'Water velocity below about 0,6 m/s (2 ft/s) in exchanger tubes is a problem because:',
+              answer:1, explain:'Stripping CO₂ drives the pH up and pushes bicarbonate toward carbonate. Since scaling potential for calcium carbonate, calcium and zinc phosphates, zinc hydroxide and magnesium silicate all rise with pH, uncontrolled cycles plus this shift means scale.' },
+            { q:'Water velocity below about 0.6 m/s (2 ft/s) in exchanger tubes is a problem because:',
               options:['It wastes pump energy only','It causes erosion corrosion','Laminar flow creates a low-velocity boundary layer, reducing heat transfer, raising surface temperature and cutting scale removal by shear','It increases the drift rate'],
-              answer:2,
-              explain:'Low velocity produces non-turbulent flow and a stagnant boundary layer next to the metal: convective heat transfer falls, skin temperature rises, and the shear that would otherwise slough off forming scale disappears. Deposition is the steady-state balance of formation against removal.' },
-            { q:'A cooling water has pH 8,3 and the laboratory reports pHs = 7,5. Calculating both indices gives:',
-              options:['LSI = +0,8 (scaling) and RSI = 6,7 (corrosive) — the two indices disagree','LSI = −0,8 and RSI = 6,7, both corrosive','LSI = +0,8 and RSI = 5,3, both scaling','Neither index can be calculated'],
-              answer:0,
-              explain:'LSI = pH − pHs = 8,3 − 7,5 = +0,8, which is above zero and so predicts scaling. RSI = 2 × pHs − pH = 15,0 − 8,3 = 6,7, which is above 6,0 and so predicts corrosion. Sanity-check: the arithmetic is right and both are legitimate — they simply disagree, which is exactly why these indices are directional at best.' },
+              answer:2, explain:'Low velocity produces non-turbulent flow and a stagnant boundary layer next to the metal: convective heat transfer falls, skin temperature rises, and the shear that would otherwise slough off forming scale disappears. Deposition is the steady-state balance of formation against removal.' },
+            { q:'A cooling water has pH 8.3 and the laboratory reports pHs = 7.5. Calculating both indices gives:',
+              options:['LSI = +0.8 (scaling) and RSI = 6.7 (corrosive) — the two indices disagree','LSI = −0.8 and RSI = 6.7, both corrosive','LSI = +0.8 and RSI = 5.3, both scaling','Neither index can be calculated'],
+              answer:0, explain:'LSI = pH − pHs = 8.3 − 7.5 = +0.8, which is above zero and so predicts scaling. RSI = 2 × pHs − pH = 15.0 − 8.3 = 6.7, which is above 6.0 and so predicts corrosion. Sanity-check: the arithmetic is right and both are legitimate — they simply disagree, which is exactly why these indices are directional at best.' },
             { q:'The Nalco Handbook cautions that simple scaling indices should seldom be relied on for cooling towers because they:',
               options:['Are difficult to calculate','Require expensive instruments','Ignore or severely limit temperature and ionic strength effects, ignore scales other than CaCO₃, and ignore ion pairing','Only work above pH 10'],
-              answer:2,
-              explain:'The indices were developed for simpler waters. They address calcium carbonate alone, handle temperature and ionic strength poorly, and take no account of ion pairing — so on a concentrated, high-TDS tower water they can be badly misleading. Use them for direction; confirm against the treatment programme.' },
+              answer:2, explain:'The indices were developed for simpler waters. They address calcium carbonate alone, handle temperature and ionic strength poorly, and take no account of ion pairing — so on a concentrated, high-TDS tower water they can be badly misleading. Use them for direction; confirm against the treatment programme.' },
             { q:'Generally accepted corrosion rates for a well-controlled cooling system are:',
-              options:['Carbon steel < 30 mpy; copper alloys < 2 mpy','Carbon steel < 3 mpy (76 µm/y); copper alloys < 0,2 mpy (5 µm/y)','Both metals < 10 mpy','There are no accepted rates'],
-              answer:1,
-              explain:'Properly controlled programmes hold carbon steel below about 3 mpy (76 µm/y). Copper alloys, being far more corrosion resistant, are held below 0,2 mpy (5 µm/y) — achievable only if the surfaces are kept clean.' }
+              options:['Carbon steel < 30 mpy; copper alloys < 2 mpy','Carbon steel < 3 mpy (76 µm/y); copper alloys < 0.2 mpy (5 µm/y)','Both metals < 10 mpy','There are no accepted rates'],
+              answer:1, explain:'Properly controlled programmes hold carbon steel below about 3 mpy (76 µm/y). Copper alloys, being far more corrosion resistant, are held below 0.2 mpy (5 µm/y) — achievable only if the surfaces are kept clean.' }
           ] }
       ]
     },
@@ -2288,8 +2194,8 @@
         'Apply correct sample handling for boiler chemistry',
         'Recognise carry-over symptoms'
       ],
-      prereqs: ['c-pot-101'],
-      linkedTools: ['waterindex', 'converters'],
+      prereqs: ['c-chem-101'],
+      linkedTools: ['boiler', 'converters'],
       sources: ['ABMA Recommended Boiler Water Limits', 'ASME Consensus on Boiler Water Quality', 'Nalco Water Handbook — Boilers'],
       modules: [
         { id:'m1', title:'The four enemies', duration:'40 min',
@@ -2299,7 +2205,7 @@
           summary:'Low-pressure (< 20 bar) vs medium (20–40) vs high (> 40). Different rules.',
           sections:['Conductivity, TDS, silica caps','Alkalinity vs hydroxide alkalinity','pH targets'] },
         { id:'m3', title:'Sampling boiler water', duration:'30 min',
-          summary:'Cooled samples, copper coil, isokinetic. Get this wrong and the data is useless.',
+          summary:'Cooled samples, stainless-steel coil, isokinetic. Get this wrong and the data is useless.',
           sections:['Cooled-sample station','Conductivity measurement post-cation column','Storage and hold times'] }
       ]
     },
@@ -2326,7 +2232,7 @@
           summary:'Coordinated phosphate, all-volatile, polymer chelates.',
           sections:['Phosphate-pH curves','AVT(R) / AVT(O) for HP','Polymer dispersants'] },
         { id:'m3', title:'Deaeration & oxygen scavengers', duration:'45 min',
-          summary:'Mechanical removal then chemical mop-up.',
+          summary:'Mechanical removal, then chemical removal of the last traces.',
           sections:['Tray vs spray deaerators','Sulfite, hydrazine, carbohydrazide, DEHA','Residual O₂ targets ppb'] },
         { id:'m4', title:'Steam, condensate & amines', duration:'45 min',
           summary:'Volatile vs non-volatile alkalinity, neutralising vs filming amines.',
@@ -2375,52 +2281,40 @@
           quiz:[
             { q:'Why does boiler water become increasingly concentrated in dissolved solids?',
               options:['Because makeup water is added','Because the vapour leaving the boiler is essentially pure, leaving dissolved solids behind','Because chemicals are dosed','Because the boiler leaks'],
-              answer:1,
-              explain:'As vapour leaves the boiling water, the dissolved solids originally in the water are left behind. Concentration is therefore inevitable, and blowdown is the deliberate removal of that concentrated water.' },
+              answer:1, explain:'As vapour leaves the boiling water, the dissolved solids originally in the water are left behind. Concentration is therefore inevitable, and blowdown is the deliberate removal of that concentrated water.' },
             { q:'If highly concentrated boiler water is not removed, the consequences are:',
               options:['Scale deposition, corrosion, and problems with steam quality or purity','Only a higher water bill','Reduced fuel use','Nothing measurable'],
-              answer:0,
-              explain:'Beyond a certain concentration, further concentration causes scale or deposits, corrosion, or degraded steam quality and purity — which is precisely why the concentrated water must be blown down.' },
+              answer:0, explain:'Beyond a certain concentration, further concentration causes scale or deposits, corrosion, or degraded steam quality and purity — which is precisely why the concentrated water must be blown down.' },
             { q:'The continuous blowdown line of a boiler is designed to:',
               options:['Remove particulate matter efficiently','Remove soluble species efficiently, and is not optimised for particulate','Vent steam','Dose chemicals'],
-              answer:1,
-              explain:'Continuous blowdown removes soluble species efficiently but is not optimised for particulate. Surface blowdown removes some particulate but is not isokinetically designed for two-phase liquid-and-solids material — which is why intermittent manual blowdown of the mud drum is also practised.' },
+              answer:1, explain:'Continuous blowdown removes soluble species efficiently but is not optimised for particulate. Surface blowdown removes some particulate but is not isokinetically designed for two-phase liquid-and-solids material — which is why intermittent manual blowdown of the mud drum is also practised.' },
             { q:'Total makeup to a boiler system equals:',
               options:['Steam flow only','Blowdown only','Steam losses + condensate losses + boiler water losses','Feedwater minus steam'],
-              answer:2,
-              explain:'TM = SL + CL + BL (Eq. 9.1). Makeup must replace every stream leaving the system — steam that is not returned, condensate that is lost, and the boiler water deliberately blown down.' },
+              answer:2, explain:'TM = SL + CL + BL (Eq. 9.1). Makeup must replace every stream leaving the system — steam that is not returned, condensate that is lost, and the boiler water deliberately blown down.' },
             { q:'Boiler feedwater is made up of:',
               options:['Makeup + returned condensate + deaerator heating steam − deaerator vent','Makeup only','Steam + blowdown','Condensate only'],
-              answer:0,
-              explain:'FW = MU + RC + DA − V (Eq. 9.8). Makeup and returned condensate combine with deaerator steam to become feedwater, less whatever is lost out of the deaerator vent.' },
+              answer:0, explain:'FW = MU + RC + DA − V (Eq. 9.8). Makeup and returned condensate combine with deaerator steam to become feedwater, less whatever is lost out of the deaerator vent.' },
             { q:'In the Nalco convention, blowdown and makeup are expressed as a percentage of:',
               options:['Steam flow','Feedwater','Makeup','Boiler volume'],
-              answer:1,
-              explain:'%BD = 100 × BD/FW and %MU = 100 × MU/FW (Eqs. 9.2, 9.3). They can be calculated as a percentage of steam flow instead, but the feedwater convention is used throughout — and it differs from the cooling tower convention, so do not mix them.' },
+              answer:1, explain:'%BD = 100 × BD/FW and %MU = 100 × MU/FW (Eqs. 9.2, 9.3). They can be calculated as a percentage of steam flow instead, but the feedwater convention is used throughout — and it differs from the cooling tower convention, so do not mix them.' },
             { q:'Cycles of concentration in a boiler relate to percent blowdown as:',
               options:['COC = %BD / 100','COC = 100 − %BD','COC = 100 / %BD','COC = %BD × 100'],
-              answer:2,
-              explain:'COC = 100/%BD (Eq. 9.6) — the cycles are the reciprocal of the percent blowdown. So 5% blowdown corresponds to 20 cycles, and 3,75% blowdown to 26,7 cycles.' },
+              answer:2, explain:'COC = 100/%BD (Eq. 9.6) — the cycles are the reciprocal of the percent blowdown. So 5% blowdown corresponds to 20 cycles, and 3.75% blowdown to 26.7 cycles.' },
             { q:'A boiler produces 10 000 kg/h of steam at 20 cycles of concentration. The blowdown rate is:',
               options:['500 kg/h','526 kg/h','2 000 kg/h','200 kg/h'],
-              answer:1,
-              explain:'BD = S/(COC − 1) = 10 000/19 = 526,3 kg/h (Eq. 9.7c). Sanity-check with Eq. 9.7d: FW = S + BD = 10 526,3 kg/h, so %BD = 100 × 526,3/10 526,3 = 5,0%, and COC = 100/5 = 20 ✓.' },
+              answer:1, explain:'BD = S/(COC − 1) = 10 000/19 = 526.3 kg/h (Eq. 9.7c). Sanity-check with Eq. 9.7d: FW = S + BD = 10 526.3 kg/h, so %BD = 100 × 526.3/10 526.3 = 5.0%, and COC = 100/5 = 20 ✓.' },
             { q:'Calculating blowdown as BD = FW − S is discouraged because:',
               options:['It is not a valid equation','A relatively small number is derived from the difference of two larger numbers, taken from two meters that may both be out of calibration','Steam flow cannot be measured','It only works above 50 cycles'],
-              answer:1,
-              explain:'Equation 9.7f is valid but carries a high error. Prefer BD = S/(COC − 1), since steam flow is usually metered and cycles are easily obtained from a water analysis — blowdown itself is rarely metered.' },
+              answer:1, explain:'Equation 9.7f is valid but carries a high error. Prefer BD = S/(COC − 1), since steam flow is usually metered and cycles are easily obtained from a water analysis — blowdown itself is rarely metered.' },
             { q:'When taking a feedwater sample for a percent blowdown calculation, the sample must be drawn:',
               options:['Before any chemicals are added','After all chemicals have been added to the system','From the steam header','From the makeup line'],
-              answer:1,
-              explain:'The feedwater sample must be taken after all chemicals have been added. Sampling upstream of chemical addition understates the feedwater solids and therefore falsifies the percent blowdown.' },
+              answer:1, explain:'The feedwater sample must be taken after all chemicals have been added. Sampling upstream of chemical addition understates the feedwater solids and therefore falsifies the percent blowdown.' },
             { q:'Why must a boiler water sample be neutralised before its conductivity is measured?',
               options:['To prevent the meter corroding','Because hydrate alkalinity greatly increases the sample conductivity, which would understate TDS and give a falsely low percent blowdown','To remove suspended solids','To cool the sample'],
-              answer:1,
-              explain:'Hydrate (O) alkalinity greatly increases conductivity. An un-neutralised sample reads high in apparent TDS, so %BD = 100 × TDS_FW/TDS_BD comes out low — and the operator wrongly believes the boiler is cycling harder than it really is.' },
-            { q:'Makeup contains 150 mg/L TDS and 3 mg/L silica; feedwater 75 mg/L TDS and 1,5 mg/L silica. Boiler limits are 2000 mg/L TDS and 30 mg/L silica. The maximum concentration ratio is:',
-              options:['26,7, limited by TDS','20,0, limited by silica','30,0, limited by silica','2000, limited by TDS'],
-              answer:1,
-              explain:'TDS allows 2000/75 = 26,7 cycles, but silica allows only 30/1,5 = 20,0. The lower figure governs, so silica is the controlling species: max CR = 20, i.e. 5% blowdown. Reducing makeup silica to 2 mg/L would lift silica to 30 cycles and hand the limit to TDS at 26,7 — cutting blowdown to 3,75%.' }
+              answer:1, explain:'Hydrate (O) alkalinity greatly increases conductivity. An un-neutralised sample reads high in apparent TDS, so %BD = 100 × TDS_FW/TDS_BD comes out low — and the operator wrongly believes the boiler is cycling harder than it really is.' },
+            { q:'Makeup contains 150 mg/L TDS and 3 mg/L silica; feedwater 75 mg/L TDS and 1.5 mg/L silica. Boiler limits are 2000 mg/L TDS and 30 mg/L silica. The maximum concentration ratio is:',
+              options:['26.7, limited by TDS','20.0, limited by silica','30.0, limited by silica','2000, limited by TDS'],
+              answer:1, explain:'TDS allows 2000/75 = 26.7 cycles, but silica allows only 30/1.5 = 20.0. The lower figure governs, so silica is the controlling species: max CR = 20, i.e. 5% blowdown. Reducing makeup silica to 2 mg/L would lift silica to 30 cycles and hand the limit to TDS at 26.7 — cutting blowdown to 3.75%.' }
           ] }
       ]
     },
@@ -2448,7 +2342,7 @@
           sections:['Inhibited HCl / formic / citric','Chelant cleaning (EDTA, NTA)','Alkaline boilout','Passivation'] },
         { id:'m3', title:'Deposit analysis & failures', duration:'40 min',
           summary:'How to read the post-mortem and prevent the next one.',
-          sections:['DWD g/m² and cleaning trigger','Caustic gouging vs acid attack','Hydrogen damage','Steam-side oxide'] }
+          sections:['DWD (g/ft² and g/m²) and cleaning trigger','Caustic gouging vs acid attack','Hydrogen damage','Steam-side oxide'] }
       ]
     },
 
@@ -2465,7 +2359,7 @@
         'Describe spiral-wound vs hollow-fibre construction',
         'Read a membrane datasheet'
       ],
-      prereqs: ['c-pot-101'],
+      prereqs: ['c-chem-101'],
       linkedTools: ['rocalc'],
       sources: ['Hydranautics Engineering Manual', 'AWWA M46 — RO/NF for Water Treatment'],
       modules: [
@@ -2580,7 +2474,7 @@
       id: 'c-eq-101', trackId: 'track-equipment', code: 'EQ-101',
       title: 'Pumps, Mixers & Dosing Systems',
       level: 'Foundation', duration: '4 hrs',
-      summary: 'How a pump curve really works, mixer design, and the do-not-mess-this-up basics of chemical dosing.',
+      summary: 'How a pump curve really works, mixer design, and the essential rules of chemical dosing.',
       outcomes: [
         'Read a pump curve & pick a duty point',
         'Design rapid + slow mixing G·t',
@@ -2615,9 +2509,9 @@
         'Size a clarifier on SOR + WSR',
         'Specify a multimedia filter bed',
         'Set a backwash sequence',
-        'Trouble-shoot short-circuiting and ratholing'
+        'Trouble-shoot short-circuiting and sludge problems'
       ],
-      prereqs: ['c-pot-201', 'c-pot-202'],
+      prereqs: ['c-eq-101', 'c-pot-201', 'c-pot-202'],
       linkedTools: ['effluent'],
       sources: ['WRC Handbook — Ch B2 / B3', 'Kawamura — Integrated Design and Operation'],
       modules: [
@@ -2629,7 +2523,7 @@
           sections:['Filtration rate 5–15 m/h','UC < 1.5 ideally','Anthracite cap depth'] },
         { id:'m3', title:'Backwash systems', duration:'45 min',
           summary:'Air-scour, water-only, simultaneous, and the sequence.',
-          sections:['Backwash rise rate 25–50 m/h','Air scour 50–80 m/h','Sequence: 1 min air → 2 min air+water → 5 min water'] },
+          sections:['Backwash rate 50–55 m/h','Air scour 50–80 m/h','Sequence: 1 min air → 2 min air+water → 5 min water'] },
         { id:'m4', title:'Trouble-shooting', duration:'25 min',
           summary:'Short-circuiting, jet-streaming, sludge build-up.',
           sections:['Tracer tests','Inlet baffle redesign','Sludge-pull rate'] }
@@ -2656,7 +2550,7 @@
           sections:['Glass electrode, 4 / 7 / 10 buffer','ORP redox couples','Cell constant 1 / 0.1 / 0.01'] },
         { id:'m2', title:'Turbidity & residual Cl', duration:'50 min',
           summary:'Nephelometric vs scattered, DPD vs amperometric.',
-          sections:['Hach 2100 series, on-line','CL17 amperometric','Maintenance schedule'] },
+          sections:['Hach 2100 series, on-line','DPD colorimetric (CL17 type) vs amperometric','Maintenance schedule'] },
         { id:'m3', title:'Calibration discipline', duration:'45 min',
           summary:'Two-point cal, slope, drift, validation against grab sample.',
           sections:['Slope 92–102 % healthy','Daily zero, monthly cal','Documentation in LIMS'] },
@@ -2730,7 +2624,7 @@
 
     {
       id: 'c-ops-201', trackId: 'track-ops', code: 'OPS-201',
-      title: 'Chemical Handling & MSDS',
+      title: 'Chemical Handling & SDS',
       level: 'Intermediate', duration: '4 hrs',
       summary: 'Acid, caustic, chlorine, polymer — the actual handling of hazardous water-treatment chemicals on a plant.',
       outcomes: [
@@ -2741,20 +2635,20 @@
       ],
       prereqs: ['c-ops-101'],
       linkedTools: ['servicereport'],
-      sources: ['Chlorine Handling Information Pack', 'OSHA HazCom 2012 / GHS', 'Hadron MSDS Library'],
+      sources: ['Chlorine Handling Information Pack', 'Regulations for Hazardous Chemical Agents, 2021 (OHS Act)', 'SANS 10234 (GHS classification and labelling)', 'Hadron MSDS Library'],
       modules: [
         { id:'m1', title:'GHS & SDS', duration:'45 min',
           summary:'The 16 sections, the pictograms, the H/P phrases.',
           sections:['Sections 1–16','Pictograms','H-statements vs P-statements'] },
         { id:'m2', title:'PPE per chemical class', duration:'45 min',
           summary:'Acid, caustic, oxidiser, organic — different gloves, suits and respirators.',
-          sections:['Acid: butyl gloves, splash goggles','Caustic: butyl + apron','Cl₂: SCBA + butyl','Solvents: nitrile / Viton'] },
+          sections:['Acid: butyl gloves, splash goggles','Caustic: butyl + apron','Cl₂: full-face respirator for routine work, SCBA for leaks','Solvents: nitrile / Viton'] },
         { id:'m3', title:'Transfer & decant', duration:'45 min',
           summary:'How to move 1 m³ of NaOH from delivery tanker to day-tank without injury.',
           sections:['Bonded earthing','Vented vs sealed transfer','Lock-out / tag-out'] },
         { id:'m4', title:'Spill response', duration:'45 min',
           summary:'Containment, neutralisation, disposal, paperwork.',
-          sections:['Acid spill — soda ash dam, neutralise','Chlorine release — ammonia rag, evacuate','Reporting + post-incident review'] }
+          sections:['Acid spill — soda ash dam, neutralise','Chlorine release — evacuate, SCBA, ammonia vapour test','Reporting + post-incident review'] }
       ]
     },
 
@@ -2780,7 +2674,7 @@
           summary:'Who, what, when, where — every step.',
           sections:['CoC form fields','Tamper-evident seals','LIMS booking-in'] },
         { id:'m3', title:'ISO 17025 sampling clauses', duration:'45 min',
-          summary:'§ 7.3 sampling, § 7.4 handling, § 7.7 reporting.',
+          summary:'§ 7.3 sampling, § 7.4 handling, § 7.8 reporting.',
           sections:['Sampling plan validation','Documented method','Uncertainty contribution from sampling'] }
       ]
     },
@@ -2788,12 +2682,12 @@
     {
       id: 'c-ops-301', trackId: 'track-ops', code: 'OPS-301',
       title: 'Emergency Response & Incident Management',
-      level: 'Advanced', duration: '3 hrs',
+      level: 'Advanced', duration: '3 hrs 45 min',
       summary: 'Boil-water notices, taste-and-odour events, chemical leak, plant downtime — coordinated response.',
       outcomes: [
         'Trigger and communicate a boil-water notice',
         'Manage a T&O event end-to-end',
-        'Run a chemical leak response',
+        'Run a chemical leak response (module m4)',
         'Brief media and the public'
       ],
       prereqs: ['c-ops-201'],
@@ -2808,7 +2702,10 @@
           sections:['Powdered AC dosing','GAC swap','Source-water management'] },
         { id:'m3', title:'Communication', duration:'45 min',
           summary:'Media, councillors and the public during an incident.',
-          sections:['Single source of truth','Plain-language briefings','Daily updates rule'] }
+          sections:['Single source of truth','Plain-language briefings','Daily updates rule'] },
+        { id:'m4', title:'Chemical leak response', duration:'45 min',
+          summary:'What to do in the first minutes of a chemical release, and who must be told.',
+          sections:['First five minutes: alarm, evacuate, account for people','Chlorine gas, hypochlorite and acid, bulk spills','Reporting duties and the post-incident review'] }
       ]
     },
 
@@ -2818,7 +2715,7 @@
       id: 'c-chem-101', trackId: 'track-chemistry', code: 'CHEM-101',
       title: 'Inorganic Chemistry Basics',
       level: 'Foundation', duration: '3 hrs',
-      summary: 'The chemistry every operator needs — moles, balances, ions in water and the periodic table\'s greatest hits for water treatment.',
+      summary: 'The chemistry every operator needs — moles, balances, ions in water and the elements that matter most in water treatment.',
       outcomes: [
         'Convert mg/L ↔ meq/L ↔ mmol/L',
         'Balance a precipitation or neutralisation reaction',
@@ -2912,7 +2809,7 @@
         'Recognise Legionella risk in cooling',
         'Read an MPN report'
       ],
-      prereqs: [],
+      prereqs: ['c-chem-101'],
       linkedTools: ['lims', 'dosage'],
       sources: ['APHA Standard Methods Pt 9000', 'WHO Guidelines for Drinking-water Quality'],
       modules: [
@@ -3244,7 +3141,7 @@
     const p = progressFor(c.id);
     const isDone = p.completed.indexOf(m.id) !== -1;
     const quiz = quizFor(m);
-    if (quiz) QUIZ = { courseId: c.id, moduleId: m.id, picks: {}, submitted: false };  // fresh attempt each visit
+    if (quiz) QUIZ = { courseId: c.id, moduleId: m.id, picks: {}, order: shuffledOrders(quiz), submitted: false };  // fresh attempt each visit
 
     root.innerHTML = `
       ${breadcrumb([
@@ -3327,9 +3224,20 @@
      Rendered as single-choice MCQs; the learner must score >= QUIZ_PASS % to
      complete the module. State is held in QUIZ and the block repaints in place. */
   const QUIZ_PASS = 70;            // percent required to pass
-  let QUIZ = null;                 // { courseId, moduleId, picks:{qi:oi}, submitted }
+  let QUIZ = null;                 // { courseId, moduleId, picks:{qi:oi}, order:{qi:[oi…]}, submitted }
 
   function quizFor(m) { return (m && Array.isArray(m.quiz) && m.quiz.length) ? m.quiz : null; }
+  // Options are shown in a fresh random order for each attempt. Picks and q.answer keep the
+  // ORIGINAL option index, so marking never depends on where an option is shown.
+  function shuffledOrders(quiz) {
+    const order = {};
+    (quiz || []).forEach(function (q, qi) {
+      const a = (q.options || []).map(function (_, oi) { return oi; });
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+      order[qi] = a;
+    });
+    return order;
+  }
   function quizScore(quiz) {
     let correct = 0;
     quiz.forEach(function (q, i) { if (QUIZ.picks[i] === q.answer) correct++; });
@@ -3351,7 +3259,9 @@
     let html = '';
     quiz.forEach(function (q, qi) {
       html += '<div class="academy-q"><div class="academy-q-title">' + (qi + 1) + '. ' + esc(q.q) + '</div>';
-      (q.options || []).forEach(function (opt, oi) {
+      const order = (QUIZ.order && QUIZ.order[qi]) || (q.options || []).map(function (_, oi) { return oi; });
+      order.forEach(function (oi) {
+        const opt = q.options[oi];
         const picked = QUIZ.picks[qi] === oi;
         let cls = 'academy-opt', mark = '';
         if (submitted) {
@@ -3408,6 +3318,9 @@
   window.academyQuizRetry = function () {
     if (!QUIZ) return;
     QUIZ.picks = {}; QUIZ.submitted = false;
+    const c = COURSES.find(function (x) { return x.id === QUIZ.courseId; });
+    const m = c && c.modules.find(function (x) { return x.id === QUIZ.moduleId; });
+    QUIZ.order = shuffledOrders(quizFor(m));
     repaintQuiz();
   };
 
@@ -3421,8 +3334,12 @@
        - bullet                → unordered list item
        1. numbered             → ordered list item
        **bold**                → <strong>
-       _italic_                → <em>
+       _italic_ or *italic*    → <em> (not pH_s-style subscripts)
        `code`                  → <code>
+       | a | b | + |---|---|   → <table> (scrolls sideways on a phone)
+          - nested bullet      → sub-list inside the list item above
+       > quoted line           → <blockquote> ("> 1 500 mg/L" stays text)
+         indented formula      → its own line, spacing kept
 
      Anything else is treated as plain prose. Paragraphs are wrapped in <p>. */
   function renderLessonBody(courseId, moduleId, title) {
@@ -3452,17 +3369,34 @@
         paragraphBuf = [];
       }
     }
-    function closeList() { if (listType) { html += '</' + listType + '>'; listType = null; } }
+    let subOpen = false;        // a nested "   - item" sub-list is open inside the last list item
+    function closeSub() { if (subOpen) { html += '</ul></li>'; subOpen = false; } }
+    function closeList() { closeSub(); if (listType) { html += '</' + listType + '>'; listType = null; } }
     function openList(t) { if (listType !== t) { closeList(); html += '<' + t + '>'; listType = t; } }
 
     function inline(s) {
       // Escape HTML first, then re-insert formatting markers
       let out = String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
       out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
-      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      out = out.replace(/_([^_\n]+)_/g, '<em>$1</em>');
+      // **bold** may contain *italic* (e.g. "**the *Legionella* risk**"); *italic* needs no space inside the
+      // stars, so a lone "Cs*" or "2 * 3" stays as written.
+      out = out.replace(/\*\*(?=\S)(.*?\S)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/(^|[^\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])/g, '$1<em>$2</em>');
+      // A whole-line "_Source: … — _Book title_._" footer: italic line with an italic title inside.
+      const footer = /^_(Source.*)_(\.?)$/.exec(out);
+      if (footer) return '<em>' + italics(footer[1]) + footer[2] + '</em>';
+      return italics(out);
+    }
+    function italics(out) {
+      // _italic_ only at word edges, so subscripts like pH_s or Q_feed in formulas stay as written.
+      out = out.replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, '$1<em>$2</em>');
       return out;
     }
+
+    // GitHub-style pipe table: "| a | b |" rows, the second row "|---|---|" (":" for alignment).
+    const isTableRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+    const isTableSep = (l) => /^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(l);
+    const cells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
 
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i];
@@ -3471,6 +3405,53 @@
       if (!line.trim()) { flushPara(); closeList(); continue; }
 
       let m;
+      if (isTableRow(line) && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        flushPara(); closeList();
+        const head = cells(line);
+        const align = cells(lines[i + 1]).map(c => /^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : '');
+        const td = (tag, c, j) => '<' + tag + (align[j] ? ' style="text-align:' + align[j] + '"' : '') + '>' + inline(c) + '</' + tag + '>';
+        let t = '<div class="academy-table-wrap"><table class="academy-table"><thead><tr>' +
+                head.map((c, j) => td('th', c, j)).join('') + '</tr></thead><tbody>';
+        i += 2;
+        while (i < lines.length && isTableRow(lines[i])) {
+          const row = cells(lines[i]);
+          while (row.length < head.length) row.push('');
+          t += '<tr>' + row.slice(0, head.length).map((c, j) => td('td', c, j)).join('') + '</tr>';
+          i++;
+        }
+        i--;
+        html += t + '</tbody></table></div>';
+        continue;
+      }
+      // Quote block: "> text". A ">" followed by a number is "greater than" (e.g. "> 1 500 mg/L"), not a quote.
+      if ((m = line.match(/^>\s?(.*)/)) && !/^>\s*[\d.]/.test(line)) {
+        flushPara(); closeList();
+        const q = [inline(m[1])];
+        while (i + 1 < lines.length && /^>/.test(lines[i + 1]) && !/^>\s*[\d.]/.test(lines[i + 1])) {
+          q.push(inline(lines[++i].replace(/^>\s?/, '').replace(/\s+$/, '')));
+        }
+        html += '<blockquote class="academy-quote">' + q.join('<br>') + '</blockquote>';
+        continue;
+      }
+      // Indented bullet directly under a list item → sub-list inside that item.
+      if ((m = line.match(/^\s{2,}[-*]\s+(.*)/)) && listType) {
+        if (!subOpen) {
+          if (html.endsWith('</li>')) html = html.slice(0, -5);
+          html += '<ul>'; subOpen = true;
+        }
+        html += '<li>' + inline(m[1]) + '</li>';
+        continue;
+      }
+      // Formula / worked-calculation lines, indented two or more spaces: keep each on its own line.
+      if (/^\s{2,}\S/.test(line) && !/^\s+([-*]|\d+\.)\s/.test(line)) {
+        flushPara(); closeList();
+        const f = [inline(line.trim())];
+        while (i + 1 < lines.length && /^\s{2,}\S/.test(lines[i + 1]) && !/^\s+([-*]|\d+\.)\s/.test(lines[i + 1])) {
+          f.push(inline(lines[++i].trim()));
+        }
+        html += '<div class="academy-formula">' + f.join('<br>') + '</div>';
+        continue;
+      }
       if ((m = line.match(/^###\s+(.*)/))) {
         flushPara(); closeList();
         html += '<h4 class="academy-h4">' + inline(m[1]) + '</h4>';
@@ -3482,13 +3463,13 @@
         continue;
       }
       if ((m = line.match(/^[-*]\s+(.*)/))) {
-        flushPara();
+        flushPara(); closeSub();
         openList('ul');
         html += '<li>' + inline(m[1]) + '</li>';
         continue;
       }
       if ((m = line.match(/^\d+\.\s+(.*)/))) {
-        flushPara();
+        flushPara(); closeSub();
         openList('ol');
         html += '<li>' + inline(m[1]) + '</li>';
         continue;

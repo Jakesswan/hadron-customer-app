@@ -1802,7 +1802,8 @@
         .lims-chip.review      { background: #ede7fc; color: #5a3dcf; }
         .lims-chip.authorised  { background: #dcf5e4; color: #157b3a; }
         .lims-chip.released    { background: #d2f1dc; color: #0a5a26; }
-        .lims-chip.failed      { background: #fde0e0; color: #b10f0f; }
+        .lims-chip.failed,
+        .lims-chip.fail        { background: #fde0e0; color: #b10f0f; }
         .lims-chip.expired     { background: #fde0e0; color: #b10f0f; }
         .lims-chip.ok          { background: #dcf5e4; color: #157b3a; }
         .lims-chip.warn        { background: #fff4de; color: #b37600; }
@@ -1813,6 +1814,7 @@
         body.dark .lims-chip.authorised  { background: rgba(21,123,58,0.18);  color: #7cd893; }
         body.dark .lims-chip.released    { background: rgba(10,90,38,0.2);    color: #7cd893; }
         body.dark .lims-chip.failed,
+        body.dark .lims-chip.fail,
         body.dark .lims-chip.expired     { background: rgba(177,15,15,0.18);  color: #ff8585; }
         body.dark .lims-chip.ok          { background: rgba(21,123,58,0.18);  color: #7cd893; }
         body.dark .lims-chip.warn        { background: rgba(179,118,0,0.18);  color: #ffc761; }
@@ -2555,6 +2557,21 @@
             font-family: 'Courier New', monospace; font-size: 13px;
         }
         body.dark .academy-lesson .academy-body code { background: #243044; color: #6bd9ec; }
+        .academy-lesson .academy-body ul ul { margin: 6px 0 0 18px; list-style: circle; }
+        .academy-lesson .academy-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 0 14px; }
+        .academy-lesson .academy-table { border-collapse: collapse; font-size: 13px; line-height: 1.45; min-width: 100%; }
+        .academy-lesson .academy-table th,
+        .academy-lesson .academy-table td { border: 1px solid #dde5ec; padding: 6px 10px; text-align: left; vertical-align: top; }
+        .academy-lesson .academy-table th { background: #eef6f8; color: #00758a; font-weight: 700; white-space: nowrap; }
+        .academy-lesson .academy-table tbody tr:nth-child(even) td { background: #f8fafc; }
+        body.dark .academy-lesson .academy-table th,
+        body.dark .academy-lesson .academy-table td { border-color: #2D3B4F; }
+        body.dark .academy-lesson .academy-table th { background: #1d2a3b; color: #6bd9ec; }
+        body.dark .academy-lesson .academy-table tbody tr:nth-child(even) td { background: #1a2433; }
+        .academy-lesson .academy-quote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #00b1ca; background: #f4fafb; border-radius: 0 6px 6px 0; }
+        body.dark .academy-lesson .academy-quote { background: #1d2a3b; }
+        .academy-lesson .academy-formula { margin: 0 0 12px; padding: 8px 12px; background: #f6f8fa; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-x: auto; }
+        body.dark .academy-lesson .academy-formula { background: #1d2a3b; }
 
         /* ----- Academy interactive quiz ----- */
         .academy-q { margin-bottom: 20px; }

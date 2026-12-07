@@ -15,7 +15,7 @@ Codes used (POT-): 101, 201, 202, 203, 204, 301, 302, 303
   - tools: waterindex, dosage, lims
   - modules: m1 Why we treat water | m2 Source water types | m3 The conventional treatment train | m4 The operator's daily checks | m5 Knowledge check
 - **POT-201** `c-pot-201` - Coagulation, Flocculation & Sedimentation _(Intermediate, 5 hrs, 6 modules)_
-  - prereqs: c-pot-101
+  - prereqs: c-pot-101, c-chem-101
   - tools: dosage, effluent, converters
   - modules: m1 Colloid chemistry & destabilisation | m2 Coagulant chemistry side-by-side | m3 The jar test, properly run | m4 Mixing energy and basin design | m5 Sedimentation & DAF — picking a clarifier | m6 Practical: dose a 0.5 ML/d plant
 - **POT-202** `c-pot-202` - Filtration: Sand, Multimedia & Leopold _(Intermediate, 4 hrs, 5 modules)_
@@ -31,7 +31,7 @@ Codes used (POT-): 101, 201, 202, 203, 204, 301, 302, 303
   - tools: lims, converters
   - modules: m1 What SANS 241 is and why it binds | m2 Microbiological determinands | m3 Physical, aesthetic & macro-chemical determinands | m4 Metals and organic determinands | m5 Reading the standard like an operator | m6 Knowledge check
 - **POT-301** `c-pot-301` - Water Safety Plans & Climate Resilience _(Advanced, 5 hrs, 6 modules, has quiz)_
-  - prereqs: c-pot-204, c-pot-302
+  - prereqs: c-pot-204
   - tools: lims, servicereport
   - modules: m1 Why a Water Safety Plan | m2 System assessment: team, description, hazards | m3 Control measures, monitoring & verification | m4 Climate resilience in the WSP | m5 Running and reviewing the WSP | m6 Knowledge check
 - **POT-302** `c-pot-302` - SANS 241 Compliance: Monitoring, Sampling & Non-conformance _(Advanced, 4 hrs, 6 modules, has quiz)_
@@ -48,7 +48,7 @@ _Chlorine, ClO₂, UV, ozone & DBPs_
 
 Codes used (DIS-): 101, 201, 202, 203, 204, 301, 302
 
-- **DIS-101** `c-dis-101` - Disinfection Fundamentals _(Foundation, 3 hrs, 5 modules)_
+- **DIS-101** `c-dis-101` - Disinfection Fundamentals _(Foundation, 3 hrs, 5 modules, has quiz)_
   - prereqs: c-pot-101
   - tools: dosage, pool
   - modules: m1 Pathogens & log-reduction | m2 The Ct concept | m3 The big four compared | m4 Picking the primary | m5 Knowledge check
@@ -69,7 +69,7 @@ Codes used (DIS-): 101, 201, 202, 203, 204, 301, 302
   - tools: dosage, pool, converters
   - modules: m1 What SDIC and TCCA are | m2 Choosing a solid chlorine source | m3 Dosing solid chlorine correctly | m4 Storage and the incompatibility hazard | m5 Spills, exposure and emergency response | m6 Knowledge check
 - **DIS-301** `c-dis-301` - Disinfection By-products & Compliance _(Advanced, 4 hrs, 4 modules)_
-  - prereqs: c-dis-201, c-pot-301
+  - prereqs: c-dis-201
   - tools: lims, dosage
   - modules: m1 DBP families | m2 Predicting THM formation | m3 Mitigation strategy | m4 Compliance sampling
 - **DIS-302** `c-dis-302` - Chlorite & Chlorate Control in ClO₂ and Hypochlorite Systems _(Advanced, 4 hrs, 6 modules, has quiz)_
@@ -107,7 +107,7 @@ Codes used (SEW-): 101, 201, 202, 203, 204, 301, 302, 303
   - modules: m1 Green-Drop framework | m2 Aeration energy | m3 Digital tools & dashboards | m4 Audit walk-through
 - **SEW-302** `c-sew-302` - Nutrient Removal: Nitrification, Denitrification & Biological Phosphorus _(Advanced, 5 hrs, 6 modules, has quiz)_
   - prereqs: c-sew-203
-  - tools: effluent, lims, dosage
+  - tools: effluent, lims, dosage, neutralise
   - modules: m1 Why nutrients matter | m2 Nitrification | m3 Denitrification | m4 Biological phosphorus removal | m5 Chemical phosphorus removal & worked example | m6 Knowledge check
 - **SEW-303** `c-sew-303` - Anaerobic Systems, Digestion & Membrane Bioreactors _(Advanced, 5 hrs, 6 modules, has quiz)_
   - prereqs: c-sew-302
@@ -139,8 +139,8 @@ Codes used (EFF-): 101, 201, 202, 203, 301, 302
   - tools: neutralise, effluent, lims
   - modules: m1 Metal hydroxide chemistry | m2 Two-stage neutraliser | m3 Polishing techniques | m4 Sludge & disposal
 - **EFF-302** `c-eff-302` - Tertiary Treatment, Heavy Metal Removal & Sludge Handling _(Advanced, 5 hrs, 6 modules, has quiz)_
-  - prereqs: c-eff-201
-  - tools: effluent, dosage, lims
+  - prereqs: c-eff-101, c-eff-301
+  - tools: effluent, dosage, neutralise, lims
   - modules: m1 Tertiary objectives & disinfection | m2 Phosphate & organics removal | m3 Heavy metals: the chemistry | m4 Heavy metals: the programme | m5 Sludge thickening & dewatering | m6 Knowledge check
 
 ## Cooling Water  `track-cooling`
@@ -152,8 +152,8 @@ Codes used (COOL-): 101, 201, 202, 301, 302
   - tools: coolingtower, waterindex
   - modules: m1 How a cooling tower works | m2 The mass balance | m3 Why cycles matter | m4 Plant walk
 - **COOL-201** `c-cool-201` - Scale, Corrosion & Biofouling Control _(Intermediate, 5 hrs, 4 modules)_
-  - prereqs: c-cool-101, c-pot-101
-  - tools: coolingtower, dosage, converters
+  - prereqs: c-cool-101, c-chem-102
+  - tools: coolingtower, waterindex, dosage, converters
   - modules: m1 Scale chemistry & control | m2 Corrosion control | m3 Microbiological control | m4 On-site testing & dosing
 - **COOL-202** `c-cool-202` - Cooling System Dynamics: Water Balance, Cycles & Control _(Intermediate, 4 hrs, 6 modules, has quiz)_
   - prereqs: c-cool-201
@@ -174,8 +174,8 @@ _Steam systems & internal treatment_
 Codes used (BOIL-): 101, 201, 202, 301
 
 - **BOIL-101** `c-boil-101` - Boiler Water Chemistry _(Foundation, 3 hrs, 3 modules)_
-  - prereqs: c-pot-101
-  - tools: waterindex, converters
+  - prereqs: c-chem-101
+  - tools: boiler, converters
   - modules: m1 The four enemies | m2 Limits by pressure | m3 Sampling boiler water
 - **BOIL-201** `c-boil-201` - Pretreatment, Internal Treatment & Steam _(Intermediate, 5 hrs, 4 modules)_
   - prereqs: c-boil-101
@@ -196,7 +196,7 @@ _RO, NF, UF, MF & antiscalants_
 Codes used (RO-): 101, 201, 202, 301
 
 - **RO-101** `c-ro-101` - Membrane Fundamentals _(Foundation, 3 hrs, 4 modules)_
-  - prereqs: c-pot-101
+  - prereqs: c-chem-101
   - tools: rocalc
   - modules: m1 Size exclusion ladder | m2 Driving forces | m3 Membrane chemistry & construction | m4 Reading a datasheet
 - **RO-201** `c-ro-201` - RO System Design & Operation _(Intermediate, 5 hrs, 4 modules)_
@@ -221,7 +221,7 @@ Codes used (EQ-): 101, 201, 202, 301
   - tools: dosage, effluent, converters
   - modules: m1 Pumps & curves | m2 Mixing | m3 Dosing systems | m4 Practical: cal a dosing pump
 - **EQ-201** `c-eq-201` - Filters & Clarifiers _(Intermediate, 4 hrs, 4 modules)_
-  - prereqs: c-pot-201, c-pot-202
+  - prereqs: c-eq-101, c-pot-201, c-pot-202
   - tools: effluent
   - modules: m1 Sedimentation tanks | m2 Filter design | m3 Backwash systems | m4 Trouble-shooting
 - **EQ-202** `c-eq-202` - Instruments & Calibration _(Intermediate, 4 hrs, 4 modules)_
@@ -241,7 +241,7 @@ Codes used (OPS-): 101, 201, 202, 301
 - **OPS-101** `c-ops-101` - Plant Operations Fundamentals _(Foundation, 3 hrs, 4 modules)_
   - tools: servicereport, lims
   - modules: m1 The shift | m2 Logbook discipline | m3 Escalation | m4 Service Report tool
-- **OPS-201** `c-ops-201` - Chemical Handling & MSDS _(Intermediate, 4 hrs, 4 modules)_
+- **OPS-201** `c-ops-201` - Chemical Handling & SDS _(Intermediate, 4 hrs, 4 modules)_
   - prereqs: c-ops-101
   - tools: servicereport
   - modules: m1 GHS & SDS | m2 PPE per chemical class | m3 Transfer & decant | m4 Spill response
@@ -249,10 +249,10 @@ Codes used (OPS-): 101, 201, 202, 301
   - prereqs: c-ops-101
   - tools: lims, servicereport
   - modules: m1 Sample integrity | m2 Chain of custody | m3 ISO 17025 sampling clauses
-- **OPS-301** `c-ops-301` - Emergency Response & Incident Management _(Advanced, 3 hrs, 3 modules)_
+- **OPS-301** `c-ops-301` - Emergency Response & Incident Management _(Advanced, 3 hrs 45 min, 4 modules)_
   - prereqs: c-ops-201
   - tools: lims, servicereport
-  - modules: m1 Boil-water notices | m2 T&O events | m3 Communication
+  - modules: m1 Boil-water notices | m2 T&O events | m3 Communication | m4 Chemical leak response
 
 ## Water Chemistry  `track-chemistry`
 _pH, alkalinity, hardness, microbiology_
@@ -271,5 +271,6 @@ Codes used (CHEM-): 101, 102, 201, 202
   - tools: waterindex, coolingtower
   - modules: m1 Solubility & Ksp | m2 Indices side-by-side | m3 Practical cooling-water example
 - **CHEM-202** `c-chem-202` - Microbiology Basics _(Intermediate, 3 hrs, 4 modules)_
+  - prereqs: c-chem-101
   - tools: lims, dosage
   - modules: m1 Indicator organisms | m2 Heterotrophic plate count | m3 Legionella & cooling | m4 Reading a micro report
