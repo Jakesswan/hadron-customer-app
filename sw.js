@@ -25,6 +25,7 @@ const APP_SHELL = [
   './coolingtower.js?v=186',
   './boiler.js?v=186',
   './softener.js?v=186',
+  './ro-enquiry.js?v=186',
   './academy.js?v=186',
   './academy-content.js?v=186',
   './supabase-client.js?v=186',

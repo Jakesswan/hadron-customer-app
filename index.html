@@ -95,6 +95,8 @@
     <script src="boiler.js?v=186" defer></script>
     <!-- Water softener sizing calculator -->
     <script src="softener.js?v=186" defer></script>
+    <!-- Order an RO plant: the RO enquiry questionnaire (migration 0023) -->
+    <script src="ro-enquiry.js?v=186" defer></script>
     <script src="academy-content.js?v=186" defer></script>
     <script src="academy.js?v=186" defer></script>
 
@@ -2681,6 +2683,10 @@
                         <div class="icon">💧</div>
                         <div class="app-name" data-i18n="pt.rocalc">RO Performance</div>
                     </div>
+                    <div class="app-icon" data-app="roenquiry" onclick="openWindow('roenquiry')">
+                        <div class="icon">🚰</div>
+                        <div class="app-name">Order an RO Plant</div>
+                    </div>
                     <div class="app-icon" data-app="converters" onclick="openWindow('converters')">
                         <div class="icon">🔁</div>
                         <div class="app-name" data-i18n="pt.converters">Converters</div>
@@ -3673,6 +3679,17 @@
         </div>
     </div>
 
+    <!-- Order an RO plant (ro-enquiry.js) -->
+    <div class="window" id="window-roenquiry">
+        <div class="window-header">
+            <button class="back-button" onclick="closeWindow('roenquiry')">←</button>
+            <span class="window-title">Order an RO Plant</span>
+        </div>
+        <div class="window-content">
+            <div id="roq_root"></div>
+        </div>
+    </div>
+
     <!-- RO performance -->
     <div class="window" id="window-rocalc">
         <div class="window-header">
@@ -4514,7 +4531,7 @@
         // A #route the app opens: following one is navigation, not Back. Anything else in the hash (e.g.
         // an expired e-mail link's #error=…, which supabase-js leaves in place) is not.
         // Keep in step with handleHash in qr-app.js.
-        function hgIsRouteHash(h) { return /^#(lims\/[^/]+\/[^/]|qr(\/|$)|asset\/[^/]+\/[^/])/.test(h || ''); }
+        function hgIsRouteHash(h) { return /^#(lims\/[^/]+\/[^/]|qr(\/|$)|asset\/[^/]+\/[^/]|roenq\/[^/])/.test(h || ''); }
         // The app was opened by a #route link (a notification, a QR sticker): take the route out of this
         // first entry's URL NOW, before anything opens and adds an entry (which would copy the URL with
         // the route), and let qr-app.js open it from sessionStorage, which also survives the start-up
@@ -4640,7 +4657,7 @@
 
         // A guest (the calculators without an account, auth-ui.js): saving, sharing (PDF), sending readings to a service report
         // and the other tools need an account; one sheet says so, with Create an account / Sign in / Not now.
-        const HG_GUEST_WINDOWS = new Set(['dosage', 'waterindex', 'coolingtower', 'boiler', 'softener', 'rocalc', 'converters', 'neutralise',
+        const HG_GUEST_WINDOWS = new Set(['dosage', 'waterindex', 'coolingtower', 'boiler', 'softener', 'rocalc', 'roenquiry', 'converters', 'neutralise',
             'effluent', 'removalcalc', 'fmcalc', 'srtcalc', 'pool', 'jartest-dss', 'academy', 'sops', 'troubleshoot', 'settings', 'support']);
         let hgGuestCtx = null;
         function hgGuestAsk(kind) {
@@ -4721,6 +4738,7 @@
             if (appName === 'coolingtower') coolingtowerOpen();
             if (appName === 'boiler') boilerOpen();
             if (appName === 'softener') softenerOpen();
+            if (appName === 'roenquiry' && typeof window.roEnquiryOpen === 'function') window.roEnquiryOpen();
             ensureWindowHeros(); setTimeout(ensureWindowHeros, 300);
         }
 
@@ -4757,7 +4775,7 @@
                 profile: '👤', messages: '💬', settings: '⚙️', files: '📁',
                 labcom: '🧪', support: '🎧', store: '🛒', dosage: '💊',
                 waterindex: '🧮', history: '📋', protools: '🧰',
-                coolingtower: '🏭', boiler: '🔥', softener: '🧂', rocalc: '💧', converters: '🔁', neutralise: '⚗️',
+                coolingtower: '🏭', boiler: '🔥', softener: '🧂', rocalc: '💧', roenquiry: '🚰', converters: '🔁', neutralise: '⚗️',
                 effluent: '🌊', removalcalc: '🧪', fmcalc: '🌬️', srtcalc: '⏱️',
                 jartest: '🥽', servicereport: '📝', assets: '🏷️', sites: '🏢',
                 consumables: '📦', qrscan: '📷', schedule: '📅', safety: '🦺',
@@ -5441,7 +5459,7 @@
             trends:'trend_up', sops:'sops', calibration:'calibration',
             lims:'lims', qr:'qr_builder', pool:'pool', academy:'academy',
             'jartest-dss':'jar_test', data:'data_manager', customers:'customers',
-            boiler:'boiler', softener:'softener', team:'customers', portal:'dashboard',
+            boiler:'boiler', softener:'softener', roenquiry:'ro_enquiry', team:'customers', portal:'dashboard',
             // in-window sub-tiles (effluent / assets / safety grids) — without these
             // they fell through to the tiny emoji-swap path or stayed raw emoji.
             removalcalc:'reports', fmcalc:'reports', srtcalc:'hourglass', jartest:'jar_test',

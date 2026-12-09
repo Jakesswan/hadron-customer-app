@@ -315,7 +315,8 @@
   // here (hg-guest-carry: a device marker, which the switch doesn't clear); hgRestorePending puts the account's own value
   // back wherever its data on this phone has one, and academy.js gives way to the account's Academy record in the cloud.
   // Only for the account signed in straight from the guest session, and only for a week.
-  const GUEST_CARRY_KEYS = ['hadron_academy_progress', 'hadron_ct_units', 'hadron_ct_cond_unit', 'hadron_boiler_units', 'hadron_softener_units'];
+  const GUEST_CARRY_KEYS = ['hadron_academy_progress', 'hadron_ct_units', 'hadron_ct_cond_unit', 'hadron_boiler_units', 'hadron_softener_units',
+    'hadron_roenq_draft', 'hadron_roenq_files'];   // an RO enquiry a guest was writing (ro-enquiry.js): sending it needs the account
   // What a mark made by v176–v177 can still name (the engineering factors carried then): such a mark stays valid, so the
   // account's own values on this phone still win at the restore; the carried factors themselves go (the defaults), as now.
   const LEGACY_CARRY_KEYS = ['hadron_ct_settings', 'hadron_boiler_settings', 'hadron_softener_settings'];
@@ -455,7 +456,8 @@
   const RECORD_WORDS = {
     service_reports: 'Service report', incidents: 'Incident', sites: 'Site', customers: 'Customer',
     samples: 'Lab sample', sample_results: 'Lab result', jobs: 'Job', equipment: 'Equipment',
-    academy_progress: 'Academy progress', push_subscriptions: 'Notification settings', org_invites: 'Team invite'
+    academy_progress: 'Academy progress', push_subscriptions: 'Notification settings', org_invites: 'Team invite',
+    ro_enquiries: 'RO enquiry'
   };
   const isDenied = function (it) { return it.code === '42501' || /row-level security|permission denied/i.test(it.reason || ''); };
   const isUnreached = function (it) { const s = Number(it.status || 0); return !s || s >= 500 || s === 408 || s === 429; };
@@ -472,6 +474,10 @@
   // reviewed or authorised): told in the server's words too, with what to do (lims-sync drops this phone's copy).
   const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
   const isLabKept = function (it) { return it.table === 'sample_results' && it.code === '42501' && LAB_KEPT.test(String(it.reason || '')); };
+  // An RO enquiry migration 0023 refuses (a daily limit; one already sent with other answers): told in the server's words,
+  // and the enquiry comes back as "Not sent" in Order an RO Plant, with its answers, to send again (ro-enquiry.js).
+  const RO_KEPT = /daily limit|already sent as RO-/;
+  const isRoKept = function (it) { return it.table === 'ro_enquiries' && RO_KEPT.test(String(it.reason || '')); };
   function rejectedContent(n, items) {
     const one = n === 1;
     const kinds = [];
@@ -479,7 +485,7 @@
       const w = RECORD_WORDS[it.table] || (/^lims_/.test(it.table || '') ? 'LIMS record' : 'Record');
       if (kinds.indexOf(w) < 0) kinds.push(w);
     });
-    const kept = items.filter(function (it) { return isSrKept(it) || isLabKept(it); }), rest = items.filter(function (it) { return !isSrKept(it) && !isLabKept(it); });
+    const kept = items.filter(function (it) { return isSrKept(it) || isLabKept(it) || isRoKept(it); }), rest = items.filter(function (it) { return !isSrKept(it) && !isLabKept(it) && !isRoKept(it); });
     const all = function (f) { return items.length > 0 && items.every(f); };
     const allRest = function (f) { return rest.length > 0 && rest.every(f); };
     const unreached = all(isUnreached), denied = allRest(isDenied), deletes = allRest(function (it) { return it.kind === 'delete'; });
@@ -500,7 +506,8 @@
       + (kept.some(function (it) { return isLabKept(it) && /^This sample already has/.test(String(it.reason)); })
       ? ' This phone now shows the result that is there; an owner can change or reject it.' : '')
       + (kept.some(function (it) { return isLabKept(it) && /^An operator can't add/.test(String(it.reason)); })
-      ? ' Only an owner can review or authorise a result. This phone now shows what the server has; a result that isn’t there can be entered again, for an owner to review.' : '');
+      ? ' Only an owner can review or authorise a result. This phone now shows what the server has; a result that isn’t there can be entered again, for an owner to review.' : '')
+      + (kept.some(isRoKept) ? ' The enquiry shows as “Not sent” in Order an RO Plant, with its answers, to send again.' : '');
     return {
       title: one ? 'A change wasn’t saved' : n + ' changes weren’t saved',
       body: '<div class="hg-sheet-note danger"><span aria-hidden="true">⚠</span><span>' + escH(msg) + '</span></div>' +

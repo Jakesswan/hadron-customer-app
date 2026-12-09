@@ -522,6 +522,7 @@
       service_reports:      tableApi('service_reports'),
       org_invites:          tableApi('org_invites'),
       incidents:            tableApi('incidents'),
+      ro_enquiries:         tableApi('ro_enquiries'),   // Order an RO Plant (ro-enquiry.js, migration 0023)
       _queueLen: queueLen,
       _deadLen: deadLen,
       _pendingKeys: pendingKeys,

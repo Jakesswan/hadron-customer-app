@@ -546,6 +546,17 @@
         else window.limsGo(view, { id });
       };
       setTimeout(go, 400);
+    } else if (parts[0] === 'roenq' && parts[1]) {
+      // #roenq/<id>: one RO enquiry (Order an RO Plant, ro-enquiry.js), e.g. from a notification
+      const id = safeDecode(parts[1]);
+      clearHash();
+      if (id === null) return;   // malformed link
+      if (typeof window.openWindow === 'function') window.openWindow('roenquiry');
+      const go = (n) => {
+        if (window.HG_ROENQ && typeof window.HG_ROENQ.openEnquiry === 'function') return window.HG_ROENQ.openEnquiry(id);
+        if (n > 0) setTimeout(() => go(n - 1), 150);
+      };
+      setTimeout(() => go(20), 300);
     } else if (parts[0] === 'qr') {
       clearHash();
       if (typeof window.openWindow === 'function') window.openWindow('qr');

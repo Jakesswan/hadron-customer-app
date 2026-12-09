@@ -68,6 +68,7 @@
   const TILE_WORDS = {
     dosage: 'dose dosing chlorine coagulant', waterindex: 'lsi rsi psi langelier ryznar puckorius stiff davis saturation scaling corrosion',
     coolingtower: 'cooling tower cycles blowdown', boiler: 'boiler steam blowdown cycles', softener: 'softener hardness resin salt',
+    roenquiry: 'ro reverse osmosis plant order enquiry quote quotation buy desalination borehole purification',
     rocalc: 'ro reverse osmosis membrane recovery rejection', converters: 'convert units conversion', neutralise: 'acid alkali neutralise ph',
     effluent: 'effluent wastewater sludge', pool: 'pool swimming', 'jartest-dss': 'jar test coagulation', history: 'history saved calculations',
     servicereport: 'service report visit', jobs: 'jobs tasks timer', customers: 'customers clients', assets: 'assets sites equipment qr',
