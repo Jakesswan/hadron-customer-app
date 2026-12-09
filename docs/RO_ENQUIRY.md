@@ -12,7 +12,7 @@ reviewed November code. The migration was written again from the handover's rule
 | File | What |
 |---|---|
 | `ro-enquiry.js` | The whole tool: questions (`STEPS`, `AN`), engineering (`assess`, `ionBalance`, `sansCheck`, `completeness`), screens, sending, lists, staff actions; `selfTest()` (22 checks) |
-| `supabase/migrations/0023_ro_enquiries.sql` | Table, RLS, triggers, sequence. **Not applied.** |
+| `supabase/migrations/0023_ro_enquiries.sql` | Table, RLS, triggers, sequence. Applied to production 2026-12-09. |
 | `index.html` | Tile (Calculators, after RO Performance), window `window-roenquiry`, script tag, guest access, icon maps, the `#roenq/` route |
 | `sw.js` | App-shell entry |
 | `qr-app.js` | `#roenq/<id>` opens one enquiry (the push links to it) |
@@ -78,7 +78,7 @@ public.ro_enquiry_seq;` then drop the 7 `public.ro_enquiries_*` functions (liste
 * Local app as a guest on a phone-sized screen, light and dark: all 8 steps, the review, and the sign-up sheet on Send.
   Staff view (simulated, no server): engineering pre-size, "Sent by", status editor, escaped customer text, the
   `#roenq/` link. No console errors.
-* Not tested: a real send against Supabase (the table doesn't exist until 0023 is applied).
+* 0023 applied to production 2026-12-09; the security advisor flags nothing for `ro_enquiries`. Not yet tested: a real send against production (needs the app version with this code).
 
 ## Open decisions (defaults ship unless Jaco decides otherwise)
 

@@ -1,5 +1,6 @@
--- 0023_ro_enquiries.sql — Order an RO plant: the RO enquiry questionnaire (ro-enquiry.js). Drafted 2026-12-09; NOT applied.
--- Apply only with Jaco's OK, and BEFORE the app version that uses it reaches phones (it writes to this table).
+-- 0023_ro_enquiries.sql — Order an RO plant: the RO enquiry questionnaire (ro-enquiry.js). Drafted 2026-12-09; approved by Jaco and applied to
+-- prod flttrqcstzprtxcdvexx 2026-12-09 (as 0023_ro_enquiries, then 0023_ro_enquiries_search_path: the security advisor
+-- asked for a fixed search_path on four functions; this file has both). Before the app version that uses it.
 --
 -- A customer's enquiry is written into their own organisation (tenant isolation as everywhere: organisation_id =
 -- current_org()). Two server paths, and only these, cross organisations:
@@ -40,7 +41,7 @@ begin;
 -- Hadron's organisation, by id
 -- ------------------------------------------------------------------------------------------------------------------
 create or replace function public.ro_enquiries_hadron_org()
-returns uuid language sql immutable
+returns uuid language sql immutable set search_path = public
 as $$ select 'e955af0c-cbbf-4696-a2b9-5cde4f882892'::uuid $$;
 
 -- ------------------------------------------------------------------------------------------------------------------
@@ -104,7 +105,7 @@ create policy ro_enquiries_update on public.ro_enquiries for update
 -- The payload's shape and size
 -- ------------------------------------------------------------------------------------------------------------------
 create or replace function public.ro_enquiries_check_payload(p jsonb)
-returns void language plpgsql immutable
+returns void language plpgsql immutable set search_path = public
 as $$
 declare
   k text;
@@ -149,7 +150,7 @@ $$;
 -- The short summary the lists show (built here, from the answers: never what a client says it is)
 -- ------------------------------------------------------------------------------------------------------------------
 create or replace function public.ro_enquiries_summary(p jsonb)
-returns jsonb language sql immutable
+returns jsonb language sql immutable set search_path = public
 as $$
   with a as (
     select case when jsonb_typeof(p -> 'answers') = 'object' then p -> 'answers' else '{}'::jsonb end as a,
@@ -247,7 +248,7 @@ $$;
 -- Before update: sent content is write-once; status and notes are Hadron's owners'; hiding is an owner's
 -- ------------------------------------------------------------------------------------------------------------------
 create or replace function public.ro_enquiries_guard()
-returns trigger language plpgsql
+returns trigger language plpgsql set search_path = public
 as $$
 declare
   hadron uuid := public.ro_enquiries_hadron_org();
