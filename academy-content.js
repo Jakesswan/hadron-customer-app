@@ -349,7 +349,7 @@ Settling tanks remove the bulk of the floc, but ≥ 1 NTU residual is normal and
 
 ## Rapid sand filter
 
-The original. A bed of 0.7–1.2 m of silica sand (effective size 0.5–0.7 mm, uniformity coefficient < 1.7) on a gravel support. Rate 5–8 m/h. Run lengths 24–72 h. Backwashed by reversing flow at 36–55 m/h, optionally with air scour. Cheap, robust, well-understood. Limitation: the surface clogs first, head loss climbs sharply, and most of the bed depth is wasted as a sterile zone.
+The original. A bed of 0.7–1.2 m of silica sand (effective size 0.5–0.7 mm, uniformity coefficient < 1.7) on a gravel support. Rate 5–8 m/h. Run lengths 24–72 h. Backwashed by reversing the flow: after air scour a water rate of 12–30 m/h is enough, while a water-only wash needs 36–55 m/h (see m2). Cheap, robust, well-understood. Limitation: the surface clogs first, head loss climbs sharply, and most of the bed depth is wasted as a sterile zone.
 
 ## Dual-media (anthracite + sand)
 
@@ -383,11 +383,22 @@ Traditional rapid-sand filters use 200–300 mm of graded gravel between the und
 
 Older designs, mainly in the USA, used water-only backwash at high rates. South African practice uses _air scour first_, at about 18–36 m/h for 1–3 minutes, to break up surface mud-balls. Longer is no better, because the air starts to form channels. Some designs then run air + water together, kept below fluidisation. Finally, wash with water at 12–30 m/h, depending on the sand size, until the wash water runs clear. The bed is seldom expanded by more than 10 %. Air scour uses less wash water and cleans the bed far better than water alone.
 
+There are two designs. Never mix their rates:
+
+| Step | Air-scour wash (most SA sand filters) | Fully fluidised wash (many dual and multimedia filters) |
+|---|---|---|
+| Air alone | 18–36 m/h for 1–3 min | 54–90 m/h for 2–4 min |
+| Air and water together | Coarse sand only (over 0.9 mm): air 50–60 m/h, water 10–15 m/h | Only if the filter was designed for it |
+| Water alone | 12–30 m/h until clear | 36–55 m/h for 5–8 min |
+| Bed expansion | Seldom over 10 % | About 20–30 % |
+
+The design manual of your own filter comes first. Air at the high rates can disturb a gravel layer, so it needs an underdrain made for it.
+
 ## Wash troughs and rise rate
 
 Wash troughs sit 250–400 mm above the unexpanded bed. Backwash water carries solids up to the trough lip and overflows to waste. With air scour, the water wash rise rate is about 0.2–0.5 m/min (12–30 m/h) — too low and solids settle back; too high and media washes over the lip. Trough geometry (V-notch vs flat) and spacing matter for even collection.
 
-_Source: WRC Handbook Ch B3 and Ch C2; Xylem Leopold underdrain literature; Kawamura Ch 6._`,
+_Source: WRC Handbook Ch B3 and Ch C2; Nalco Water Handbook Ch 6; Xylem Leopold underdrain literature; Kawamura Ch 6._`,
 
   'c-pot-202/m3': `## Three reasons to take a filter off-line
 
@@ -466,11 +477,12 @@ This is the operator's drill — what you actually do, not what the textbook say
 - Switch out of service to wash sequence
 - Drain to wash level (or not, if pressure-filter)
 
-**Backwash sequence (typical):**
-1. Air scour 60 m/h × 2 min — mud-ball break
-2. Air + water (air about 55 m/h, water 10–15 m/h) × 3 min — sub-fluidised wash
-3. Water only 50 m/h × 5–7 min — fluidised wash
-4. Drain to settle, refill to ripen, return to service
+**Backwash sequence (typical sand filter with air scour; use your own filter's design rates, see m2):**
+1. Drain to just above the sand
+2. Air scour 18–36 m/h × 2–3 min — mud-ball break
+3. Wait about 1 min for trapped air to escape, so that media is not thrown into the trough
+4. Water only, opened slowly, 12–30 m/h until the wash water runs clear
+5. Refill, ripen, and return to service
 
 Total backwash water ≈ 1–3 % of plant production.
 
@@ -1055,12 +1067,12 @@ In presence of ammonia (NH₃), chlorine forms chloramines progressively:
 
 The Cl:N mass ratio tells you which species dominates:
 - Up to about 5:1 → mostly monochloramine
-- 5:1 to 7.6:1 → chloramines are destroyed (to N₂ gas and chloride) and the residual drops
-- Above 7.6:1 → free chlorine
+- 5:1 up to the breakpoint → chloramines are destroyed (to N₂ gas and chloride) and the residual drops
+- Past the breakpoint → free chlorine. The breakpoint is 7.6:1 in theory and usually 8–10:1 in practice
 
 ## The breakpoint dip
 
-Plot residual chlorine against dose. At first, residual climbs as chloramines form. Past Cl:N ≈ 5:1, the curve _dips_ — chloramines decompose faster than new ones form. The minimum (the **breakpoint**) is at Cl:N ≈ 7.6:1 stoichiometric, but practical breakpoint is typically 8–10:1 because of natural organics that consume extra Cl.
+Plot residual chlorine against dose. At first, residual climbs as chloramines form. Past Cl:N ≈ 5:1, the curve _dips_ — chloramines decompose faster than new ones form. The minimum (the **breakpoint**) is at Cl:N ≈ 7.6:1 stoichiometric, but in practice it is usually 8–10:1, because organics, iron and manganese use up extra chlorine. Plan the dose on 8–10:1 and confirm it with a demand curve.
 
 Beyond the breakpoint, every extra mg of Cl appears as free residual.
 
@@ -1121,7 +1133,7 @@ The on-line analyser (DPD photometric or amperometric) lives on a sample line ta
 - Minimum-distance, no dead legs (avoid biofilm growth)
 - Constant flow, throttled to manufacturer spec (e.g. 500 mL/min)
 - Sample temperature controlled if possible (heat-tracing or cooling)
-- Calibrated against grab samples at least monthly
+- Compared with a grab sample every day, and calibrated or verified at the intervals in EQ-202 m2 (monthly for DPD, weekly for amperometric)
 
 ## Compound-loop control
 
@@ -1272,7 +1284,7 @@ A typical 2 ML/d ClO₂ skid:
 - **Stock tanks** — 25 % NaClO₂ solution and 30 % HCl, each in its own HDPE bund with its own labelled fill point (see the safety section below). Day tanks size to 2–3 days' supply.
 - **Generator vessel** — small reactor (1–10 L) with mixing baffle; reaction completes in seconds.
 - **Dilution / quench** — dilution water flow chosen so ClO₂ concentration is 2 000–3 000 ppm (stronger solutions release ClO₂ gas, which can explode at over about 10 % by volume in air; follow the generator supplier's limit).
-- **Dosing pumps** — calibrated to chlorite : acid stoichiometric ratio.
+- **Dosing pumps** — set to the generator's fixed ratio. Many acid-chlorite generators, and the Dosage Calculator, use 1:1 by volume, which keeps the acid in excess so that the chlorite converts properly.
 - **ClO₂ analyser + dosing trim loop** — closed-loop residual control.
 - **Sample line** — to plant water.
 
@@ -1299,9 +1311,14 @@ The ClO₂ Skid Sizing tool in the Dosage Calculator does this:
 
 ## Refill intervals
 
-Typical:
-- 25 % NaClO₂ — 25 kg drum lasts 3–5 days at 2 ML/d
-- 30 % HCl — 25 L drum lasts ~2 days at 2 ML/d
+Work them out from the dose. Example: 2 ML/d at 0.5 mg/L ClO₂, 80 % yield, equal volumes of both chemicals:
+
+- ClO₂ needed = 2 × 0.5 = 1.0 kg/d
+- Pure NaClO₂ = 1.0 × 1.68 ÷ 0.80 = 2.1 kg/d, which is 8.4 kg/d (6.9 L/d) of 25 % solution
+- HCl at 1:1 by volume = 6.9 L/d
+- A 25 kg drum of chlorite lasts about 3 days, and a 25 L drum of acid about 3½ days
+
+At double the dose the drums last half as long. The chlorine dioxide tool in the Dosage Calculator does this sum for your plant.
 
 Keep at least two weeks of both in stock, and never let either run dry — generator stalls produce un-reacted feed in finished water (chlorite or HCl into product).
 
@@ -3778,7 +3795,7 @@ Test the booth water at least weekly:
 - **Conductivity** — ideally below 8 000 µS/cm. Booths can run above 40 000 µS/cm, but corrosion increases; blow down to bring it back
 - **Bacteria** — dip slides weekly; keep counts below 10³–10⁴
 - **Paint capture** — aim to capture 90–95 % of the paint solids
-- **Sludge** — sludge from a float unit (Palin or Hydropac) should be over 20 % solids; from a filter unit, over 40 %
+- **Sludge** — wet float skimmed straight from the pit is only about 5–8 % solids. After a consolidation unit (Palin or Hydropac) it should be over 20 %, and off a filter unit over 40 %
 - **Sludge depth in the pit**, and how sticky the booth floor feels — simple checks that something is drifting
 
 _Source: Paint Detack Treatment Guide (Dober) — overspray, booth types, testing and sludge removal; Nalco Water Handbook Ch 22._`,
@@ -3856,7 +3873,7 @@ Most plants run a level-trigger auto-make-up with periodic blowdown to control T
 
 ## Sludge skim / bottom-pump
 
-Every 4–8 h: skim float to dewatering pit. Every shift: log volume removed. Sludge runs ~ 5–8 % DS leaving the booth. Belt-press or filter-press dewaters to 30–40 % cake.
+Every 4–8 h: skim float to dewatering pit. Every shift: log volume removed. Wet float straight from the pit is about 5–8 % DS. A consolidation unit (Palin or Hydropac) should bring it to over 20 %, a belt press to 30–40 %, and a filter unit to over 40 %. If your unit falls below its figure, check the flocculant dose and the air.
 
 _Source: Hadron Paint Detack Treatment Guide, Section 5._`,
 
@@ -4812,10 +4829,10 @@ Forms from phosphate-based programmes if Ca × PO₄ × pH product exceeds thres
 
 ## The four indices
 
-- **LSI** (Langelier) — the standard, fresh water TDS < 500 mg/L
+- **LSI** (Langelier) — the standard, for water with a TDS up to about 10 000 mg/L, which covers almost all cooling towers
 - **RSI** (Ryznar) — gives stability category from corrosive to scaling
 - **PSI** (Puckorius) — empirical, for cooling water specifically (corrects for high-cycle effects)
-- **S&DSI** (Stiff-Davis) — for high-TDS waters (> 4 000 mg/L)
+- **S&DSI** (Stiff-Davis) — for high-TDS waters (over about 10 000 mg/L)
 
 The app's LSI & RSI Index tool calculates all four: LSI, RSI, PSI and S&DSI. CHEM-201 m2 explains the formulas.
 
@@ -4846,7 +4863,7 @@ Most cooling systems have three different metals — mild steel (heat exchanger 
 General + localised corrosion. Drivers: dissolved O₂, Cl⁻, SO₄, low pH, low alkalinity. Symptom: red rust on suction strainers; thin, sometimes pitted, surface.
 
 ### Copper alloys (admiralty brass, 90/10 Cu/Ni)
-Selective leaching (dezincification of brass), MIC, pitting under deposits. Drivers: free Cl₂ > 0.5 mg/L, NH₃, polysulfide. Symptom: green / blue corrosion product, pinhole leaks.
+Selective leaching (dezincification of brass), MIC, pitting under deposits. Drivers: too much free chlorine (it strips the protective film; see m2), NH₃, polysulfide. Symptom: green / blue corrosion product, pinhole leaks.
 
 ### Galvanised steel (zinc on steel)
 Sacrificial protection until zinc consumed. White rust forms on new galvanising when the pH is above about 8.3, especially in soft, low-alkalinity water. Symptom: white, waxy deposits on the galvanised surfaces.
@@ -4872,6 +4889,13 @@ Most modern programmes:
 ## Tolyltriazole for copper
 
 Tolyltriazole (TTZ) and benzotriazole (BTZ) form chemisorbed films on Cu/Cu-alloy surfaces. Dose 1–3 mg/L active. Not optional in any system with Cu.
+
+**Chlorine and copper.** Free chlorine strips the azole film, and over about 0.5 mg/L it also starts to break down some phosphonates. But the tower needs at least 0.5 mg/L to control _Legionella_ (m3), and that comes first. So in a system with copper:
+
+- Hold the free chlorine close to 0.5 mg/L, and do not run above 1 mg/L except during a planned shock dose
+- Dose steadily in place of large slugs, and keep the azole residual up (halogen-resistant azoles are available)
+- At a pH over 7.5, consider bromine
+- Check the result on copper coupons
 
 ## Programme verification
 
@@ -4899,7 +4923,7 @@ Biofilm is dramatically harder to inactivate than planktonic cells (1 000× the 
 
 ## Oxidising biocides
 
-- **Free chlorine** — cheap, effective, residual control, depleted by NOM. Maintain 0.5–1 mg/L free.
+- **Free chlorine** — cheap, effective, residual control, depleted by NOM. Maintain 0.5–1 mg/L free; with copper in the system stay near 0.5 (see m2).
 - **Bromine** (NaBr + Cl₂ → HOBr) — works at higher pH (HOBr pKa = 8.7 vs HOCl 7.5)
 - **Chlorine dioxide** — strong, no THM formation, biofilm penetration. ~ 0.2 mg/L target.
 - **Stabilised oxidants** (BCDMH, DBDMH tablets) — slow-release, automated.
@@ -4916,9 +4940,8 @@ For periodic shock or where oxidising biocide ineffective:
 ## Legionella risk
 
 Cooling towers must be assessed under OHS Act / SANS 893:
-- Routine HPC < 10 000 cfu/mL
-- Legionella < 1 000 cfu/L
-- Quarterly verification
+- Dip slides or HPC weekly: < 10 000 cfu/mL
+- Legionella sample at least quarterly: over 100 cfu/L needs a review, over 1 000 cfu/L immediate action (see CHEM-202 m3)
 
 Risk-mitigation programme:
 - Drift eliminators in good condition
@@ -4944,13 +4967,14 @@ _Source: Nalco Water Handbook Ch 18; HSE L8 ACoP — Legionella; SANS 893; AWT T
 - Hardness, alkalinity (jar titrations)
 - Total iron / manganese (post-corrosion proxy)
 - Inhibitor residual (chemical-specific test kit or fluorescent tracer)
+- Dip slides or HPC (general bacteria)
 
 ### Monthly
 - Full water analysis (Cl⁻, SO₄, SiO₂, total Fe, total Mn)
-- Corrosion coupon mass-loss read
-- HPC + Legionella sample
+- Corrosion coupon check (exposed for 30–90 days)
 
 ### Quarterly
+- _Legionella_ sample, at least quarterly. Sample monthly or more often while a system is being brought under control, or if the risk assessment says so
 - Heat-exchanger inspection (deposit weight)
 - Programme review with chemistry supplier
 
@@ -5481,7 +5505,7 @@ A steam boiler runs at high temperature, high pressure, with constant evaporatio
 Ca²⁺ + Mg²⁺ entering with feedwater concentrate in boiler water and precipitate as CaCO₃, CaSO₄, MgSiO₃ on the hot tube side. 1 mm of scale can raise tube metal temperature 50–100 °C → tube failure. Hardness in feedwater must approach zero.
 
 ### Dissolved oxygen
-Causes pitting. Even 50 ppb O₂ causes localised pinhole failures over months. Mechanical deaeration + chemical scavenger required.
+Causes pitting. Even 50 ppb O₂ causes localised pinhole failures over months. The target out of a deaerator is therefore 7 ppb or less, and a chemical scavenger removes the rest (see BOIL-201 m3).
 
 ### Silica
 Volatile under high-pressure boiler conditions, carries over with steam, deposits on superheater + turbine blades. Boiler-water silica limits drop with pressure: 150 mg/L below 20 bar, 20 mg/L at about 60 bar, and 2 mg/L or less above 70 bar (see m2).
@@ -5673,7 +5697,7 @@ That pH range belongs to the phosphate-residual programme only. Other programmes
 
 ### All-volatile treatment (AVT)
 HP and supercritical:
-- Only volatile species (NH₃ for pH, hydrazine / DEHA for O₂)
+- Only volatile species (NH₃ for pH; hydrazine, carbohydrazide or DEHA for O₂ where the programme is a reducing one)
 - No solids in boiler water → no carry-over of solids in steam
 - Demands polished water (no hardness, near-zero TDS)
 
@@ -5694,14 +5718,15 @@ Operating outside the envelope = caustic gouging (above) or acidic phosphate att
 
 ## AVT(R) vs AVT(O)
 
-- AVT(R) — reducing AVT, with hydrazine or DEHA scavenger. Standard for steam-only boilers.
-- AVT(O) — oxidising AVT, with low-level dissolved oxygen (5–20 ppb) for ferritic-steel passivation. Used in supercritical units.
+- **AVT(R)** — reducing AVT, with a scavenger such as hydrazine or carbohydrazide. Use it where the feedwater system contains copper alloys, which need reducing conditions.
+- **AVT(O)** — oxidising AVT, normally with no scavenger. For all-steel systems only. A trace of oxygen, about 5–10 ppb at the economiser inlet (some guidance allows up to 30 ppb), builds a tighter oxide layer and lowers flow-accelerated corrosion.
+- **Oxygenated treatment (OT)** — oxygen is dosed on purpose, about 30–150 ppb in once-through units. The usual choice for supercritical boilers. It needs an all-steel system, condensate polishers and extremely pure feedwater.
 
 ## Polymer dispersants
 
 Even in phosphate-pH systems, a polyacrylate or sulfonated copolymer at 5–15 mg/L holds suspended scale-precipitate in dispersion until blowdown carries it out. Without the polymer, scale falls onto the tube surface.
 
-_Source: Nalco Water Handbook Ch 12; EPRI feedwater chemistry guidelines._`,
+_Source: Nalco Water Handbook Ch 11 and 33; EPRI feedwater chemistry guidelines._`,
 
   'c-boil-201/m3': `## Mechanical removal first
 
@@ -5750,16 +5775,23 @@ After mechanical deaeration, residual O₂ is reduced chemically:
 
 ## Residual O₂ targets
 
-- Low pressure: < 50 ppb
-- Medium pressure: < 20 ppb
-- High pressure: < 7 ppb
-- Supercritical: < 5 ppb
+Measured in the feedwater **before** the scavenger is added:
+
+| Equipment | O₂ leaving it |
+|---|---|
+| Deaerator | 7 ppb or less, at any boiler pressure |
+| Deaerating heater | up to about 40 ppb |
+| Hot feed tank only (small low-pressure boilers) | far higher; it depends on the tank temperature |
+
+The scavenger must remove whatever is left, so that no measurable oxygen reaches the boiler. 50 ppb is not a safe target at any pressure. If a deaerator gives more than 7 ppb, check its temperature, pressure, vent and sprays before you raise the scavenger dose.
+
+Units on AVT(O) or oxygenated treatment are the exception: they run with a small, controlled amount of oxygen (see m2).
 
 ## ORP-based scavenger control
 
 Modern HP plants use ORP probes on deaerator outlet for closed-loop scavenger control. Target ORP −300 to −400 mV (reducing). Below = over-fed; above = under-fed.
 
-_Source: Nalco Water Handbook Ch 13; ASME Consensus on Boiler Water Quality._`,
+_Source: Nalco Water Handbook Ch 9 and 10; ASME consensus feedwater limits, as given in UFC 3-240-13FN._`,
 
   'c-boil-201/m4': `## Volatile vs non-volatile alkalinity
 
@@ -6520,7 +6552,7 @@ This pattern — salt passage far above expected, with only a small loss of flow
 
 ## When to call the membrane supplier
 
-When normalised performance has degraded > 20 % from design and three CIP cycles haven't recovered it. Element replacement may be needed; supplier autopsy can confirm.
+When three proper CIPs in a row have not brought the normalised flow back to within about 10 % of its starting value, or the salt passage stays high after a CIP. RO-301 m4 gives the signs that elements are at the end of their life; a supplier autopsy can confirm the cause.
 
 _Source: Hadron RO Performance Calc; Hydranautics IMS Design; DuPont WAVE._`,
 
@@ -6569,7 +6601,7 @@ Standard SA design:
 - Anthracite (1.0–1.2 mm) + silica sand (0.5–0.7 mm) + sometimes garnet (0.3 mm)
 - Underdrain: Leopold or nozzle plate
 - Filtration rate 8–12 m/h
-- Backwash with air + water, at a water rate of 30–50 m/h
+- Backwash: air scour, then a fluidised water wash at 36–55 m/h (see EQ-201 m3)
 - Typical service interval 24–48 h
 
 ## Final guard cartridge
@@ -6663,12 +6695,12 @@ Antiscalants don't prevent _saturation_ — they prevent _crystallisation_:
 - Most commercial products are phosphonate + polymer + dispersant
 - Vendor will run feedwater analysis through projection software (Vitec, AquaWorks, Pretreat-Plus)
 
-## When phosphonate is wrong
+## Match the product to the water
 
-- High Sr / Ba in feed → use polymer
-- Very high silica (> 100 mg/L) → use polymer
-- Very high iron / Mn → use polymer + dispersant
-- Effluent reuse with high organics → use polymer (phosphonate fouls quickly)
+- **High strontium or barium** → phosphonates and phosphonate blends are the usual choice for sulfate scale. Let the projection software pick the product and the highest safe recovery. Do not use sulfuric acid for pH control here: the extra sulfate makes barium and strontium scale worse. Use hydrochloric acid
+- **Very high silica (> 100 mg/L in the concentrate)** → a silica-specific polymer or blend, and limit the recovery
+- **Very high iron / Mn** → remove it in the pretreatment first; then a product with a dispersant
+- **Effluent reuse with high organics** → confirm with a pilot. Polymers can feed biofilm and can react with leftover coagulant; phosphonates add phosphorus to the concentrate
 
 ## Testing dose
 
@@ -6676,7 +6708,7 @@ Vendor tools predict the minimum dose for your feedwater. Real-world: start at v
 
 Operational dose typically 3–6 mg/L. Don't underdose — scaling damage is permanent.
 
-_Source: Avista Technologies — Antiscalant Manual; Hydranautics — Antiscalant Selection Guide._`,
+_Source: Nalco Water Handbook Ch 8 (antiscalants, sulfate scale); Avista Technologies — Antiscalant Manual; Hydranautics — Antiscalant Selection Guide._`,
 
   'c-ro-202/m4': `## Calculating dose
 
@@ -6888,16 +6920,16 @@ A dedicated CIP rig:
 
 ## When clean doesn't work
 
-If three CIPs in succession don't restore performance to within 90 % of normalised baseline, membrane is at end-of-life. Replacement strategy: stagger over 2–3 years (replace stage 2 first, since it sees worst conditions; rotate stage 1 elements to stage 2 next round).
+If three proper CIPs in a row don't bring the normalised flow back to at least 90 % of its starting value, stop cleaning. Find out what is on the membrane (weigh the elements, or send one for autopsy) and correct the pretreatment or the cleaning recipe. Module m4 gives the end-of-life signs and shows how to replace the elements.
 
 _Source: Hydranautics CIP Guide; DuPont — Membrane Cleaning Bulletin._`,
 
   'c-ro-301/m4': `## Predicting membrane life
 
-A membrane element typically lasts 3–7 years in brackish water RO. Key indicators of approaching end-of-life:
+A membrane element typically lasts 3–7 years in brackish water RO. There is no single limit: the real test is whether the plant still makes the quality and the flow you need at a feed pressure the pump can give. As a guide, plan the replacement when, after a proper CIP:
 
-- Normalised flow > 25 % below initial after CIP
-- Salt passage > 2× initial after CIP
+- Normalised flow is still more than 25 % below initial
+- Salt passage is still more than 2× initial
 - Visible damage (creasing, telescoping, brown deposits not removable)
 - Element ΔP > 1.0 bar individual
 
@@ -6908,16 +6940,20 @@ The "last-stage ΔP rises first" pattern points to scaling (particles and biofil
 2. Scaling begins there
 3. ΔP rises across stage 2
 4. Cleaning recovers some but not all
-5. Eventually stage 2 is saturated; replace
+5. Eventually the scaled elements no longer recover; replace them
 
-## Stagger replacement
+To see which elements are the problem, take out a lead and a tail element, drain them for 20 minutes and weigh them. A clean 8-inch element weighs about 16 kg. A heavy tail element points to scaling; a heavy lead element points to biofilm or particles.
 
-The cheapest strategy:
-- Year N: replace stage 2 elements (move new to stage 2)
-- Year N+1: replace stage 1 elements (move stage 1 from year N-1 to stage 2)
-- Year N+2: repeat
+## Replace a few at a time
 
-Result: each element sees ~3 years stage 1 + ~2 years stage 2. Whole system rotated every 2–3 years at half-cost-per-year of replacing all annually.
+You can replace everything at once, one train at a time, or one or two elements per vessel each year. For a partial replacement:
+
+1. Remove the elements that are worst. These are usually the lead ones, which work the hardest; with scaling they are the tail ones
+2. Slowly push the remaining elements towards the feed end. Going too fast can roll a brine seal and jam the vessel
+3. **Put the new elements in the tail positions.** In the lead position a new element takes too much flow and fouls early
+4. Write down the serial number and the position of every element
+
+Do not move scaled or fouled elements into another stage: they take the problem with them. Fix the cause first, or the new elements will fail in the same way.
 
 ## Used-element autopsy
 
@@ -6945,7 +6981,7 @@ When buying:
 - Verify membrane area, geometry, performance ratings
 - Check warranty terms
 
-_Source: Hydranautics + DuPont end-of-life guides; IDA Yearbook membrane longevity studies._`,
+_Source: Hydranautics TSB 126 — Criteria for Replacement of RO Membrane Elements; DuPont FilmTec guidance._`,
 
   /* ════════════════════════════════════════════════════════════════
      TRACK 8 — TREATMENT EQUIPMENT
@@ -7276,23 +7312,24 @@ _Source: WRC Handbook Ch B3; AWWA M44 — Backwashing Filter Media._`,
 
   'c-eq-201/m3': `## Backwash phases
 
-Standard sequence on a multimedia filter designed for a fully fluidised wash. The rates below are for that design. Most South African sand filters use air scour with a gentler water wash instead: air at about 18–36 m/h, then water at 12–30 m/h, with the bed seldom expanded by more than 10 % (WRC Handbook; see POT-202 m2). Always use the rates your filter was designed for.
+Typical sequence on a multimedia filter designed for a fully fluidised wash. The rates below are for that design only. Most South African sand filters use air scour with a gentler water wash instead: air at about 18–36 m/h, then water at 12–30 m/h, with the bed seldom expanded by more than 10 % (WRC Handbook; see POT-202 m2). Always use the rates your filter was designed for.
 
 ### Phase 1: Air scour (mud-ball break)
-- Air rate 60–80 m/h
-- Duration 2–3 min
+- Air rate 54–90 m/h
+- Duration 2–4 min
 - Water level just above sand surface
 - Breaks up surface mud, dislodges sticky deposits
 
 ### Phase 2: Air + water (sub-fluidised wash)
-- Air at same rate
-- Water 35–45 m/h (below fluidisation)
+- Only on filters designed for it; on others, go straight to phase 3
+- Air 50–60 m/h
+- Water 10–15 m/h (well below fluidisation)
 - Duration 3–5 min
 - Suspends solids without lifting media
 
 ### Phase 3: Water-only (fluidised wash)
 - Air off
-- Water 50–55 m/h (fluidised, expanded ~30 %)
+- Water 36–55 m/h (fluidised, expanded 20–30 %)
 - Duration 5–8 min
 - Carries solids to wash trough
 
@@ -7310,11 +7347,11 @@ The trough lip must sit clear of the expanded bed; POT-202 m2 gives the dimensio
 - V-notch — better for low rise rates, more even distribution
 - Flat — handles higher rates
 
-The backwash rise rate is 0.8–0.9 m/min at the wash rate given here (50–55 m/h). Too low and solids fall back; too high and media carries over.
+The backwash rise rate is 0.6–0.9 m/min at the wash rate given here (36–55 m/h). Too low and solids fall back; too high and media carries over.
 
 ## Backwash rate vs media
 
-Rate must fluidise the media without expelling it. For 0.5 mm sand at 25 °C: 50 m/h. For 1.0 mm anthracite: 65 m/h. Multimedia uses 55–60 m/h to balance both.
+The rate must fluidise the coarsest grains of every layer without washing out the finest. Most dual and multimedia beds fall within 36–55 m/h at 25 °C, and coarser media needs the top of the range. Use the media supplier's expansion curve, and check the bed expansion during a wash.
 
 ## Cold-water adjustment
 
@@ -7441,13 +7478,13 @@ Two technologies:
 - Reagent (DPD) added to sample, develops pink colour, photometric reading
 - Hach CL17 / Endress E+H series
 - 0.05–5 mg/L range
-- Reagent change monthly; check weekly against a DPD grab sample
+- Change the reagents monthly (a set lasts about 30 days) and verify the analyser each time; compare it with a DPD grab sample every day
 
 ### Amperometric
 - Direct electrochemical reading
 - No reagent
 - More precise at low residual (< 0.1 mg/L)
-- Calibration weekly with DPD grab
+- Calibrate weekly against a DPD grab sample; compare daily
 
 For most water plants, DPD is adequate. For drinking-water at low residual, amperometric preferred.
 
@@ -7461,12 +7498,15 @@ For most water plants, DPD is adequate. For drinking-water at low residual, ampe
 
 | Instrument | Cleaning | Calibration |
 |---|---|---|
-| pH | Weekly | Weekly buffer check; monthly two-point calibration |
+| pH, clean water | Weekly | Weekly buffer check; monthly two-point calibration |
+| pH, effluent or strong acid | Weekly | Weekly two-point calibration |
 | ORP | Monthly | Quarterly |
 | Conductivity | Monthly | Quarterly |
 | Turbidity | Monthly cell wipe | Quarterly with formazin |
-| Cl₂ DPD | Weekly reagent change | Monthly with grab |
+| Cl₂ DPD | Monthly, with the reagent change | Verify monthly, after the reagent change |
 | Cl₂ amperometric | Weekly | Weekly with DPD grab |
+
+These are the usual minimums. Calibrate sooner if a check fails, and follow the maker's manual where it asks for more. The daily grab sample for chlorine is a separate check, not a calibration (see m3).
 
 _Source: Hach Analytical Procedures; AWWA M53 — Operational Monitoring._`,
 
@@ -9160,7 +9200,7 @@ where γ is activity coefficient (< 1 for high ionic strength).
 
 For dilute fresh water, γ ≈ 1.0; for cooling water at 5× cycles, γ might be 0.6–0.7.
 
-This is why high-TDS solubility indices (S&DSI, Stiff-Davis) replace the simple LSI in cooling and brine systems.
+This is why the Stiff-Davis index (S&DSI) replaces the LSI in seawater, brine and RO concentrate with a TDS over about 10 000 mg/L. Cooling water is normally well below that, so the LSI still applies there.
 
 ## Solubility limits in practice
 
@@ -9181,7 +9221,7 @@ _Source: Stumm & Morgan Ch 6; Snoeyink & Jenkins — Water Chemistry._`,
 Different applications need different indices:
 
 ### LSI (Langelier Saturation Index)
-For fresh water with TDS < 500 mg/L. Predicts CaCO₃ scaling.
+For water with a TDS up to about 10 000 mg/L (the limit ASTM uses for RO concentrate). Predicts CaCO₃ scaling.
 - LSI > 0: scaling
 - LSI < 0: corrosive
 - LSI ≈ 0: balanced
@@ -9208,7 +9248,7 @@ For cooling water specifically. Adjusts LSI for high-cycle effects:
 PSI > 6 → corrosive; < 6 → scaling. Used in modern Nalco-style cooling water assessment.
 
 ### S&DSI (Stiff-Davis Stability Index)
-For high-TDS water (> 4 000 mg/L), seawater, brine. Activity-coefficient corrected.
+For water with a TDS over about 10 000 mg/L: seawater, brine, and strong RO concentrate. Activity-coefficient corrected.
 
   S&DSI = pH − pH_s − activity_correction
 
@@ -9222,12 +9262,13 @@ For pipe corrosion (not CaCO₃ scaling). Based on Cl⁻ + SO₄²⁻ vs HCO₃�
 | Drinking water | LSI |
 | Cooling water | LSI + PSI |
 | Boiler | not LSI (use phosphate-pH curve instead) |
+| Brackish RO concentrate | LSI up to about 10 000 mg/L TDS, S&DSI above that |
 | Seawater RO | S&DSI |
 | Mining process water | Larson-Skold for pipes |
 
 The app's LSI & RSI Index tool calculates LSI, RSI, PSI and S&DSI from one water analysis. For S&DSI it works out the activity correction from the TDS. Compare the indices; consistent direction = robust answer. Disagreement between indices = water is in a transition regime, dose carefully.
 
-_Source: AWWA M58 — Internal Corrosion Control; Nalco Water Handbook Ch 2; Hadron LSI Calc._`,
+_Source: AWWA M58 — Internal Corrosion Control; Nalco Water Handbook Ch 2; ASTM D3739 (LSI for RO) and D4582 (S&DSI for RO); Hadron LSI Calc._`,
 
   'c-chem-201/m3': `## A real cooling-water example
 

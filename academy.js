@@ -2497,7 +2497,7 @@
           summary:'SDI₁₅ < 3 for membrane life. How to test it and what to do if it\'s high.',
           sections:['SDI₁₅ apparatus & procedure','MFI as alternative','Cleaning vs upgrading pretreatment'] },
         { id:'m3', title:'Antiscalant chemistry', duration:'45 min',
-          summary:'Phosphonates, polymers, blends. When phosphonate is wrong (Sr/Ba).',
+          summary:'Phosphonates, polymers, blends, and how to match the product to the water.',
           sections:['HEDP, ATMP, PBTC','Acrylates and copolymers','Vendor projection software'] },
         { id:'m4', title:'Dose calculation', duration:'25 min',
           summary:'Use the Hadron Coagulants / Dosage calc to verify the projected dose.',
@@ -2530,8 +2530,8 @@
           summary:'High-pH for organics/bio, low-pH for scale, sequence and timing.',
           sections:['High-pH: NaOH ± SDS or Na₄EDTA','Low-pH: HCl or citric','30–60 min recirculation','Soak overnight if heavy fouling'] },
         { id:'m4', title:'Replacement planning', duration:'30 min',
-          summary:'Use last-stage element ΔP to predict end-of-life.',
-          sections:['Last-stage ΔP rises first','Stagger replacement over 3 years','Used-element autopsy benefits'] }
+          summary:'Know when elements are finished, which ones to replace, and where the new ones go.',
+          sections:['End-of-life signs after a CIP','Partial replacement: new elements go in the tail positions','Used-element autopsy benefits'] }
       ]
     },
 
@@ -2590,7 +2590,7 @@
           sections:['Filtration rate 5–15 m/h','UC < 1.5 ideally','Anthracite cap depth'] },
         { id:'m3', title:'Backwash systems', duration:'45 min',
           summary:'Air-scour, water-only, simultaneous, and the sequence.',
-          sections:['Backwash rate 50–55 m/h','Air scour 50–80 m/h','Sequence: 1 min air → 2 min air+water → 5 min water'] },
+          sections:['Two designs: air-scour wash and fully fluidised wash','Rates for each, and why they must not be mixed','Sequence: air → water (air + water only where designed for it)'] },
         { id:'m4', title:'Trouble-shooting', duration:'25 min',
           summary:'Short-circuiting, jet-streaming, sludge build-up.',
           sections:['Tracer tests','Inlet baffle redesign','Sludge-pull rate'] }
@@ -2620,7 +2620,7 @@
           sections:['Hach 2100 series, on-line','DPD colorimetric (CL17 type) vs amperometric','Maintenance schedule'] },
         { id:'m3', title:'Calibration discipline', duration:'45 min',
           summary:'Two-point cal, slope, drift, validation against grab sample.',
-          sections:['Slope 92–102 % healthy','Daily zero, monthly cal','Documentation in LIMS'] },
+          sections:['Slope 92–102 % healthy','Daily grab check, monthly calibration','Documentation in LIMS'] },
         { id:'m4', title:'Audit trail', duration:'25 min',
           summary:'Use LIMS → Instruments and the Calibration reminders to keep a register that an auditor can follow.',
           sections:['Per-meter interval','Log cal events','Overdue alerts'] }
