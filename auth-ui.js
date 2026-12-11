@@ -457,7 +457,7 @@
     service_reports: 'Service report', incidents: 'Incident', sites: 'Site', customers: 'Customer',
     samples: 'Lab sample', sample_results: 'Lab result', jobs: 'Job', equipment: 'Equipment',
     academy_progress: 'Academy progress', push_subscriptions: 'Notification settings', org_invites: 'Team invite',
-    ro_enquiries: 'RO enquiry'
+    ro_enquiries: 'RO enquiry', audit_log: 'Lab audit entry'
   };
   const isDenied = function (it) { return it.code === '42501' || /row-level security|permission denied/i.test(it.reason || ''); };
   document.addEventListener('hg:sync:unsaved', function () {

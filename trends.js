@@ -24,7 +24,12 @@
   }
   const LS = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } } };
   function toast(m) { if (window.showToast) window.showToast(m); }
-  function num(v) { if (v === '' || v == null) return null; const n = parseFloat(v); return isFinite(n) ? n : null; }
+  function num(v) { if (v === '' || v == null) return null; const n = parseFloat(typeof v === 'string' && /^\s*-?\d+,\d+\s*$/.test(v) ? v.replace(',', '.') : v); return isFinite(n) ? n : null; }
+  // A reading's "<" (below the reporting limit): typed in the value ("<0.001") or kept next to it.
+  function under(t) { return t.qualifier === '<' || (typeof t.value === 'string' && /^\s*</.test(t.value)); }
+  // A reading as it was measured (trace metals too: 0.004, not 0), an average to three figures below 1, two decimals from there.
+  function show(n, q) { return n == null ? '—' : (q ? '<' : '') + String(parseFloat(Number(n).toPrecision(6))); }
+  function showAvg(n) { return n == null ? '—' : String(Math.abs(n) >= 1 ? round(n, 2) : parseFloat(Number(n).toPrecision(3))); }
   function fmtDate(d) { if (!d) return '—'; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d; const x = new Date(d); if (isNaN(x)) return String(d).slice(0, 10); const p = (n) => String(n).padStart(2, '0'); return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate()); }   // the phone's own calendar day
   // Smallest and largest of a list (Math.min.apply runs out of stack on very long lists).
   function lowHigh(vals) { let lo = Infinity, hi = -Infinity; for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; }
@@ -150,7 +155,7 @@
         const pointName = (pt && pt.name != null ? String(pt.name) : '').trim();   // any member can write a report: a name that isn't text mustn't stop Trends for everyone
         (pt && Array.isArray(pt.tests) ? pt.tests : []).forEach(t => {
           if (!t) return;
-          const v = num(t.value);
+          const q = under(t), v = num(q ? String(t.value).replace(/^\s*</, '').trim() : t.value);
           if (v == null) return;                                     // skip blank / non-numeric readings
           out.push({
             reportId: rep.id, date: rep.date,
@@ -161,7 +166,7 @@
             point: pointName || '(unnamed)',
             paramId: t.id || t.code || t.name || '?',
             name: t.name || t.code || t.id || 'Parameter', unit: t.unit || '',
-            value: v, specMin: num(t.specMin), specMax: num(t.specMax),
+            value: v, under: q, micro: /microb/i.test(t.category || '') || /\b(cfu|pfu|mpn)\b/i.test(t.unit || ''), specMin: num(t.specMin), specMax: num(t.specMax),
             pass: (typeof t.pass === 'boolean') ? t.pass : null
           });
         });
@@ -173,6 +178,11 @@
   }
 
   function inSpec(r) {
+    if (r.under) {   // "<x", as the lab judges it: in when x is at or below the maximum ("<1" organism for 0), else it can't be said
+      if (r.specMin == null && r.specMax == null) return null;
+      if (r.specMin != null && r.specMin > 0) return r.value <= r.specMin ? false : null;
+      return r.specMax == null || r.value <= r.specMax || (r.micro && r.specMax === 0 && r.value <= 1) ? true : null;
+    }
     if (typeof r.pass === 'boolean') return r.pass;
     if (r.specMin != null && r.value < r.specMin) return false;
     if (r.specMax != null && r.value > r.specMax) return false;
@@ -208,10 +218,15 @@
     const judged = rows.map(inSpec).filter(x => x !== null);
     const breaches = rows.filter(r => inSpec(r) === false).length;
     const last = rows.reduce((a, b) => new Date(a.date) >= new Date(b.date) ? a : b);
+    const [lo, hi] = lowHigh(vals), at = (v) => rows.filter(r => r.value === v);
+    const anyUnder = rows.some(r => r.under);
     return {
+      // min, max and average count a "<" reading at its reporting limit: the lowest then is below it, the average at most this
+      minText: show(lo, at(lo).some(r => r.under)), maxText: show(hi, at(hi).every(r => r.under)), latestText: show(last.value, last.under),
+      anyUnder, avgText: (anyUnder ? '≤' : '') + showAvg(vals.reduce((a, b) => a + b, 0) / vals.length),
       count: rows.length, latest: last.value, latestDate: last.date, latestIn: inSpec(last),
       unit: rows[0].unit,
-      min: lowHigh(vals)[0], max: lowHigh(vals)[1],
+      min: lo, max: hi,
       avg: vals.reduce((a, b) => a + b, 0) / vals.length,
       breaches, judgedCount: judged.length,
       pctIn: judged.length ? Math.floor((judged.filter(Boolean).length / judged.length) * 100) : null   // floored: one breach is never "100 %"
@@ -246,10 +261,10 @@
     let [vMin, vMax] = lowHigh(all.map(p => p.value));
     if (spec && spec.min != null) vMin = Math.min(vMin, spec.min);
     if (spec && spec.max != null) vMax = Math.max(vMax, spec.max);
-    if (vMin === vMax) { vMin -= 1; vMax += 1; }
+    if (vMin === vMax) { const d = Math.abs(vMin) >= 1 ? 1 : (Math.abs(vMin) / 2 || 1); vMin -= d; vMax += d; }   // (a flat trace value keeps its scale)
     const pad = (vMax - vMin) * 0.08; vMin -= pad; vMax += pad;
     const span = vMax - vMin;
-    const dp = span > 20 ? 0 : span > 2 ? 1 : span > 0.2 ? 2 : span > 0.02 ? 3 : 4;   // tick labels as short as the range allows (trace values too)
+    const dp = span > 20 ? 0 : span > 2 ? 1 : span > 0.2 ? 2 : span > 0.02 ? 3 : span > 0.002 ? 4 : span > 0.0002 ? 5 : 6;   // tick labels as short as the range allows (trace values too)
     const yticks = small ? 4 : 5;
     const yLabels = [];
     for (let i = 0; i <= yticks; i++) yLabels.push(vMin + (i / yticks) * (vMax - vMin));
@@ -388,11 +403,11 @@
     host.innerHTML = partialNote() + `
       <div style="margin:4px 2px 10px;font-weight:700;font-size:15px;color:var(--text);">${esc(paramName)}${unit ? ` <span style="color:var(--muted);font-weight:400;">(${esc(unit)})</span>` : ''}</div>
       <div class="tr-stats">
-        ${stat('Latest', round(st.latest, 2) + (st.latestIn === false ? ' ⚠' : ''), st.latestIn === false ? cC.danger : '')}
+        ${stat('Latest', esc(st.latestText) + (st.latestIn === false ? ' ⚠' : ''), st.latestIn === false ? cC.danger : '')}
         ${stat('Readings', st.count)}
-        ${stat('Min', round(st.min, 2))}
-        ${stat('Max', round(st.max, 2))}
-        ${stat('Average', round(st.avg, 2))}
+        ${stat('Min', esc(st.minText))}
+        ${stat('Max', esc(st.maxText))}
+        ${stat('Average', esc(st.avgText))}
         ${stat('In spec', st.pctIn == null ? 'n/a' : st.pctIn + '%', st.pctIn != null && st.pctIn < 100 ? cC.danger : cC.success)}
         ${stat('Breaches', st.breaches, st.breaches ? cC.danger : '')}
       </div>
@@ -402,10 +417,10 @@
         ${rows.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).map(r => {
           const ok = inSpec(r);
           const specTxt = (r.specMin != null || r.specMax != null) ? `${r.specMin != null ? r.specMin : ''}–${r.specMax != null ? r.specMax : ''}` : '—';
-          return `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(r.site)}</td><td>${esc(r.point)}</td><td>${round(r.value, 3)}</td><td>${esc(specTxt)}</td><td style="color:${ok === false ? cC.danger : ok ? cC.success : cC.muted};">${ok === false ? 'Out' : ok ? 'In' : '—'}</td></tr>`;
+          return `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(r.site)}</td><td>${esc(r.point)}</td><td>${esc(show(r.value, r.under))}</td><td>${esc(specTxt)}</td><td style="color:${ok === false ? cC.danger : ok ? cC.success : cC.muted};">${ok === false ? 'Out' : ok ? 'In' : '—'}</td></tr>`;
         }).join('')}
         </tbody></table></div>
-      </details>`;
+      </details>${st.anyUnder ? '<p style="color:var(--muted);font-size:12px;margin:8px 2px 0;">A &lt; reading is drawn, and counted in the average, at its reporting limit.</p>' : ''}`;
   }
 
   function onFilterChange() { repopulate(); renderChartArea(); }
@@ -482,7 +497,7 @@
     // A name starting with = + - @ must not run as a formula when the CSV is opened in a spreadsheet.
     const q = s => { let v = String(s == null ? '' : s); if (/^[=+\-@\t\r]/.test(v) && !isFinite(Number(v))) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
     const lines = [head.map(q).join(',')].concat(rows.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).map(r =>
-      [fmtDate(r.date), r.customerName, r.site, r.point, r.name, r.value, r.unit, r.specMin == null ? '' : r.specMin, r.specMax == null ? '' : r.specMax,
+      [fmtDate(r.date), r.customerName, r.site, r.point, r.name, (r.under ? '<' : '') + r.value, r.unit, r.specMin == null ? '' : r.specMin, r.specMax == null ? '' : r.specMax,
        inSpec(r) === false ? 'Out of spec' : inSpec(r) ? 'In spec' : ''].map(q).join(',')));
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });   // BOM: Excel reads it as UTF-8
     const url = URL.createObjectURL(blob);
@@ -552,7 +567,7 @@
     // stats
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Summary', 40, y); y += 16;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-    const summary = `Readings: ${st.count}    Latest: ${round(st.latest, 2)}    Min: ${round(st.min, 2)}    Max: ${round(st.max, 2)}    Avg: ${round(st.avg, 2)}    In spec: ${st.pctIn == null ? 'n/a' : st.pctIn + '%'}    Breaches: ${st.breaches}`;
+    const summary = `Readings: ${st.count}    Latest: ${st.latestText}    Min: ${st.minText}    Max: ${st.maxText}    Avg: ${st.avgText.replace('≤', '<= ')}    In spec: ${st.pctIn == null ? 'n/a' : st.pctIn + '%'}    Breaches: ${st.breaches}`;
     doc.text(summary, 40, y); y += 22;
 
     // readings table
@@ -571,7 +586,7 @@
       if (y > PH - 40) { doc.addPage(); y = 50; doc.setFontSize(9); heading(); }   // the heading again on every page
       const ok = inSpec(r);
       const specTxt = (r.specMin != null || r.specMax != null) ? `${r.specMin != null ? r.specMin : ''}-${r.specMax != null ? r.specMax : ''}` : '-';
-      const cells = [fmtDate(r.date), P(r.site).slice(0, 22), P(r.point).slice(0, 20), String(round(r.value, 3)), specTxt, ok === false ? 'Out' : ok ? 'In' : '-'];
+      const cells = [fmtDate(r.date), P(r.site).slice(0, 22), P(r.point).slice(0, 20), show(r.value, r.under), specTxt, ok === false ? 'Out' : ok ? 'In' : '-'];
       if (ok === false) doc.setTextColor(200, 40, 40); else doc.setTextColor(30, 38, 45);
       cells.forEach((t, i) => doc.text(t, cols[i][1], y));
       y += 14;

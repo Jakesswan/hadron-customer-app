@@ -27,9 +27,11 @@
     if (window.__xlsxLoading) return window.__xlsxLoading;
     window.__xlsxLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
+      // Not loaded (no connection, a blocked address): forgotten, so the next tap tries again.
+      const failed = () => { window.__xlsxLoading = null; try { s.remove(); } catch (_) {} rej(new Error('SheetJS CDN failed to load')); };
       s.src = SHEETJS_CDN;
-      s.onload = res;
-      s.onerror = () => rej(new Error('SheetJS CDN failed to load'));
+      s.onload = () => { if (window.XLSX) res(); else failed(); };
+      s.onerror = failed;
       document.head.appendChild(s);
     });
     return window.__xlsxLoading;
@@ -41,6 +43,8 @@
   //   columns      — array of [header, fieldName] for export/import mapping
   //   import(rows) — persist a batch (handles new + update by id)
   //   matchKey     — column to match for upsert (e.g. 'name' or 'email')
+  //   matchAlso    — a second field that must match too (the same name with another lot, or at another customer, is another record)
+  //   upsert       — returns { skipped: 'why' } for a row it leaves alone
   //   uidPrefix    — id prefix when generating new IDs
   //   storeName    — store name for IndexedDB / localStorage key
 
@@ -75,7 +79,7 @@
         // the import tile is already admin-only, but guard the write path too in case that widens.
         if (typeof window.limsCanManageClients === 'function' && !window.limsCanManageClients()) throw new Error('Only the account owner can manage customers');
         // Never let an import overwrite an ERP-mastered client (read-only contract).
-        try { const ex = row.id && await window.HG_LIMS_DB.get('clients', row.id); if (ex && ex.source === 'erp') return ex; } catch (_) {}
+        try { const ex = row.id && await window.HG_LIMS_DB.get('clients', row.id); if (ex && ex.source === 'erp') return { skipped: 'synced from the ERP, read-only here' }; } catch (_) {}
         if (!row.source) row.source = 'app';               // imported customers are local (never null → passes RLS source<>'erp')
         return window.HG_LIMS_DB.put('clients', row);
       }
@@ -102,6 +106,7 @@
       ],
       requiredFields: ['name'],
       matchKey: 'name',
+      matchAlso: 'customerId',
       uidPrefix: 's',
       async list() {
         try { return JSON.parse(localStorage.getItem('hadron_sites') || '[]'); }
@@ -123,12 +128,12 @@
       },
       async importTransform(rows) {
         // Resolve incoming "Customer" name → customerId. Case-insensitive.
-        let nameToId = {};
+        let nameToId = Object.create(null), twice = new Set();   // twice: a name more than one customer has, which points at none of them
         if (window.HG_LIMS_DB) {
           try { await window.HG_LIMS_DB.open(); } catch (_) {}
           try {
             const clients = await window.HG_LIMS_DB.all('clients');
-            nameToId = Object.fromEntries(clients.map(c => [String(c.name||'').toLowerCase().trim(), c.id]));
+            clients.forEach(c => { const k = String(c.name||'').toLowerCase().trim(); if (k in nameToId) twice.add(k); nameToId[k] = c.id; });
           } catch (_) {}
         }
         return rows.map(r => {
@@ -136,10 +141,10 @@
           const customerLabel = (r.__customer || '').toString().trim();
           if (customerLabel) {
             const lower = customerLabel.toLowerCase();
-            out.customerId = nameToId[lower] || null;
+            if (nameToId[lower] && !twice.has(lower)) out.customerId = nameToId[lower];
             // Stash the original label so a UI hint can flag unresolved ones.
-            if (!out.customerId) out.__unresolvedCustomer = customerLabel;
-          }
+            else { out.__unresolvedCustomer = customerLabel; out.__customerTwice = twice.has(lower); }
+          } else if (r.__customer !== undefined) out.__noCustomer = true;   // the column is there, empty
           delete out.__customer;
           return out;
         });
@@ -227,8 +232,12 @@
         if (typeof row.accredited === 'string') {
           row.accredited = /^(true|yes|1)$/i.test(row.accredited.trim());
         }
-        ['specMin','specMax','tat'].forEach(k => {
-          if (row[k] !== '' && row[k] != null) row[k] = importNum(row[k]);
+        if (row.tat !== '' && row.tat != null) row.tat = importNum(row.tat);
+        // An empty limit is no limit (null): '' was compared as 0
+        ['specMin','specMax'].forEach(k => {
+          if (row[k] === undefined) return;
+          const n = (row[k] === null || String(row[k]).trim() === '') ? null : importNum(row[k]);
+          row[k] = (n == null || isNaN(n)) ? null : n;
         });
         return window.HG_LIMS_DB.put('tests', row);
       }
@@ -254,6 +263,7 @@
       ],
       requiredFields: ['name'],
       matchKey: 'name',
+      matchAlso: 'lot',
       uidPrefix: 'inv',
       // a reagent stored before v170 with a date cell's serial day number exports as its date (as the list shows it)
       async exportTransform(items) { return items.map(it => Object.assign({}, it, normaliseImported({ received: it.received, expiry: it.expiry }))); },
@@ -278,7 +288,8 @@
   // ── Helpers ──────────────────────────────────────────────
   // A number from an imported cell. A CSV's cells come as text (raw, for the dates): "1,200", as Excel saves a cell shown
   // with a thousands separator, is 1200, as the spreadsheet library read it before v171 (parseFloat stops at the comma: 1).
-  function importNum(v) { return parseFloat(typeof v === 'string' && /^\s*-?\d{1,3}(,\d{3})+(\.\d+)?\s*$/.test(v) ? v.replace(/,/g, '') : v); }
+  // A decimal comma ("0,01", "1,5", and "0,001": a thousand never starts with a 0) is a decimal point.
+  function importNum(v) { if (typeof v === 'string' && /^\s*-?(0,\d+|\d+,(\d{1,2}|\d{4,})|\d{4,},\d+)\s*$/.test(v)) return parseFloat(v.replace(',', '.')); return parseFloat(typeof v === 'string' && /^\s*-?\d{1,3}(,\d{3})+(\.\d+)?\s*$/.test(v) ? v.replace(/,/g, '') : v); }
   function uid(prefix) {
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
   }
@@ -384,43 +395,57 @@
     rows.forEach((r, i) => {
       adapter.requiredFields.forEach(f => {
         if (r[f] == null || String(r[f]).trim() === '') {
-          issues.push(`Row ${i + 2}: ${f} is required`);
+          issues.push(`Row ${i + 2}: ${f} is required — this row will be skipped`);
         }
       });
       if (r.__unresolvedCustomer) {
-        issues.push(`Row ${i + 2}: customer "${r.__unresolvedCustomer}" not found — site will be saved without a customer link. Add the customer first or correct the spelling.`);
+        issues.push(r.__customerTwice
+          ? `Row ${i + 2}: more than one customer is called "${r.__unresolvedCustomer}" — a new site will be saved without a customer link; a site already there keeps its own.`
+          : `Row ${i + 2}: customer "${r.__unresolvedCustomer}" not found — a new site will be saved without a customer link; a site already there keeps its own. Add the customer first or correct the spelling.`);
       }
+      ['specMin', 'specMax'].forEach(f => {
+        if (adapter === ADAPTERS.tests && r[f] != null && String(r[f]).trim() !== '' && isNaN(importNum(r[f]))) issues.push(`Row ${i + 2}: "${r[f]}" is not a limit the app can judge by — saved without it.`);
+      });
     });
     return issues;
   }
 
+  const keyText = (v) => String(v == null ? '' : v).trim().toLowerCase();
+  // Returns { added, updated, skipped: ['Row 4: why'], failed: ['Row 5: why'] }. One row that fails doesn't stop the others.
   async function commitImport(key, rows) {
     const a = ADAPTERS[key];
-    if (!a) return { added: 0, updated: 0 };
-    const existing = await a.list();
-    const byKey = Object.fromEntries(existing.filter(x => x[a.matchKey]).map(x => [String(x[a.matchKey]).toLowerCase(), x]));
-    const byId  = Object.fromEntries(existing.map(x => [x.id, x]));
-    let added = 0, updated = 0;
-    for (const row of rows) {
-      // Strip transient validation flags before persisting.
-      const clean = normaliseImported(row);
-      delete clean.__unresolvedCustomer;
-      let target = null;
-      if (clean.id && byId[clean.id]) target = byId[clean.id];
-      else if (clean[a.matchKey]) {
-        const k = String(clean[a.matchKey]).toLowerCase();
-        if (byKey[k]) target = byKey[k];
-      }
-      if (target) {
-        await a.upsert(Object.assign({}, target, clean, { id: target.id }));
-        updated++;
-      } else {
-        const newRow = Object.assign({}, clean, { id: clean.id || uid(a.uidPrefix) });
-        await a.upsert(newRow);
-        added++;
+    const out = { added: 0, updated: 0, skipped: [], failed: [] };
+    if (!a) return out;
+    const known = (await a.list()).slice();             // + the rows this import adds
+    const ownId = new Set();                            // added by this import under an ID of its own in the sheet
+    for (let i = 0; i < rows.length; i++) {
+      const at = `Row ${i + 2}: `;
+      try {
+        // Strip transient validation flags before persisting.
+        const clean = normaliseImported(rows[i]);
+        const unlinked = !!clean.__unresolvedCustomer, noCustomer = !!clean.__noCustomer;
+        delete clean.__unresolvedCustomer; delete clean.__customerTwice; delete clean.__noCustomer;
+        const lacking = a.requiredFields.filter(f => keyText(clean[f]) === '');
+        if (lacking.length) { out.skipped.push(at + lacking.join(' and ') + (lacking.length === 1 ? ' is' : ' are') + ' required'); continue; }
+        let target = clean.id ? known.find(x => String(x.id) === String(clean.id)) : null;
+        if (!target) {
+          let same = known.filter(x => keyText(x[a.matchKey]) === keyText(clean[a.matchKey]) && !(clean.id && ownId.has(String(x.id))));
+          // the second field decides when the sheet says it; a sheet without that column is matched on the name alone
+          if (a.matchAlso && (clean[a.matchAlso] !== undefined || unlinked || noCustomer)) same = same.filter(x => keyText(x[a.matchAlso]) === keyText(clean[a.matchAlso]));
+          if (same.length > 1) { out.skipped.push(at + `${same.length} records are called "${clean[a.matchKey]}", so it isn't clear which one this is. Add the ID from an export.`); continue; }
+          target = same[0] || null;
+        }
+        const row = target ? Object.assign({}, target, clean, { id: target.id }) : Object.assign({}, clean, { id: clean.id || uid(a.uidPrefix) });
+        const saved = await a.upsert(row);
+        if (saved && saved.skipped) { out.skipped.push(at + saved.skipped); continue; }
+        if (target) { out.updated++; known[known.indexOf(target)] = row; }
+        else { out.added++; known.push(row); if (clean.id) ownId.add(String(row.id)); }
+      } catch (e) {
+        console.error('[Data Manager] row', i + 2, e);
+        out.failed.push(at + ((e && e.message) || 'could not be saved'));
       }
     }
-    return { added, updated };
+    return out;
   }
 
   // ── Window UI ────────────────────────────────────────────
@@ -461,7 +486,7 @@
           <strong>Export</strong> downloads everything as an .xlsx file you can open in Excel, Numbers, or Google Sheets — handy for backups, audits, or bulk edits.
         </p>
         <p style="margin: 0 0 8px; font-size: 13.5px; line-height:1.55;">
-          <strong>Import</strong> reads a spreadsheet and pushes each row into the matching local store. Rows are matched by the <em>match key</em> for that entity (Name for customers/sites/inventory, Email for operators, Code for tests). Existing rows get updated; new rows are added with a fresh ID.
+          <strong>Import</strong> reads a spreadsheet and pushes each row into the matching local store. Rows are matched by their ID, or else by the <em>match key</em> for that entity (Name for customers, Name and Customer for sites, Name and Lot for inventory, Email for operators, Code for tests). Existing rows get updated; new rows are added with a fresh ID.
         </p>
         <p style="margin: 0; font-size: 13.5px; line-height:1.55;">
           <strong>Cloud sync flows automatically.</strong> Whatever you import here gets mirrored to Supabase via the existing sync layer, so other devices see it within a second.
@@ -485,7 +510,7 @@
                 <button class="hg-btn primary" onclick="hgDataExport('${key}')">⬇️ Export .xlsx</button>
                 <label class="hg-btn ghost" style="cursor:pointer;">
                   ⬆️ Import…
-                  <input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="hgDataImport('${key}', this.files[0])">
+                  <input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="hgDataImport('${key}', this.files[0]); this.value='';">
                 </label>
               </div>
             </div>
@@ -556,7 +581,7 @@
         </div>
         ${rows.length > 5 ? `<div style="font-size:12px;opacity:0.6;margin-top:6px;">Showing first 5 rows of ${rows.length}</div>` : ''}
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="hg-btn primary" onclick="hgDataCommit('${key}')">💾 Commit ${rows.length} row${rows.length===1?'':'s'}</button>
+          <button class="hg-btn primary" id="dataMgrCommit" onclick="hgDataCommit('${key}')">💾 Commit ${rows.length} row${rows.length===1?'':'s'}</button>
           <button class="hg-btn ghost" onclick="document.getElementById('dataMgrPreview').innerHTML='';">Cancel</button>
         </div>
       </div>
@@ -565,24 +590,36 @@
     window.__hgPendingImport = { key, rows };
   };
 
+  let committing = false;
   window.hgDataCommit = async function (key) {
     const pending = window.__hgPendingImport;
-    if (!pending || pending.key !== key) return;
-    const { added, updated } = await commitImport(pending.key, pending.rows);
-    window.__hgPendingImport = null;
+    if (committing || !pending || pending.key !== key) return;
+    committing = true;
+    window.__hgPendingImport = null;                    // a second tap has nothing left to commit
+    const btn = document.getElementById('dataMgrCommit');
+    if (btn) { btn.disabled = true; btn.textContent = 'Importing…'; }
+    let done = null, error = null;
+    try { done = await commitImport(pending.key, pending.rows); }
+    catch (e) { console.error(e); error = e; }
+    finally { committing = false; }
+    const left = done ? done.failed.concat(done.skipped) : [];
+    const ok = !!done && !done.failed.length;
+    // Refresh hub counts (it draws an empty preview box: the summary goes in after it)
+    try { await renderHub(); } catch (e) { console.error(e); }
     const preview = document.getElementById('dataMgrPreview');
     if (preview) preview.innerHTML = `
-      <div class="hg-card" style="border-left:4px solid #2bb673;">
+      <div class="hg-card" style="border-left:4px solid ${ok ? '#2bb673' : '#d32f2f'};">
         <div style="display:flex;align-items:center;gap:10px;">
-          <div style="font-size:28px;">✅</div>
+          <div style="font-size:28px;">${ok ? '✅' : '⚠️'}</div>
           <div>
-            <div style="font-weight:700;font-size:15px;">Import complete</div>
-            <div style="font-size:13px;opacity:0.8;">Added ${added} new row${added===1?'':'s'}, updated ${updated} existing.</div>
+            <div style="font-weight:700;font-size:15px;">${!done ? 'Import failed' : ok ? 'Import complete' : 'Import finished with errors'}</div>
+            <div style="font-size:13px;opacity:0.8;">${done
+              ? `Added ${done.added} new row${done.added===1?'':'s'}, updated ${done.updated} existing${done.skipped.length ? `, skipped ${done.skipped.length}` : ''}${done.failed.length ? `, ${done.failed.length} could not be saved` : ''}.`
+              : `Nothing was imported: ${esc((error && error.message) || error)}. Choose the file again to retry.`}</div>
+            ${left.length ? `<ul style="margin:6px 0 0 18px;font-size:13px;">${left.slice(0,10).map(i=>`<li>${esc(i)}</li>`).join('')}</ul>${left.length>10 ? `<div style="font-size:13px;">…and ${left.length-10} more</div>` : ''}` : ''}
           </div>
         </div>
       </div>
     `;
-    // Refresh hub counts
-    await renderHub();
   };
 })();

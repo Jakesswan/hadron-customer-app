@@ -2,8 +2,8 @@
  * Hadron Group — Customer Portal
  *
  * A simplified, read-mostly home for customer_admin users.
- *  - Open samples (status: received / testing)
- *  - Recent reports (status: reported, last 30 days)
+ *  - Open samples (received, in progress, under review)
+ *  - Recent results (authorised only)
  *  - Upcoming jobs (status: open / in_progress)
  *  - Quick actions: open LIMS, open Academy, contact Support
  *
@@ -15,20 +15,54 @@
 (function () {
   'use strict';
 
-  let bootedFor = null;     // last profile.id we rendered for
+  let autoOpenedFor = null; // the profile.id it was opened for by itself on this page load
   let mounted   = false;
 
   // ── Render ──────────────────────────────────────────────
   function fmtDate(iso) {
     if (!iso) return '—';
-    try { return new Date(iso).toLocaleDateString(undefined, { day:'2-digit', month:'short', year:'numeric' }); }
-    catch { return iso; }
+    const d = new Date(iso);
+    return isNaN(d) ? '—' : d.toLocaleDateString(undefined, { day:'2-digit', month:'short', year:'numeric' });
+  }
+
+  // The lab's own record is in the row's payload; the typed columns stand in for a row without one.
+  const pay = (row) => (row && row.payload && typeof row.payload === 'object') ? row.payload : {};
+  const barcodeOf = (s) => pay(s).barcode || s.sample_no || s.id;
+  const timeOf = (v) => Date.parse(v || '') || 0;
+  const sampleTime = (s) => timeOf(pay(s).received) || timeOf(s.created_at);
+  const resultDate = (r) => { const p = pay(r); return p.authorised || p.entered || r.recorded_at || r.created_at; };
+  const statusOf = (row) => pay(row).status || row.status;
+  // "<0.001": the qualifier is kept apart from the number in the payload, and is part of value_text
+  function valueOf(r) {
+    const p = pay(r);
+    if (p.value == null || p.value === '') return r.value_text || '—';
+    return (p.qualifier === '<' ? '<' : '') + p.value;
+  }
+  function testNameOf(r) {
+    const p = pay(r), id = p.testId || r.test_code;
+    const t = (window.HG_SANS241_TESTS || []).find(x => x.id === id);   // a result from before names were kept on it
+    return p.testName || r.test_name || (t && t.name) || id || '—';
+  }
+  function verdictOf(r) {
+    const f = pay(r).flag;
+    if (f === 'ok' || f === 'fail') return f === 'ok' ? 'pass' : 'fail';
+    if (f === 'none') return '';
+    return (r.pass_fail === 'pass' || r.pass_fail === 'fail') ? r.pass_fail : '';
+  }
+  // Every row (list() stops at the first 1000, in no order); null when the server couldn't be read.
+  async function readRows(api) {
+    try { return typeof api.listAll === 'function' ? await api.listAll() : await api.list(); } catch (_) { return null; }
   }
 
   function statusBadge(status) {
     const map = {
       received:    { color: '#5a73c2', label: 'Received' },
       testing:     { color: '#f5a623', label: 'In testing' },
+      'in-progress':  { color: '#f5a623', label: 'In testing' },
+      'under-review': { color: '#8E7CC3', label: 'Under review' },
+      pending:     { color: '#5a73c2', label: 'Pending' },
+      pass:        { color: '#2bb673', label: 'PASS' },
+      fail:        { color: '#d44a26', label: 'FAIL' },
       reported:    { color: '#2bb673', label: 'Reported' },
       archived:    { color: '#4b5b6d', label: 'Archived' },
       rejected:    { color: '#d44a26', label: 'Rejected' },
@@ -96,21 +130,22 @@
 
     // Pull data in parallel
     const [samples, reports, jobs] = await Promise.all([
-      window.HG_DB.samples.list().catch(()=>[]),
-      window.HG_DB.sample_results.list().catch(()=>[]),
+      readRows(window.HG_DB.samples),
+      readRows(window.HG_DB.sample_results),
       window.HG_DB.jobs.list().catch(()=>[])
     ]);
+    const unread = emptyState('🔌', 'Couldn’t load this', 'The server couldn’t be reached. Open the portal again in a moment.');
 
     // ── Open samples ──
     const openSamples = (samples || [])
-      .filter(s => !s.deleted_at && ['received','testing','in-progress','pending'].includes(s.status))   // not deleted (a deletion mark)
-      .sort((a,b) => new Date(b.created_at||0) - new Date(a.created_at||0))
+      .filter(s => !s.deleted_at && ['received','testing','in-progress','under-review','pending'].includes(statusOf(s)))   // not deleted (a deletion mark)
+      .sort((a,b) => sampleTime(b) - sampleTime(a))
       .slice(0, 8);
 
     const sampleHost = document.getElementById('portal-samples');
     if (sampleHost) {
       if (!openSamples.length) {
-        sampleHost.querySelector('.hg-empty').outerHTML = emptyState('🧪','No open samples','New samples your operator logs will appear here.');
+        sampleHost.querySelector('.hg-empty').outerHTML = !samples ? unread : emptyState('🧪','No open samples','New samples your operator logs will appear here.');
       } else {
         sampleHost.innerHTML = `
           <div class="hg-section-title">Open samples</div>
@@ -118,10 +153,10 @@
             ${openSamples.map(s => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border,rgba(0,0,0,0.08));border-radius:10px;cursor:pointer;" onclick="if (window.hgOpenRoute) window.hgOpenRoute('lims/sample/${escJs(encodeURIComponent(s.id))}'); else { location.hash='#lims/sample/${escJs(encodeURIComponent(s.id))}'; openWindow('lims'); }">
                 <div>
-                  <div style="font-weight:600;">${esc(s.sample_no || s.id)}</div>
-                  <div style="font-size:12px;opacity:0.7;">${esc(s.matrix||'—')} · ${esc(s.sample_point||'')} · ${fmtDate(s.sampled_at)}</div>
+                  <div style="font-weight:600;">${esc(barcodeOf(s))}</div>
+                  <div style="font-size:12px;opacity:0.7;">${[pay(s).matrix || s.matrix, pay(s).description || s.sample_point].filter(Boolean).map(esc).concat(fmtDate(pay(s).sampledAt || s.sampled_at)).join(' · ')}</div>
                 </div>
-                <div>${statusBadge(s.status)}</div>
+                <div>${statusBadge(statusOf(s))}</div>
               </div>
             `).join('')}
           </div>`;
@@ -129,15 +164,17 @@
     }
 
     // ── Recent reports ──
+    // Authorised ones only: a result still in the lab may change
+    const barcodes = new Map((samples || []).map(s => [String(s.id), barcodeOf(s)]));
     const recentReports = (reports || [])
-      .filter(r => !r.deleted_at && (r.status === 'authorised' || r.pass_fail))
-      .sort((a,b) => new Date(b.recorded_at||b.created_at||0) - new Date(a.recorded_at||a.created_at||0))
+      .filter(r => !r.deleted_at && statusOf(r) === 'authorised')
+      .sort((a,b) => timeOf(resultDate(b)) - timeOf(resultDate(a)))
       .slice(0, 8);
 
     const reportHost = document.getElementById('portal-reports');
     if (reportHost) {
       if (!recentReports.length) {
-        reportHost.querySelector('.hg-empty').outerHTML = emptyState('📊','No reports yet','Once a sample is reported and authorised, the result lands here.');
+        reportHost.querySelector('.hg-empty').outerHTML = !reports ? unread : emptyState('📊','No reports yet','Once a sample is reported and authorised, the result lands here.');
       } else {
         reportHost.innerHTML = `
           <div class="hg-section-title">Recent reports</div>
@@ -145,12 +182,12 @@
             ${recentReports.map(r => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border,rgba(0,0,0,0.08));border-radius:10px;">
                 <div>
-                  <div style="font-weight:600;">${esc(r.test_name || r.test_code || '—')}</div>
-                  <div style="font-size:12px;opacity:0.7;">Sample ${esc(r.sample_id)} · ${fmtDate(r.recorded_at)}</div>
+                  <div style="font-weight:600;">${esc(testNameOf(r))}</div>
+                  <div style="font-size:12px;opacity:0.7;">Sample ${esc(barcodes.get(String(r.sample_id)) || r.sample_id)} · ${fmtDate(resultDate(r))}</div>
                 </div>
                 <div style="text-align:right;">
-                  <div style="font-weight:600;">${esc(r.value_text||'—')} ${esc(r.units||'')}</div>
-                  ${r.pass_fail ? statusBadge(r.pass_fail) : ''}
+                  <div style="font-weight:600;">${esc(valueOf(r))} ${esc(pay(r).unit||r.units||'')}</div>
+                  ${verdictOf(r) ? statusBadge(verdictOf(r)) : ''}
                 </div>
               </div>
             `).join('')}
@@ -184,8 +221,6 @@
           </div>`;
       }
     }
-
-    bootedFor = profile.id;
   }
 
   // simple esc helper
@@ -259,10 +294,12 @@
     });
 
     // Auto-open the portal for customer admins on sign-in (only if no other
-    // window is already open).
-    if (role === 'customer_admin' || role === 'viewer') {
-      const anyOpen = document.querySelector('.window.active');
-      if (!anyOpen) setTimeout(() => window.openWindow('portal'), 250);
+    // window is already open). Once per page load and person: the profile is read again each time the app comes back to the
+    // front, and that must not open it over the home screen.
+    const who = window.HG_PROFILE?.id;
+    if ((role === 'customer_admin' || role === 'viewer') && who && who !== autoOpenedFor) {
+      autoOpenedFor = who;
+      if (!document.querySelector('.window.active')) setTimeout(() => { if (!document.querySelector('.window.active')) window.openWindow('portal'); }, 250);
     }
   }
 

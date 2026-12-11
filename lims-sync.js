@@ -27,7 +27,8 @@
  *  inventory               lims_inventory         payload only
  *  documents               lims_documents         payload only
  *  users / personnel       — (not synced for now; stays local)
- *  audit / settings / qcs  — (local only; per-device)
+ *  audit                   audit_log              insert only (sent by lims.js, DB.audit)
+ *  settings / qcs          — (local only; per-device)
  */
 
 (function () {
@@ -50,6 +51,13 @@
     ncs:          'lims_ncs',
     quotes:       'lims_quotes'
   };
+
+  // A result's value as it is written ("<0.001"): the number and its "<" are kept apart on the row.
+  function valueText(row) {
+    return row.value == null ? null : (row.qualifier === '<' ? '<' : '') + String(row.value);
+  }
+  const FLAG_OUT = { ok: 'pass', fail: 'fail', none: null };
+  const iso = (v) => (v && !isNaN(new Date(v))) ? v : null;   // a date column refuses the whole row for a text that isn't one
 
   // ── Mappers: local row → cloud row ──────────────────────
   // Every cloud row gets organisation_id stamped on it from the current profile.
@@ -76,12 +84,12 @@
         return Object.assign(base, {
           customer_id:   row.clientId || null,
           site_id:       row.siteId || null,
-          sample_no:     row.no || row.sampleNo || row.id,
+          sample_no:     row.barcode || row.no || row.sampleNo || row.id,
           matrix:        row.matrix || row.type || null,
           sample_point:  row.point || row.location || null,
           profile_code:  row.profileId || null,
           sampled_by:    row.sampledBy || null,
-          sampled_at:    row.sampledAt || row.collectedAt || null,
+          sampled_at:    iso(row.sampledAt || row.collectedAt),
           status:        row.status || 'received',
           notes:         row.notes || null,
         });
@@ -90,15 +98,15 @@
           sample_id:     row.sampleId,
           test_code:     row.testId || row.code || null,
           test_name:     row.testName || null,
-          value_text:    row.value != null ? String(row.value) : null,
+          value_text:    valueText(row),
           value_num:     (row.value != null && !isNaN(parseFloat(row.value))) ? parseFloat(row.value) : null,
           units:         row.unit || row.units || null,
           method:        row.method || null,
           sans241_class: row.sansClass || null,
-          pass_fail:     row.spec || row.passFail || null,
+          pass_fail:     (row.flag in FLAG_OUT) ? FLAG_OUT[row.flag] : (row.spec || row.passFail || null),
           status:        row.status || null,
-          recorded_by:   row.by || row.recordedBy || null,
-          recorded_at:   row.ts || row.recordedAt || null,
+          recorded_by:   row.analyst || row.by || row.recordedBy || null,
+          recorded_at:   iso(row.entered || row.ts || row.recordedAt),
         });
       default:
         // payload-only stores
@@ -152,16 +160,19 @@
                  source: cloudRow.source || 'app', external_id: cloudRow.external_id || null };
       case 'samples':
         return { id: cloudRow.id, clientId: cloudRow.customer_id, siteId: cloudRow.site_id,
-                 no: cloudRow.sample_no, matrix: cloudRow.matrix, point: cloudRow.sample_point,
+                 no: cloudRow.sample_no, barcode: cloudRow.sample_no, received: cloudRow.created_at, matrix: cloudRow.matrix, point: cloudRow.sample_point,
                  profileId: cloudRow.profile_code, sampledBy: cloudRow.sampled_by,
                  sampledAt: cloudRow.sampled_at, status: cloudRow.status, notes: cloudRow.notes,
                  custody: [] };
-      case 'results':
+      case 'results': {
+        const vt = cloudRow.value_text == null ? null : String(cloudRow.value_text).trim(), under = !!vt && vt.charAt(0) === '<';
+        const bare = under ? vt.slice(1).trim() : vt;
         return { id: cloudRow.id, sampleId: cloudRow.sample_id, testId: cloudRow.test_code,
-                 testName: cloudRow.test_name, value: cloudRow.value_text, unit: cloudRow.units,
+                 testName: cloudRow.test_name, value: (bare && isFinite(bare)) ? Number(bare) : bare, qualifier: under ? '<' : '', unit: cloudRow.units,
                  method: cloudRow.method, sansClass: cloudRow.sans241_class,
-                 spec: cloudRow.pass_fail, status: cloudRow.status, by: cloudRow.recorded_by,
-                 ts: cloudRow.recorded_at };
+                 flag: cloudRow.pass_fail === 'pass' ? 'ok' : cloudRow.pass_fail === 'fail' ? 'fail' : 'none',
+                 status: cloudRow.status, analyst: cloudRow.recorded_by, entered: cloudRow.recorded_at };
+      }
       default:
         return { id: cloudRow.id };
     }
@@ -342,17 +353,23 @@
   // operator adding one already reviewed or authorised) can never be saved from here: this phone's copy goes, so it doesn't
   // stand in for the server's result on this phone or go up again at every start. The pop-up (auth-ui) says why.
   const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
+  // Any other lab change the server refused for good (42501: an authorised result or sample changed by a late write, 0024; an
+  // operator's change or delete, 0010): the record is on the server as it was, and this phone shows that again.
+  const LAB_TABLES = /^(samples|sample_results|lims_\w+)$/;
   document.addEventListener('hg:sync:flushed', function (e) {
     const items = (e && e.detail && Array.isArray(e.detail.deadItems)) ? e.detail.deadItems : [];
     const ids = items.filter(function (it) { return it && it.table === 'sample_results' && it.code === '42501' && it.id && LAB_KEPT.test(String(it.reason || '')); })
       .map(function (it) { return it.id; });
-    if (!ids.length || !window.HG_LIMS_DB) return;
+    const again = Object.keys(TABLE_MAP).filter(function (store) {
+      return LAB_TABLES.test(TABLE_MAP[store]) && items.some(function (it) { return it && it.table === TABLE_MAP[store] && it.code === '42501'; });
+    });
+    if (!again.length || !window.HG_LIMS_DB) return;
     (async function () {
       for (const id of ids) for (const k of localKeys(id)) { try { await window.HG_LIMS_DB.delLocal('results', k); } catch (_) {} }
       // ...and the server's results again. 0021's check runs on every insert, an upsert of a result already on the server too: an
       // operator's Review or Authorise of one is refused in the same words. Such a result comes back as the server has it, and so
       // does the result standing in the way of a refused second one (the pop-up: "this phone now shows the result that is there").
-      try { await pullAll(['results']); } catch (_) {}
+      try { await pullAll(again); } catch (_) {}
       try { window.limsRerender && window.limsRerender(); } catch (_) {}
     })();
   });
