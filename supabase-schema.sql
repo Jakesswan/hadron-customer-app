@@ -2,13 +2,14 @@
 -- Hadron Group — Supabase schema (v1)
 --
 -- Run this in your Supabase project's SQL editor once after
--- creating the project. Safe to re-run; uses CREATE ... IF NOT
--- EXISTS and CREATE OR REPLACE where possible.
+-- creating a NEW project, then run supabase/migrations in order
+-- (SUPABASE_SETUP.md). Never run it on the live project: it would put
+-- back older functions and policies that the migrations replaced.
 --
 -- After running:
 --   1. Go to Authentication → Providers → enable Email + Google.
 --   2. Authentication → URL Configuration → add your site URL
---      (e.g. https://jakesswan.github.io/hadron-customer-app and
+--      (https://app.hadrongrp.com and
 --      https://hadrongrp.com) to Site URL and Redirect URLs.
 --   3. Create one initial Hadron staff user via the Auth section,
 --      then run the seed block at the bottom of this file.
