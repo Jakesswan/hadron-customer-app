@@ -26,7 +26,10 @@
     let changed = false;
     COURSES.forEach(function (c) {
       const r = p && p[c.id];
-      if (!r || r.completedAt || !c.modules.length || doneModuleCount(c, r.completed) < c.modules.length) return;
+      if (!r || r.completedAt || !c.modules.length) return;
+      // Finished before dates were kept (no doneAt), and so before the knowledge check was added: that certificate stands too.
+      const need = r.doneAt ? c : { modules: c.modules.filter(function (m) { return !m.added; }) };
+      if (doneModuleCount(need, r.completed) < need.modules.length) return;
       const dates = c.modules.map(function (m) { return r.doneAt && r.doneAt[m.id]; }).filter(Boolean).sort();
       r.completedAt = dates.length ? dates[dates.length - 1] : new Date().toISOString();
       changed = true;
@@ -2291,7 +2294,7 @@
       modules: [
         { id:'m1', title:'External pretreatment', duration:'60 min',
           summary:'Softener, dealkaliser, demin, RO + EDI.',
-          sections:['Cation softener — Na-form, capacity','Strong-acid + weak-base demin','RO + EDI for HP boilers'] },
+          sections:['Cation softener — Na-form, capacity','Strong-acid + strong-base demin','RO + EDI for HP boilers'] },
         { id:'m2', title:'Internal treatment', duration:'60 min',
           summary:'Coordinated phosphate, all-volatile, polymer chelates.',
           sections:['Phosphate-pH curves','AVT(R) / AVT(O) for HP','Polymer dispersants'] },
@@ -2892,6 +2895,15 @@
       ]
     }
   ];
+  // Courses without a quiz of their own get one as a last module (academy-quizzes.js). `added` marks it, see stampCompletions.
+  COURSES.forEach(function (c) {
+    const quiz = (window.HADRON_ACADEMY_QUIZZES || {})[c.id];
+    if (!quiz || !quiz.length || c.modules.some(function (m) { return Array.isArray(m.quiz) && m.quiz.length; })) return;
+    const n = Math.max.apply(null, c.modules.map(function (m) { return parseInt(String(m.id).slice(1), 10) || 0; })) + 1;
+    c.modules.push({ id: 'm' + n, title: 'Knowledge check', duration: '15 min', added: true, quiz: quiz,
+      summary: quiz.length + ' interactive multi-choice questions covering the whole course. 70% to pass.',
+      sections: [quiz.length + ' interactive MCQ spanning all the modules of the course'] });
+  });
   // The question count in a quiz module's text always follows its quiz ("12 interactive …").
   COURSES.forEach(function (c) {
     c.modules.forEach(function (m) {
@@ -3003,7 +3015,7 @@
           ${TRACKS.map(t => {
             const trackCourses = COURSES.filter(c => c.trackId === t.id);
             const completedHere = trackCourses.reduce((n, c) => {
-              return n + ((allProgress[c.id] || { completed: [] }).completed.length);
+              return n + doneModuleCount(c, (allProgress[c.id] || {}).completed);
             }, 0);
             const totalModulesHere = trackCourses.reduce((n, c) => n + c.modules.length, 0);
             const pct = totalModulesHere ? Math.round(completedHere / totalModulesHere * 100) : 0;
@@ -3060,7 +3072,7 @@
         <div class="hg-section-title">${esc(tt('academy.coursesInTrack','Courses in this track'))}</div>
         ${courses.map(c => {
           const p = progress[c.id] || { completed: [] };
-          const pct = c.modules.length ? Math.round(p.completed.length / c.modules.length * 100) : 0;
+          const pct = c.modules.length ? Math.round(doneModuleCount(c, p.completed) / c.modules.length * 100) : 0;
           const lvlChip = c.level === 'Foundation' ? 'ok' : (c.level === 'Intermediate' ? 'info' : 'warn');
           return `
             <div class="academy-course" onclick="academyGo('course', { courseId: '${c.id}' })">
@@ -3146,6 +3158,16 @@
           </div>
         </div>` : ''}
 
+      ${courseIsComplete(c) ? `
+        <div class="hg-card academy-cert-card" style="text-align:center;">
+          <div class="hg-section-title" style="justify-content:center;">${esc(tt('academy.certReady','Course complete — your certificate is ready'))}</div>
+          <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(courseQuizResult(c).has
+            ? tt('academy.certBlurb','Open a printable certificate with your name, score and a certificate number. Save it as a PDF from the print dialog.')
+            : tt('academy.certBlurbNoQuiz','Open a printable certificate with your name and a certificate number. Save it as a PDF from the print dialog.'))}</p>
+          <button class="hg-btn primary" onclick="academyCertificate('${c.id}')">${esc(tt('academy.getCert','Download certificate (PDF)'))}</button>
+          ${courseUpdatedSinceCompletion(c) ? `<p style="font-size:12px; color:#6b7684; margin:12px 0 0;">${esc(tt('academy.courseUpdated','This course has been updated since you completed it. Your certificate stands; the new module(s) below are there for you to catch up on.'))}</p>` : ''}
+        </div>` : ''}
+
       <div class="hg-card">
         <div class="hg-section-title" style="display:flex; justify-content:space-between; align-items:center;">
           <span>${esc(tt('academy.modules','Modules'))}</span>
@@ -3186,16 +3208,6 @@
             </div>
           </div>`;
       })()}
-
-      ${courseIsComplete(c) ? `
-        <div class="hg-card academy-cert-card" style="text-align:center;">
-          <div class="hg-section-title" style="justify-content:center;">${esc(tt('academy.certReady','Course complete — your certificate is ready'))}</div>
-          <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(courseQuizResult(c).total
-            ? tt('academy.certBlurb','Open a printable certificate with your name, score and a certificate number. Save it as a PDF from the print dialog.')
-            : tt('academy.certBlurbNoQuiz','Open a printable certificate with your name and a certificate number. Save it as a PDF from the print dialog.'))}</p>
-          <button class="hg-btn primary" onclick="academyCertificate('${c.id}')">${esc(tt('academy.getCert','Download certificate (PDF)'))}</button>
-          ${courseUpdatedSinceCompletion(c) ? `<p style="font-size:12px; color:#6b7684; margin:12px 0 0;">${esc(tt('academy.courseUpdated','This course has been updated since you completed it. Your certificate stands; the new module(s) below are there for you to catch up on.'))}</p>` : ''}
-        </div>` : ''}
 
       <div class="hg-card">
         <div class="hg-section-title">${esc(tt('academy.sources','Sources & references'))}</div>

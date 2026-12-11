@@ -168,7 +168,7 @@ _Source: WRC Handbook Ch B1; Rand Water Module 4; Bratby — _Coagulation and Fl
 
   'c-pot-201/m2': `## Alum (aluminium sulfate)
 
-Cheap, widely available, depresses pH (acid-demanding). Dose 5–60 mg/L as product (commercial alum is close to Al₂(SO₄)₃·14H₂O). Optimum coagulation pH 5.8–7.5. Each 1 mg/L of alum destroys ≈ 0.5 mg/L of alkalinity, so soft / low-alkalinity water needs lime co-dose. Aluminium residual in finished water must stay < 0.3 mg/L (SANS 241 operational).
+Cheap, widely available, lowers the pH (it uses up alkalinity). Dose 5–60 mg/L as product (commercial alum is close to Al₂(SO₄)₃·14H₂O). Optimum coagulation pH 5.8–7.5. Each 1 mg/L of alum destroys ≈ 0.5 mg/L of alkalinity, so soft / low-alkalinity water needs lime co-dose. Aluminium residual in finished water must stay < 0.3 mg/L (SANS 241 operational).
 
 ## Ferric chloride / ferric sulfate
 
@@ -176,7 +176,7 @@ Higher coagulant cost than alum but stronger over a wider pH window (4–10) and
 
 ## PAC (polyaluminium chloride)
 
-Pre-polymerised aluminium with chloride / hydroxide ligands. Less acid demand than alum, broader optimum pH window (5–9), works in cold water (< 5 °C) where alum struggles, and lower aluminium residual. About 30 % more expensive but typically 10–20 % less dose needed. Most new SA plants now run PAC as primary.
+Pre-polymerised aluminium with chloride / hydroxide ligands. Uses less alkalinity than alum, broader optimum pH window (5–9), works in cold water (< 5 °C) where alum struggles, and lower aluminium residual. About 30 % more expensive but typically 10–20 % less dose needed. Most new SA plants now run PAC as primary.
 
 ## Organic polymers (polyelectrolytes)
 
@@ -267,7 +267,7 @@ Plug into Camp's equation, solve for the impeller speed that gives the target G.
 - Skipping the rapid mix and going straight from coagulant injection to flocculator → poor charge-neutralisation, big polymer demand
 - Single-stage floc at constant G → either too much shear (small floc) or too little growth (loose floc)
 - Over-baffling the rapid mix → dead zones, plug-flow rather than complete-mix
-- Variable plant flow → G drops at low flow because most flocculators are fixed-speed; consider VSDs or a step-down train
+- Variable plant flow → at low flow a fixed-speed flocculator mixes for longer (G·t rises and floc can break), while a baffled, hydraulic one loses G; consider VSDs or a step-down train
 
 _Source: WRC Handbook Ch B1.5; Kawamura — Integrated Design and Operation of Water Treatment Facilities._`,
 
@@ -290,7 +290,7 @@ Dissolved Air Flotation reverses gravity — instead of settling solids, it floa
 
 - floc is low-density (algae, NOM-rich water, oily emulsions)
 - the raw water has low turbidity but carries algae or colour, so the floc is too light to settle
-- footprint is constrained (DAF rate 10–15 m/h vs sedimentation 2.5)
+- footprint is constrained (DAF rate 10–15 m/h vs sedimentation 1–2)
 - cold water (< 8 °C) — settling slows; DAF doesn't care
 
 DAF is more capital-intensive (saturator, recycle pump, release nozzles) but the floor area saving usually wins on new plants where the source is a eutrophic dam.
@@ -1031,7 +1031,7 @@ Disinfection rate also doubles for every 10 °C — winter water (5 °C) needs r
 
 ## Practical consequence for the operator
 
-Two same-residual readings at different pH values do _not_ mean the same disinfection. Free Cl 0.5 mg/L at pH 7 is dramatically more effective than 0.5 mg/L at pH 8.5. If your plant is dosing lime late and the pH at chlorination is ~9, you are wasting chlorine. Re-sequence: chlorinate _before_ lime, and let the lime adjust pH at the clear-well outlet. Make sure the full contact time is reached before the lime goes in.
+Two same-residual readings at different pH values do _not_ mean the same disinfection. Free Cl 0.5 mg/L at pH 7 is dramatically more effective than 0.5 mg/L at pH 8.5. If your plant doses lime ahead of the chlorine and the pH at chlorination is ~9, you are wasting chlorine. Re-sequence: chlorinate _before_ lime, and let the lime adjust pH at the clear-well outlet. Make sure the full contact time is reached before the lime goes in.
 
 _Source: Basic Chemistry of Chlorination (Hydro Instruments, BCOC Rev. 7/10); WRC Handbook Ch B4 (Tables B4.4, B4.10); Nalco Water Handbook Ch 19._`,
 
@@ -1081,8 +1081,8 @@ Cons: heavily regulated (OHS Act: Regulations for Hazardous Chemical Agents, 202
 
 Liquid bleach. Available in industrial strengths (10–15 % w/v active Cl). Pumped via diaphragm metering pump. Decomposes in storage — about 5 % loss per month at 20 °C, 15 % at 35 °C. Stored in vented HDPE / FRP tanks.
 
-Pros: easy to handle, no respiratory hazard, can be made on-site by chlor-alkali (where economical).
-Cons: needs ~7× the volume of Cl₂ gas for same active mass. Decomposes — buy fresh, use within 60 days. Generates chlorate as a decomposition product (chronic-health by-product).
+Pros: easier to handle than gas (but the mist irritates eyes and lungs, and mixing it with acid releases chlorine gas), can be made on-site by chlor-alkali (where economical).
+Cons: needs ~7× the volume of Cl₂ gas for same active mass. Decomposes — buy fresh, use within about a month. Generates chlorate as a decomposition product (chronic-health by-product).
 
 ## Calcium hypochlorite (Ca(OCl)₂, HTH)
 
@@ -1211,8 +1211,9 @@ A 25 kg HTH bag therefore lasts about 4 days at 1.5 mg/L demand.
 
 ## Saturator solution
 
-Dissolve daily HTH in a saturator (200 L) to 30 g/L:
-  200 L × 30 g/L = 6 000 g = 6 kg active. Roughly 1.5 days' supply per fresh batch.
+Make up a 200 L saturator at 30 g/L active chlorine:
+  200 L × 30 g/L = 6 000 g = 6 kg active
+  6 ÷ 0.65 = 9.2 kg of HTH per batch, which is 1.5 days' supply.
 
 Pump rate from saturator:
   Daily volume out of saturator = 4 kg active ÷ 30 g/L = 133 L/d
@@ -1356,7 +1357,7 @@ The operator wants **monochloramine** (NH₂Cl). To stay there:
 
 - Cl:N mass ratio = 4–5:1
 - pH 7.5–8.5 (mono- favoured at higher pH)
-- Avoid breakpoint dosing — past 7.6:1 Cl:N, di- and trichloramine form, both of which produce taste-and-odour and decay back to ammonia in the network
+- Do not drift above 5:1 — between 5:1 and 7.6:1 the chloramine breaks down and di- and trichloramine can form, which taste and smell bad. Past 7.6:1 you have free chlorine, not chloramine
 
 ## Practical dose
 
@@ -2347,7 +2348,7 @@ When influent flow exceeds 3 × Q_avg, the plant cannot biologically treat all o
 - Storm overflow tanks — store excess for treatment after storm
 - Bypass to receiving water — last resort, requires regulator notification
 
-Protocols define when to activate each. The shift operator must know: "if flow > X for > Y hours, bypass; if storm tank > Z, divert to receiving water and notify".
+Protocols define when to activate each. The shift operator must know: "if flow > X for > Y hours, divert to the storm tank; only if the storm tank is above Z, bypass to the receiving water and notify".
 
 ## Gas and confined spaces
 
@@ -2414,7 +2415,7 @@ After digestion (or directly, in plants without digesters):
 - **Incineration** — energy-intensive; common in Europe, rare in SA
 - **Beneficial reuse** — composting, pyrolysis to biochar, lime stabilisation for soil amendment
 
-The disposal pathway dictates the dewatering target — agricultural use accepts 18 % cake; landfill demands ≥ 25 %.
+The disposal pathway dictates the dewatering target — agricultural use accepts 18 % cake; landfill needs a much drier one. The national landfill norms (R636 of 2013) ban liquid waste, so confirm the current moisture limit with the landfill before you plan on it.
 
 _Source: WRC TT 261/05 (Guidelines for utilisation and disposal of wastewater sludge); Metcalf & Eddy Ch 14._`,
 
@@ -2475,7 +2476,7 @@ _Source: Metcalf & Eddy Ch 14; WRC research projects; Hadron site reports on Pre
 
   'c-sew-202/m3': `## Why BNR
 
-In-river phosphorus is the #1 driver of eutrophication and algal blooms. Nitrogen forms (NH₃, NO₃) consume oxygen in receiving water and are toxic to aquatic life. The cheapest place to remove both is the WWTW — biologically, in the activated-sludge stage.
+In-river phosphorus is the #1 driver of eutrophication and algal blooms. Ammonia consumes oxygen in the receiving water and is toxic to fish; nitrate feeds more algae. The cheapest place to remove both is the WWTW — biologically, in the activated-sludge stage.
 
 ## Modified Ludzack-Ettinger (MLE) — N removal only
 
@@ -3148,7 +3149,7 @@ The blower output should track the most-demanded zone. MOV strategy:
 2. Adjust blower output (variable-speed drive or inlet guide vane) so that valve sits at 90–95 % open
 3. All other valves throttle as needed
 
-Result: blower never delivers more pressure than the leakiest zone needs. Saves 10–25 % vs constant-pressure strategy.
+Result: blower never delivers more pressure than the most demanding zone needs. Saves 10–25 % vs constant-pressure strategy.
 
 ## Ammonia-based control
 
@@ -3617,7 +3618,7 @@ Two samples a week for a month establishes the baseline.
 
 - _COD, BOD, TSS, N, P_ — composite (24 h, flow-paced) is honest. Grab samples lie about variable inflow.
 - _pH, residual Cl, DO, sulfide_ — grab only (composites change over time)
-- _FOG_ — grab from surface (composite homogenisation breaks emulsion)
+- _FOG_ — grab from a well-mixed point, straight into a glass bottle (skimming the surface reads too high, and fat sticks to composite tubing)
 
 ## Loading vs concentration
 
@@ -3664,7 +3665,7 @@ The works will polish what you discharge. But you pay tariff on COD load.
 - NH₃ ≤ 6 mg/L
 - Faecal coliforms ≤ 1 000 per 100 mL
 
-Tightest limits — for example COD ≤ 30 mg/L, ammonia ≤ 2 mg/L (as N), and zero faecal coliforms.
+The special limits are the tightest — for example COD ≤ 30 mg/L, ammonia ≤ 2 mg/L (as N), and zero faecal coliforms.
 
 ### Special standard / Water Use Licence
 
@@ -3682,7 +3683,9 @@ _Source: National Water Act 1998; DWS GA notice 665 of 2013, amendments 2024; mu
 
   'c-eff-101/m3': `## A decision matrix
 
-Walk through these questions in sequence:
+**First, before anything else:** check for cyanide, sulphide and chrome(VI) (question 5). Keep those streams separate and treat them first. Cyanide or sulphide that meets acid releases a gas that can kill.
+
+Then walk through these questions in sequence:
 
 ### 1. Is BOD/COD ratio > 0.5?
 - **Yes** → Biological treatment is viable. Aerobic for moderate strength, anaerobic for COD above about 2 000–3 000 mg/L.
@@ -3701,7 +3704,7 @@ Walk through these questions in sequence:
 - **No** → Two-stage neutraliser with auto-pH control. Acid + base feeds, residence time, pH probes.
 
 ### 5. Are sulfides / cyanide / chrome(VI) present?
-- **Yes** → Specialised pre-treatment. Sulfide → oxidation; CN → alkaline chlorination; Cr(VI) → reduction with sulfite or bisulfite.
+- **Yes** → Specialised pre-treatment. Sulfide → oxidation; CN → alkaline chlorination, never acid; Cr(VI) → reduction with sulfite or bisulfite.
 
 ### 6. After all the pre-treatment, can biology handle the residual?
 - **Yes** → Activated sludge / anaerobic digester / SBR / MBR
@@ -3833,13 +3836,13 @@ Use a cationic-charge titration (Mütek-style streaming-current detector or simp
 
 ### 4. Sludge depth + booth-floor inspection
 - Sludge depth in pit: log mm. Skim or pump when > target (200–500 mm depending on pit design).
-- Booth floor: dragging fingertip across grating — should be tacky-to-firm, not gummy.
+- Booth floor: with gloves on, press a finger on the grating. The paint should feel firm, not sticky or gummy.
 
 ## Settled sludge
 
 Periodic 30-minute settlement test (1 L Imhoff cone or equivalent):
 - Healthy: 200–400 mL/L floats; clear water below
-- Re-dispersing (under-dosed cation): cloudy water + slow float
+- Re-dispersing (cation under-dosed, or so far over-dosed that the charge reverses): cloudy water + slow float. A charge titration tells you which
 - Sticky carry-over (over-dosed cation): floats + bottom layer + grease ring
 
 ## Make-up control
@@ -3880,7 +3883,7 @@ Fix:
 Symptom: foam on surface, doesn't settle.
 Cause: surfactants from substrate cleaners; or air entrainment from over-aerated recirc; or specific paint additive.
 Fix:
-1. Add silicone defoamer (50–200 mg/L)
+1. Add a silicone-free defoamer (50–200 mg/L). Silicone causes craters in the paint finish, so clear any new product with the paint shop
 2. Reduce surfactant inflow (substrate clean before paint, not during)
 3. If from paint, switch to lower-foaming detack chemistry
 
@@ -3891,7 +3894,7 @@ Cause: anaerobic bacteria in pit, sulfide formation. Common after weekend shutdo
 Safety: the smell is hydrogen sulphide, a toxic gas that deadens your sense of smell, and stirring the sludge releases more of it. Ventilate, use a gas detector, and treat the pit as a confined space (see SEW-101 m4).
 Fix:
 1. Shock biocide (glutaraldehyde or DBNPA) at 50–100 mg/L
-2. Increase recirculation flow / aeration
+2. Increase recirculation flow / aeration, but only once the area is ventilated, gas-tested and clear of people, because stirring releases H₂S
 3. Reduce sludge residence time in pit
 
 ## Sludge that won't dewater
@@ -3966,7 +3969,7 @@ The single most important tank in F&B. Without it:
 - pH chemistry can't keep up with CIP cycles
 - Pumping system can't size
 
-Sizing: 6–24 h volume, equal to peak day's flow. Mixing essential (avoid sour pockets). Cover for odour control.
+Sizing: 6–24 h of average flow, enough to even out the daily peaks. Mixing essential (avoid sour pockets). Cover for odour control.
 
 ### 3. pH neutralisation
 
@@ -3982,7 +3985,7 @@ Three options:
 
 ## When pre-treatment is enough
 
-Sometimes a high-rate aerobic system can handle the residual without a separate biological stage. SBR (sequencing batch reactor) is popular — 4 cycles/d × fill / aerate / settle / decant.
+Sometimes a high-rate aerobic system can handle the residual in one tank, without a separate clarifier. SBR (sequencing batch reactor) is popular — 4 cycles/d × fill / aerate / settle / decant.
 
 For COD > 3 000 mg/L, anaerobic before aerobic almost always pays.
 
@@ -4023,7 +4026,7 @@ Used at brewery / sugar / paper mill scales.
 
 ## Biogas yield and use
 
-Yield: 0.4 m³ CH₄ / kg COD removed. A brewery with 1 000 kg COD/d removed → 400 m³ CH₄/d → ~ 4 000 kWh thermal value → 1 500 kWh electrical via CHP.
+Yield: at most about 0.4 m³ CH₄ / kg COD removed at 35 °C; real plants get less. A brewery with 1 000 kg COD/d removed → up to 400 m³ CH₄/d → ~ 4 000 kWh thermal value → 1 500 kWh electrical via CHP.
 
 Most plants flare excess; modern plants run a CHP (combined heat-and-power) and offset 30–60 % of plant energy.
 
@@ -4147,7 +4150,7 @@ Below the minimum A:S, particles don't all attach a bubble; you get short-circui
 
 ## Recycle ratio
 
-Recycle ratio R = Q_recycle / Q_feed. Typically 5–20 % (WRC: about 10 %). Higher recycle = more air available + dilution of feed (which improves visibility for the bubbles to attach).
+Recycle ratio R = Q_recycle / Q_feed. Typically 5–20 % (WRC: about 10 %). Higher recycle = more air available + a thinner feed, but it also loads the tank with more water.
 
 ## Saturator pressure
 
@@ -4181,7 +4184,7 @@ Inject the primary 1–2 min upstream of the DAF (give time for charge neutralis
 
 ## Compressor / saturator condition
 
-Quarterly: open the saturator inspection cap, look for biofouling on the packing. Annual: relief-valve test, compressor air-receiver drain, pressure-gauge calibration. Air leaks anywhere in the saturator/release path destroy A:S; find and seal them.
+Quarterly: isolate, depressurise, drain and lock out the saturator (it is a pressure vessel), then open the inspection cap and look for biofouling on the packing. Annual: relief-valve test, compressor air-receiver drain, pressure-gauge calibration. Air leaks anywhere in the saturator/release path destroy A:S; find and seal them.
 
 _Source: Hadron DAF Manual, Section 3._`,
 
@@ -4222,7 +4225,7 @@ Causes:
 
 Symptom: noisy recycle pump, dropping pressure.
 Causes:
-1. NPSH starved (saturator level too low) — top up
+1. NPSH starved (level too low in the clear-water tank the pump draws from, or a blocked suction strainer) — restore the level, clean the strainer
 2. Air entrainment in pump suction — re-pipe with proper flooded suction
 
 ## Maintaining performance
@@ -4265,6 +4268,8 @@ Hexavalent chromium (CrO₄²⁻, Cr₂O₇²⁻) is _soluble_ at any pH and acu
 1. Reduce to Cr(III) at pH 2–3 with sulfite (NaHSO₃, SO₂) or ferrous sulfate (FeSO₄):
    Cr(VI) + 3 Fe(II) → Cr(III) + 3 Fe(III)
 2. Raise pH to 8.5 to precipitate Cr(OH)₃
+
+Safety: sulfite or bisulfite at low pH gives off sulphur dioxide, a toxic gas. Use a closed or extracted tank, ventilate, and keep the sulfite dose under ORP control.
 
 ## Other special cases
 
@@ -4375,7 +4380,7 @@ Process:
 - Elute with HCl or H₂SO₄ to recover metal as concentrate
 - Re-condition, return to service
 
-Expensive, but the only route to ppb residuals + metal recovery (chrome plating, copper electrowinning).
+Expensive, but the route to choose when you want ppb residuals and metal recovery (chrome plating, copper electrowinning).
 
 ## Membrane diffusion (DDD)
 
@@ -4634,7 +4639,7 @@ The lower the approach, the bigger and more expensive the tower. South African d
 ## Counterflow vs crossflow fill
 
 Modern counterflow towers use either:
-- **Splash fill** — slats arranged so droplets break and form film. Robust, fouling-tolerant.
+- **Splash fill** — slats that break the falling water into small droplets. Robust, fouling-tolerant.
 - **Film fill** — corrugated PVC sheets, water flows as film. 2–3× more efficient, but can plug if water dirty.
 
 Industrial / utility towers usually film fill; chiller plants on dirty water often splash.
@@ -4791,7 +4796,7 @@ CaCO₃ scale on heat-exchanger tubes:
 - Localised under-deposit corrosion
 - Hard to remove; chemical cleaning needed
 
-Three scaling species dominate cooling water:
+Four scaling species dominate cooling water:
 
 ### CaCO₃ (calcium carbonate)
 The classic scale. Forms from saturated Ca + alkalinity at warm temperatures. Predicted by LSI.
@@ -4862,7 +4867,7 @@ Lower risk of localised attack; usually combined with anodic for best protection
 Most modern programmes:
 - **Phosphate-zinc** (anodic + cathodic) — broad-spectrum, classic
 - **All-organic** (polymer + phosphonate + tolyltriazole) — phosphate-free, environmentally friendlier
-- **Molybdate-based** — nitrite-zinc replacement; higher cost but excellent for soft water
+- **Molybdate-based** — replaced the banned chromates; higher cost but excellent for soft water
 
 ## Tolyltriazole for copper
 
@@ -5131,7 +5136,7 @@ Most common limit. Cycle limit set by LSI < +2.5 (polymer-supported) or +1.5 (no
 SiO₂ ceiling 150 mg/L (some chemistry to 180). For makeup with 30 mg/L silica, max cycles = 5.
 
 ### Chloride
-Above 1 500 mg/L, chloride promotes pitting of stainless steel and Cu alloys. Limit: cycles such that recirc Cl⁻ < 1 500.
+Chloride pits stainless steel and Cu alloys, and the limit depends on the metal. As a rule of thumb keep recirculating Cl⁻ below about 200 mg/L for 304 stainless steel and 1 000 mg/L for 316, less when hot or under deposits. Only a system without stainless steel can go to about 1 500. Confirm with the equipment maker.
 
 ### Calcium × sulfate
 Ca × SO₄ < 500 000 (mg/L)² — calcium sulfate solubility limit.
@@ -5227,6 +5232,7 @@ Quality screen — blowdown is acceptable if:
 - TDS < 5 000 mg/L
 - Hardness manageable for downstream RO antiscalant
 - No biocide residual that would damage RO membranes
+- For dust suppression or irrigation: spray can carry Legionella, so disinfect and test first, keep people out of the spray, and check that your water-use authorisation allows it
 - COD low (no oily / organic carry-over)
 
 ## Pre-treatment for second pass
@@ -5605,11 +5611,11 @@ Target < 0.2 µS/cm in HP boiler systems. Climbing trend = leak.
 ## Storage and hold times
 
 Boiler-water samples for off-line lab analysis:
-- Glass or HDPE bottles (no metal)
+- HDPE bottles (no metal; glass adds silica to the sample)
 - Cooled to < 5 °C
 - Hold time ≤ 24 h for pH / alkalinity
 - ≤ 7 d for chloride / sulfate / silica
-- Silica preserves better acidified, but other parameters change at low pH
+- Keep silica samples cold but do not freeze them, because frozen silica drops out of solution
 
 _Source: ASME Guide to Steam Sampling; Nalco Water Handbook Ch 11._`,
 
@@ -5780,6 +5786,8 @@ Amines neutralise H₂CO₃:
 | DEAE | 1.7 | Mid-range condensate protection |
 
 The DR (distribution ratio) determines how the amine partitions between steam and condensate. Multi-amine blends (high DR + low DR) protect both head-end and far-end of condensate system.
+
+**Steam that touches food or humidifies rooms:** many amines, and hydrazine, are limited or not allowed there. Ask the supplier for a programme approved for that use, in writing.
 
 ## Filming amines
 
@@ -5987,7 +5995,7 @@ For extended offline (> 3 months) or where freeze risk:
 
 - Drain completely, dry mechanically (warm air, fans)
 - Maintain dryness with desiccant (silica gel) trays
-- Cap all openings + N₂ purge
+- Cap all openings + N₂ purge. Nitrogen displaces oxygen and gives no warning: sign the boiler, and nobody enters until it is ventilated and the oxygen is tested
 - Inspection windows once per quarter
 
 ## Long-term storage
@@ -6002,7 +6010,8 @@ For new boilers awaiting commissioning, or extended-shutdown plants:
 
 After layup:
 - Pre-fill flush (chemistry verification)
-- Leak check at operating pressure during the first warm-up
+- Hydrostatic leak check while cold, before any firing
+- Check again for leaks as the pressure comes up during the first warm-up
 - Confirm scavenger residual
 - Steam-blow re-checked for cleanliness
 - All instruments re-calibrated
@@ -6104,7 +6113,7 @@ Prevention: clean to remove deposits (so water-side corrosion stops), fix root c
 
 ## Fatigue (mechanical)
 
-Cyclic stress from start-stop, rapid load swings, scale-induced thermal cycling. Failures show ductile fracture features, often at expansions / supports.
+Cyclic stress from start-stop, rapid load swings, scale-induced thermal cycling. Failures show a flat crack with little stretching, often with beach marks, usually at expansions / supports.
 
 Prevention: avoid rapid temperature swings; rationalise startup ramp rate.
 
@@ -6152,7 +6161,7 @@ Each step demands more pressure, more pretreatment, and rejects smaller particle
 ## What MF / UF removes
 
 - MF: 6-log removal of bacteria, 2-log virus
-- UF: 6-log virus, 4-log Cryptosporidium
+- UF: up to about 4-log virus and 6-log Cryptosporidium, because Cryptosporidium is far larger than a virus
 - Used as a barrier in drinking water, ahead of RO, or for tertiary wastewater polishing
 
 ## What NF removes
@@ -6238,7 +6247,7 @@ Manufactured by interfacial polymerisation of m-phenylenediamine + trimesoyl chl
 
 Properties:
 - 99.5 % NaCl rejection
-- pH operating range 2–11
+- pH operating range 2–11 (short cleanings may go outside it, within the maker's limits)
 - Temperature 5–45 °C
 - Chlorine intolerance — > 0.05 mg/L free Cl irreversibly damages the membrane
 
@@ -6392,9 +6401,9 @@ Efficiency 75–85 %; simpler, less expensive than PX, but lower energy savings.
 
 ## Where ERDs aren't economic
 
-Brackish RO (low pressure, low recovery) doesn't need ERD — energy recovery would be < 0.1 kWh/m³, not worth capital.
+Brackish RO (low pressure, high recovery, so little concentrate) doesn't need ERD — energy recovery would be < 0.1 kWh/m³, not worth capital.
 
-ERDs become economic above ~ 30 bar feed pressure and ~ 50 % recovery. Below that, throttling concentrate is cheap enough.
+ERDs become economic above ~ 30 bar feed pressure, and pay most at low recovery (seawater, 35–50 %), where most of the pressurised water leaves as concentrate. Otherwise, throttling concentrate is cheap enough.
 
 ## SEC (specific energy consumption)
 
@@ -6544,7 +6553,6 @@ For seawater:
 - DAF or sedimentation
 - Multimedia + cartridge
 - Chlorination of the intake to control biological growth, followed by dechlorination before the membranes
-- _Then_ dechlorination
 - Antiscalant
 - HP pump
 
@@ -6753,11 +6761,11 @@ Plot ΔP_n over time. Rising → particulate or biological fouling between eleme
 
   TCF = e^(2640 × (1/298 − 1/(273+T)))
 
-At 20 °C: 0.85
+At 20 °C: 0.86
 At 25 °C: 1.00
-At 30 °C: 1.18
+At 30 °C: 1.16
 
-So a 20 °C plant runs 15 % below 25 °C normalised flow on temperature alone. Don't blame fouling for what's just the season.
+So a 20 °C plant runs about 15 % below 25 °C normalised flow on temperature alone. Don't blame fouling for what's just the season.
 
 ## Pressure correction
 
@@ -6827,7 +6835,11 @@ Profile each stage to localise:
 
 _Source: Hydranautics — Biofouling Solutions; DuPont — Membrane Cleaning Guide._`,
 
-  'c-ro-301/m3': `## CIP categories
+  'c-ro-301/m3': `## Before you start
+
+Cleaning chemicals burn skin and eyes. Wear goggles or a face shield, chemical gloves and an apron, have a working eyewash close by, add chemical to water and never the other way round, and never let the acid and alkaline solutions (or acid and anything with chlorine in it) meet. Rinse to neutral between cleans, and send the spent solution to neutralisation.
+
+## CIP categories
 
 Two main cleanings, sometimes combined:
 
@@ -6835,7 +6847,7 @@ Two main cleanings, sometimes combined:
 - 0.1–0.2 % NaOH (pH 11–12)
 - ± 0.1 % Na₄EDTA (chelant for organic + iron-organic complexes)
 - ± 0.05 % SDS or biocide (deep-clean biofilm)
-- Temperature 30–35 °C (max 45 °C for TFC)
+- Temperature 30–35 °C. Do not go higher at this pH unless the membrane maker's table allows it
 - 30–60 min recirculation
 
 ### Low-pH (acid) clean — for scale
@@ -6891,9 +6903,9 @@ A membrane element typically lasts 3–7 years in brackish water RO. Key indicat
 
 ## End-of-life ΔP signature
 
-The "last-stage ΔP rises first" pattern is universal:
+The "last-stage ΔP rises first" pattern points to scaling (particles and biofilm start in the lead elements of stage 1):
 1. Stage 2 elements see highest concentration
-2. Scaling / biofouling begins there
+2. Scaling begins there
 3. ΔP rises across stage 2
 4. Cleaning recovers some but not all
 5. Eventually stage 2 is saturated; replace
@@ -6920,7 +6932,7 @@ The autopsy report tells you _why_ it failed, so you can fix the cause for the n
 
 ## Disposal
 
-Used membranes are mostly polypropylene + polyamide:
+Used membranes are a mix of plastics (polyester, polysulfone, polyamide, polypropylene) in a fibreglass shell, so few recyclers take them:
 - Cleaned, dried → low-grade plastic recycle
 - Or landfill (general waste) if free of process contaminants
 - Some specialist recyclers reclaim membrane elements for industrial filter use (rough applications)
@@ -6981,7 +6993,7 @@ PD pumps generate fixed volume per stroke regardless of discharge head — criti
 ## Common selection mistakes
 
 - Centrifugal pump for chemistry → flow varies with system head; dose isn't consistent
-- Diaphragm pump on suction lift → cavitates, no flow
+- Diaphragm pump on a high suction lift → loses prime or cavitates, low or no flow
 - Oversized pump → throttled at duty point, wears prematurely
 - Wrong material → polymer attack on EPDM O-rings, etc.
 
@@ -7062,7 +7074,7 @@ Every chemical dosing setup has the same skeleton:
 
 ## Materials of construction
 
-- **Acid (HCl, H₂SO₄)** — PVC, CPVC; PTFE/Viton seals; Hastelloy if needed
+- **Acid (HCl, dilute H₂SO₄)** — PVC, CPVC; PTFE/Viton seals; Hastelloy if needed. Concentrated sulphuric acid attacks many of these: follow the acid supplier's material list
 - **Caustic (NaOH)** — HDPE; EPDM seals; not aluminium / brass
 - **Hypochlorite (NaOCl)** — HDPE; Viton or Kalrez seals; tank vent
 - **Polymer** — HDPE; mild steel acceptable
@@ -7070,14 +7082,14 @@ Every chemical dosing setup has the same skeleton:
 
 ## Calibration cylinders
 
-A vertical clear tube, sealed top with a 3-way valve to suction line:
+A vertical clear tube, vented at the top (a sealed one pulls a vacuum and reads false), with a 3-way valve to suction line:
 - Switch valve to "calibrate" — pump draws from cylinder, not tank
 - Time the drop in cylinder volume → flow rate
 - Verify against expected setpoint
 
 ## Anti-siphon valve
 
-Prevents siphon-back when pump stops. Spring-loaded check valve. Must be installed close to mainline injection point — long discharge line allows siphon despite check valve.
+Stops chemical being siphoned out of the tank into the main when the pump stops. Spring-loaded check valve. Must be installed close to mainline injection point — long discharge line allows siphon despite check valve.
 
 ## Back-pressure valve
 
@@ -7333,8 +7345,8 @@ Fix: keep water level high above bed; reduce run length.
 
 ### Cracking / wall pull-away
 Symptom: visible 5–10 mm gap around filter wall.
-Cause: backwash short-circuits up wall.
-Fix: re-level wash troughs, increase air scour.
+Cause: poorly washed, floc-coated media packs together and shrinks away from the wall, and water then short-circuits through the gap.
+Fix: restore the design backwash rate and air scour, cut any polymer overdose, and clean or replace badly coated media.
 
 ## Clarifier problems
 
@@ -7466,7 +7478,7 @@ Calibration is the single biggest factor distinguishing audit-passing from audit
 For pH: pH 4 + pH 7 (acidic range) or pH 7 + pH 10 (alkaline range). Both buffers fresh, in-spec date.
 
 ### Slope check
-Healthy probe: slope 92–102 % of theoretical (53–61 mV/pH).
+Healthy probe: slope 92–102 % of theoretical (54–60 mV/pH).
 - < 90 % → probe ageing, replace
 - > 102 % → probe error, check buffer fresh
 
@@ -7484,7 +7496,7 @@ Log every calibration:
 - Date, time, operator
 - Buffer batch / standard batch
 - As-found reading + as-left reading
-- Slope (for pH, ORP)
+- Slope (for pH); offset (for ORP)
 - Pass/fail vs acceptance criteria
 - Action if fail (re-cal, probe replace)
 
@@ -7561,7 +7573,7 @@ In LIMS → Instruments:
 3. Record at least:
    - As-found reading
    - As-left reading
-   - Slope (for pH/ORP)
+   - Slope (for pH); offset (for ORP)
    - Pass / fail
    - Notes
 4. Save → the calibration history is updated and the next due date moves on
@@ -7757,12 +7769,12 @@ What was done in the first hour.
 ### Root cause
 The 5-Why result.
 
-> "Calcium hypochlorite saturator clogged with calcium scale. Operator hadn't noted feed pressure dropping. Saturator clean SOP last performed 6 months prior; SOP frequency was monthly. SOP not on display."
+> "Calcium hypochlorite saturator clogged with calcium scale. Operator hadn't noted feed pressure dropping. Saturator clean SOP last performed 6 months prior, although it is due monthly. SOP not on display."
 
 ### Corrective action (fix immediate)
 Specific actions.
 
-> "Saturator fully cleaned 14 Mar 2024. SOP frequency revised to monthly. SOP printed and posted on saturator door. Operator trained on the SOP."
+> "Saturator fully cleaned 14 Mar 2024. Monthly clean put on the maintenance schedule. SOP printed and posted on saturator door. Operator trained on the SOP."
 
 ### Preventive action (stop recurrence)
 Systemic changes.
@@ -8173,7 +8185,7 @@ Tanker delivers 5 m³ of 50 % NaOH. Operator must transfer to day tank without s
 1. Close tanker valve
 2. Drain hose into receiving tank
 3. Close receiving valve
-4. Flush hose with water (or appropriate flush) to drain
+4. Flush hose with water (or appropriate flush) into the receiving tank or a collection drum, never to a stormwater drain
 5. Disconnect, store hose
 6. Close vent if pressure-rated; or leave open for non-pressurised tank
 7. Clean up any drips on dyke
@@ -8200,10 +8212,12 @@ _Source: SDS section 7; OHS Act and General Safety Regulations; your site's chem
 
   'c-ops-201/m4': `## Spill response framework
 
-Same framework regardless of chemical:
+Same framework regardless of chemical.
 
-### 1. Stop the source
-- Close valve, plug drum, right the tanker
+**People first:** raise the alarm, move everyone upwind, check the SDS and put on the right PPE. For a gas release, or a large or unknown spill, stay out and call the emergency team (see OPS-301 m4).
+
+### 1. Stop the source, if you can do it safely
+- Close valve, plug or upright the drum
 - Without source isolation, every other action is firefighting
 
 ### 2. Contain
@@ -8287,7 +8301,7 @@ Composition shifts after sampling:
 
 ### Loss
 Substances disappear:
-- Adsorbing onto bottle wall (Hg on glass)
+- Adsorbing onto bottle wall (metals on glass)
 - Settling out (solids)
 - Volatilising
 
@@ -8304,7 +8318,7 @@ Standard:
 - Never rinse sterile bottles, bottles dosed with thiosulphate, or pre-preserved bottles — rinsing washes out the sterility or the preservative
 - Re-used bottles: detergent wash + acid rinse + DI rinse + drying + storage in clean bag
 - Microbiology: autoclaved sterile + thiosulfate (chlorine neutraliser)
-- Trace metals: acid-rinsed, plastic only (glass leaches)
+- Trace metals: acid-rinsed plastic (glass can leach or hold metals). For mercury, use the bottle and preservative the lab sends you
 
 ## Taking a microbiological sample at a tap
 
@@ -8544,7 +8558,7 @@ Network biofilm cleared by chlorination event releases accumulated Fe/Mn → met
 ## Response — algae bloom
 
 1. Confirm source via lab analysis (geosmin / MIB, microcystin)
-2. Increase pre-oxidation (KMnO₄ or O₃ if available)
+2. Do not simply raise KMnO₄, chlorine or ozone ahead of the clarifier: that can burst the cells and release toxin, taste and odour into the water. Remove the cells whole first (coagulation with DAF or settling), and oxidise after that. Change pre-oxidation only with specialist advice
 3. Powdered activated carbon at the head of the plant — 5–25 mg/L
 4. If GAC tertiary present, replace if exhausted
 5. Source-water management: aerate dam, control bloom
@@ -8715,9 +8729,10 @@ For water treatment, mole-thinking matters because:
 - **Cations** — positively charged. In water: Na⁺, K⁺, Ca²⁺, Mg²⁺, NH₄⁺, Fe²⁺, Mn²⁺, H⁺
 - **Anions** — negatively charged. In water: Cl⁻, SO₄²⁻, HCO₃⁻, NO₃⁻, NO₂⁻, OH⁻, F⁻, CO₃²⁻
 
-A water sample with 100 mg/L Ca, 25 mg/L Mg, 50 mg/L Na, 20 mg/L SO₄, 50 mg/L Cl, 250 mg/L HCO₃ — at first glance just numbers. Convert to meq/L (concentration ÷ equivalent weight) and verify:
+A water sample with 60 mg/L Ca, 15 mg/L Mg, 30 mg/L Na, 40 mg/L SO₄, 50 mg/L Cl, 200 mg/L HCO₃ — at first glance just numbers. Convert to meq/L (concentration ÷ equivalent weight) and verify:
 
   meq cations = meq anions
+  3.0 + 1.2 + 1.3 = 5.5 and 0.8 + 1.4 + 3.3 = 5.5
 
 If they don't balance ± 5 %, sample analysis is wrong. Operators rarely get this wrong; lab errors do.
 
@@ -8805,7 +8820,7 @@ Typical SA municipal water profile:
 | HCO₃⁻ | 100–250 | Alkalinity dominant |
 | Cl⁻ | 30–100 | Aesthetic at > 300 |
 | SO₄²⁻ | 30–100 | Aesthetic at > 250 |
-| NO₃⁻ | 0.5–10 | Health if > 11 |
+| NO₃⁻ (as N) | 0.5–10 | Health if > 11 (as N) |
 
 These are the "major-ion" set that defines water character.
 
@@ -8813,7 +8828,7 @@ These are the "major-ion" set that defines water character.
 
 Sum of meq of cations should equal sum of meq of anions (electroneutrality):
 
-  Ca²⁺/40 × 2 + Mg²⁺/24 × 2 + Na⁺/23 + K⁺/39 = HCO₃⁻/61 + Cl⁻/35.45 + SO₄²⁻/48 × 2 + NO₃⁻/62
+  Ca²⁺/40 × 2 + Mg²⁺/24 × 2 + Na⁺/23 + K⁺/39 = HCO₃⁻/61 + Cl⁻/35.45 + SO₄²⁻/96 × 2 + NO₃⁻/62
 
 (Each ion's mg/L divided by its molar mass × valence.)
 
@@ -9049,7 +9064,7 @@ The Langelier Saturation Index integrates pH, alkalinity, hardness, temperature 
 
 where pH_saturated is the pH at which CaCO₃ would precipitate at given Ca, alkalinity, T, TDS:
 
-  pH_s ≈ 9.3 + (Ca log term) + (alkalinity log term) + (T term) + (TDS term)
+  pH_s ≈ 9.3 + (TDS term) + (T term) − (Ca log term) − (alkalinity log term)
 
 Hadron LSI calc does the calculation. You provide:
 - pH
@@ -9153,7 +9168,7 @@ This is why high-TDS solubility indices (S&DSI, Stiff-Davis) replace the simple 
 |---|---|---|
 | CaCO₃ | 4.5 × 10⁻⁹ | 50–80 (LSI dependent) |
 | CaSO₄·2H₂O | 4.9 × 10⁻⁵ | 2 100 |
-| Mg(OH)₂ | 5.6 × 10⁻¹² | 1.4 (at pH 10) |
+| Mg(OH)₂ | 5.6 × 10⁻¹² | about 14 as Mg (at pH 10) |
 | BaSO₄ | 1.1 × 10⁻¹⁰ | 2.5 |
 | SiO₂ | — | 150 |
 
@@ -9267,7 +9282,7 @@ Adding sulfuric acid (or HCl) reduces alkalinity 1:1 (as CaCO₃ equivalents), d
 - Each 0.1 pH drop → 0.1 LSI drop
 - Each 50 mg/L alkalinity reduction → ~ 0.2 LSI drop
 
-A 4-cycle tower at LSI +1.5 can hold +0.5 LSI with 50 mg/L acid feed (as CaCO₃ equiv).
+The two effects add up. To bring a 4-cycle tower from LSI +1.5 down to +0.5, the acid must, for example, take out 50 mg/L of alkalinity (−0.2) and lower the pH by 0.8 (−0.8).
 
 ## Trade-off
 

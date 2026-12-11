@@ -1511,10 +1511,19 @@
         <div class="lims-detail-side">
           <div class="lims-card">
             <div class="lims-section-title">QC inserts</div>
-            <table class="lims-table compact">
-              <thead><tr><th>Type</th><th>Expected</th><th>Actual</th><th>Status</th></tr></thead>
-              <tbody>${w.qc.map(q=>`<tr><td>${esc(q.type)}</td><td>${esc(q.expected||q.rpd||q.recovery||'')}</td><td>${esc(q.actual!=null?q.actual:'')}</td><td>${chip(q.status, q.status==='pass'?'ok':(q.status==='fail'?'fail':'warn'))}</td></tr>`).join('')}</tbody>
+            <table class="lims-table compact"${edit?' style="min-width:0;"':''}>
+              <thead><tr><th>Type</th><th>Expected</th>${edit?'<th>Found</th><th></th>':'<th>Actual</th><th>Status</th>'}</tr></thead>
+              <tbody>${w.qc.map((q,i)=>`<tr><td>${esc(q.type)}</td><td>${esc(q.expected||q.rpd||q.recovery||'')}</td>${edit?`
+                <td><input id="limsQcA${i}" class="lims-search" aria-label="Value found for QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;" placeholder="Value" value="${esc(q.actual!=null?q.actual:'')}"><select id="limsQcS${i}" class="lims-search" aria-label="Outcome of QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;margin-top:6px;padding-left:8px;padding-right:2px;">${['pending','pass','fail'].map(v=>`<option value="${v}"${(q.status||'pending')===v?' selected':''}>${v}</option>`).join('')}</select></td>
+                <td style="padding-left:0;padding-right:0;"><button class="lims-btn ghost" aria-label="Remove QC ${i+1}" title="Remove" onclick="limsWorksheetQc('${escJs(w.id)}','remove',${i})">✕</button></td>`
+                :`<td>${esc(q.actual!=null?q.actual:'')}</td><td>${chip(q.status, q.status==='pass'?'ok':(q.status==='fail'?'fail':'warn'))}</td>`}</tr>`).join('') || '<tr><td colspan="4">No QC on this worksheet</td></tr>'}</tbody>
             </table>
+            ${edit?`${w.qc.length?`<button class="lims-btn primary" style="margin-top:10px;" onclick="limsWorksheetQc('${escJs(w.id)}','save')">Save QC results</button>`:''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+              <select id="limsQcType" class="lims-search" aria-label="Type of QC to add" style="width:auto;min-width:0;">${LIMS_QC_TYPES.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('')}</select>
+              <input id="limsQcExpected" class="lims-search" aria-label="Expected value or limit" placeholder="Expected, e.g. 5.0 ± 0.3" style="flex:1;min-width:120px;">
+              <button class="lims-btn" onclick="limsWorksheetQc('${escJs(w.id)}','add')">+ Add QC</button>
+            </div>`:''}
           </div>
         </div>
       </div>
@@ -1533,13 +1542,61 @@
     render();
   };
 
+  const LIMS_QC_TYPES = [['blank','Blank'],['duplicate','Duplicate'],['crm','CRM / check standard'],['spike','Spike']];
+  // The QC list with what is typed on the screen. Null: something on the screen is not right, and said why.
+  function limsQcTyped(w) {
+    const rows = (w.qc || []).map(q => Object.assign({}, q));
+    if (document.getElementById('limsQcA' + rows.length) || (rows.length && !document.getElementById('limsQcA' + (rows.length - 1)))) {
+      toast('This worksheet was changed on another device. Check the QC list and try again', 'warn'); render(); return null;
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const q = rows[i], typed = document.getElementById('limsQcA' + i).value.trim(), status = document.getElementById('limsQcS' + i).value;
+      const was = q.actual != null ? String(q.actual) : '';
+      if (!typed && status !== 'pending') { toast('Enter the value found for the ' + q.type + ' before you mark it ' + status, 'warn'); return null; }
+      if (typed === was && status === (q.status || 'pending')) continue;
+      q.actual = typed || null; q.status = status; q.by = S.currentUser.id; q.at = nowISO();
+    }
+    return rows;
+  }
+
+  window.limsWorksheetQc = async function(id, action, i) {
+    if (limsOwnerOnly('record QC results')) return;
+    const w = await DB.get('worksheets', id);
+    if (!w || w.status !== 'open') return;
+    const before = { qc: w.qc || [] }, rows = limsQcTyped(w);
+    if (!rows) return;
+    if (action === 'add') {
+      const expected = document.getElementById('limsQcExpected').value.trim();
+      if (!expected) { toast('Enter the expected value or limit for this QC', 'warn'); return; }
+      rows.push({ type: document.getElementById('limsQcType').value, expected: expected, actual: null, status: 'pending' });
+    }
+    if (action === 'remove') {
+      const q = rows[i];
+      if (!q || !confirm('Remove the ' + q.type + ' from this worksheet?' + (q.actual != null ? ' Its value (' + q.actual + ') stays in the audit trail.' : ''))) return;
+      rows.splice(i, 1);
+    }
+    if (JSON.stringify(rows) === JSON.stringify(before.qc)) { toast('Nothing to save: the QC results have not changed'); return; }
+    w.qc = rows;
+    await DB.put('worksheets', w);
+    await DB.audit('UPDATE','worksheet',id,before,{qc:rows});
+    toast(action === 'add' ? 'QC added' : action === 'remove' ? 'QC removed' : 'QC results saved');
+    render();
+  };
+
   window.limsWorksheetClose = async function(id) {
     if (limsOwnerOnly('close a worksheet')) return;
     const w = await DB.get('worksheets', id);
     if (!w || !(w.samples || []).length) { toast('This worksheet is empty: put samples on it before you close it', 'warn'); return; }
+    const oldQc = w.qc || [], qc = limsQcTyped(w);
+    if (!qc) return;
+    const open = qc.filter(q => q.status !== 'pass' && q.status !== 'fail').length, failed = qc.filter(q => q.status === 'fail').length;
+    if (open) { toast((open === 1 ? 'One QC result is' : open + ' QC results are') + ' still pending: enter the value and pass or fail before you close the worksheet', 'warn'); return; }
+    if (failed && !confirm((failed === 1 ? 'One QC check' : failed + ' QC checks') + ' failed on this worksheet. Its results may not be valid. Close it anyway?')) return;
+    if (!qc.length && !confirm('There is no QC on this worksheet. Close it anyway?')) return;
+    w.qc = qc;
     w.status = 'closed'; w.closed = nowISO();
     await DB.put('worksheets', w);
-    await DB.audit('CLOSE','worksheet',id,null,{closed:w.closed});
+    await DB.audit('CLOSE','worksheet',id,{qc:oldQc},{closed:w.closed,qc:qc});
     toast('Worksheet closed');
     render();
   };

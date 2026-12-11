@@ -19,7 +19,7 @@
 (function () {
   'use strict';
 
-  const SHEETJS_CDN = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  const SHEETJS_SRC = './xlsx-0.20.3.full.min.js';   // our own copy, from cdn.sheetjs.com; the service worker keeps it after the first use
 
   // ── Lazy load SheetJS ────────────────────────────────────
   function loadSheetJs() {
@@ -28,8 +28,8 @@
     window.__xlsxLoading = new Promise((res, rej) => {
       const s = document.createElement('script');
       // Not loaded (no connection, a blocked address): forgotten, so the next tap tries again.
-      const failed = () => { window.__xlsxLoading = null; try { s.remove(); } catch (_) {} rej(new Error('SheetJS CDN failed to load')); };
-      s.src = SHEETJS_CDN;
+      const failed = () => { window.__xlsxLoading = null; try { s.remove(); } catch (_) {} rej(new Error('SheetJS failed to load')); };
+      s.src = SHEETJS_SRC;
       s.onload = () => { if (window.XLSX) res(); else failed(); };
       s.onerror = failed;
       document.head.appendChild(s);

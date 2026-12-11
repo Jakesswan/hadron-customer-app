@@ -550,7 +550,7 @@
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18);
     doc.text('Water-Quality Trend Report', 40, 30);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-    doc.text('The Hadron Group', 40, 48);
+    doc.text(P((window.HG_PROFILE && window.HG_PROFILE.organisations && window.HG_PROFILE.organisations.name) || 'The Hadron Group'), 40, 48);
 
     let y = 90;
     doc.setTextColor(30, 38, 45); doc.setFontSize(11);
