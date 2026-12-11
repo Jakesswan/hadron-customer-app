@@ -52,15 +52,34 @@
   // the latest write for a record wins and the queue can't grow unbounded on repeated pulls.
   const QUEUE_KEY = 'hg_sync_queue_v1';
   const DEAD_KEY  = 'hg_sync_deadletter_v1';
-  const MAX_ATTEMPTS = 6;
-  function loadQueue()   { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } }
+  // Answers like "busy" or "server error" are tried again for a long time (about 200 tries); no connection never counts.
+  const MAX_ATTEMPTS = 200;
+  // The queue when this phone's storage is full: kept in memory for as long as the app stays open (null = all is stored).
+  let memQueue = null;
+  function loadQueue()   { if (memQueue && !window.__hgSuppressQueuePersist) return memQueue.slice(); try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } }
   // While signing out / switching user, a raced-out flush must NOT re-persist the queue after
   // hgClearTenantData wipes it — otherwise the departing user's ops would survive and replay into
   // the NEXT user's session (cross-tenant leak). auth-ui sets window.__hgSuppressQueuePersist before
   // wiping (the reload clears it); a running flush also stops sending at its next op.
-  function saveQueue(q)  { if (window.__hgSuppressQueuePersist) return; try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q || [])); } catch (e) { console.warn('[HG_SYNC] queue persist failed (storage full?)', e); } }
+  // True = stored on this phone. False = storage is full: the queue lives on in memory and the user is told (auth-ui).
+  function saveQueue(q)  {
+    if (window.__hgSuppressQueuePersist) return false;
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q || [])); memQueue = null; return true; }
+    catch (e) {
+      console.warn('[HG_SYNC] queue persist failed (storage full?)', e);
+      memQueue = (q || []).slice();
+      return false;
+    }
+  }
   function loadDead()    { try { return JSON.parse(localStorage.getItem(DEAD_KEY) || '[]'); } catch { return []; } }
-  function saveDead(d)   { if (window.__hgSuppressQueuePersist) return; try { localStorage.setItem(DEAD_KEY, JSON.stringify((d || []).slice(-50))); } catch (_) {} }
+  function saveDead(d)   {
+    if (window.__hgSuppressQueuePersist) return;
+    const last = (d || []).slice(-50);
+    try { localStorage.setItem(DEAD_KEY, JSON.stringify(last)); }
+    catch (_) {   // no room for what was in them: at least which ones, and why
+      try { localStorage.setItem(DEAD_KEY, JSON.stringify(last.map(function (x) { const y = Object.assign({}, x); delete y.row; delete y.patch; return y; }))); } catch (_) {}
+    }
+  }
   function opId(op)      { return op.table + ':' + ((op.kind === 'delete' || op.kind === 'update') ? op.id : (op.row && op.row.id)); }
   function enqueue(op)   {
     const key = opId(op);
@@ -70,9 +89,56 @@
     // Unique per enqueue, so a running flush can tell ops added (or replaced) mid-run from the snapshot it is sending.
     op.qid = op.qid || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
     q.push(op);
-    saveQueue(q);
+    latest.set(key, op.qid);
+    const stored = saveQueue(q);
     try { document.dispatchEvent(new CustomEvent('hg:sync:queued')); } catch (_) {}   // the top-bar sync chip counts it
+    return stored;
   }
+  // The newest write of each record made on this page, and the writes that are through: one that waited its turn is
+  // left out when a newer one replaced it, or the queue has sent it already.
+  const latest = new Map(), sentQids = new Set();
+  function stillDue(op) { return !sentQids.has(op.qid) && latest.get(opId(op)) === op.qid; }
+  function markSent(op) {
+    if (op.qid) { sentQids.add(op.qid); if (sentQids.size > 500) sentQids.delete(sentQids.values().next().value); }
+  }
+  function unqueue(op) {
+    const q = loadQueue(), left = q.filter(o => o.qid !== op.qid);
+    if (left.length !== q.length) { saveQueue(left); try { document.dispatchEvent(new CustomEvent('hg:sync:queued')); } catch (_) {} }
+  }
+  // One record's writes go to the server one after the other, whether sent at once or from the queue: two on their way
+  // together could arrive in the wrong order, the older one last.
+  const lanes = new Map();
+  function inLane(key, fn) {
+    const before = lanes.get(key) || Promise.resolve();
+    const run = before.then(fn, fn);
+    const tail = run.then(() => {}, () => {});
+    lanes.set(key, tail);
+    tail.then(() => { if (lanes.get(key) === tail) lanes.delete(key); });
+    return run;
+  }
+  // A change the user made now: into the queue first (an app closed, or a connection that hangs, can't lose it), then
+  // sent, then out of the queue. What fails stays there for the next flush. { data, sent }
+  async function writeNow(sb, op) {
+    const stored = enqueue(op);
+    if (!sb || !navigator.onLine || window.__hgOfflineSession) { if (!stored) sayUnsaved(); return { data: null, sent: false }; }
+    return inLane(opId(op), async () => {
+      if (!stillDue(op)) return { data: null, sent: sentQids.has(op.qid) };
+      let error = null, data = null;
+      try {
+        const sent = await sendOp(sb, op, true);
+        if (sent.timedOut) error = { message: 'timed out' };
+        else { error = sent.res && sent.res.error; data = sent.res && sent.res.data; }
+      } catch (e) { error = e; }
+      if (error) {
+        console.warn('[HG_DB]', op.table, op.kind + ' error — queued', error);
+        if (!stored) sayUnsaved();
+        return { data: null, sent: false };
+      }
+      markSent(op); unqueue(op);
+      return { data, sent: true };
+    });
+  }
+  function sayUnsaved() { if (!window.__hgSuppressQueuePersist) { try { document.dispatchEvent(new CustomEvent('hg:sync:unsaved')); } catch (_) {} } }
   // Identity of one queued op: its qid, or table:id for ops queued before qids existed
   // (unique within a queue because enqueue de-dupes per record).
   function opTok(op)     { return op.qid ? 'q:' + op.qid : 'k:' + opId(op); }
@@ -83,7 +149,10 @@
   function deadLen()     { return loadDead().length; }
   function deadLetter(op, reason) {
     const d = loadDead();
-    d.push({ kind: op.kind, table: op.table, id: (op.kind === 'delete' || op.kind === 'update') ? op.id : (op.row && op.row.id),
+    // What was in it is kept too (not the photos of a big report, which stays on this phone anyway), so it can be recovered.
+    let body = null;
+    try { body = op.kind === 'upsert' ? op.row : op.patch; if (JSON.stringify(body || null).length > 60000) body = null; } catch (_) { body = null; }
+    d.push({ row: op.kind === 'upsert' ? (body || undefined) : undefined, patch: op.kind === 'update' ? (body || undefined) : undefined, kind: op.kind, table: op.table, id: (op.kind === 'delete' || op.kind === 'update') ? op.id : (op.row && op.row.id),
              attempts: op.attempts, reason: String(reason || '').slice(0, 300), deadAt: new Date().toISOString() });
     saveDead(d);
   }
@@ -91,10 +160,12 @@
   // any data-exception / integrity-constraint class (22xxx / 23xxx, incl. lettered codes like 22P02
   // / 23P01), or a 4xx other than timeout (408) / rate-limit (429). NOTE: supabase-js puts the HTTP
   // status on the RESPONSE envelope (res.status), not on res.error — flushQueue passes it in.
+  // A sign-in that has run out (401) is not the change's fault: it waits for the next sign-in.
   function isPermanentError(err, status) {
     const code = String((err && err.code) || '');
-    if (/^(42501|PGRST301|PGRST116|2[23][0-9A-Z]{3})$/.test(code)) return true;
     const s = Number(status || (err && (err.status || err.statusCode)) || 0);
+    if (s === 401 || /^PGRST30[0-3]$/.test(code)) return false;
+    if (/^(42501|PGRST116|2[23][0-9A-Z]{3})$/.test(code)) return true;
     if (s >= 400 && s < 500 && s !== 408 && s !== 429) return true;
     return false;
   }
@@ -107,6 +178,8 @@
     _flushRun = _flushOnce().finally(() => { _flushRun = null; });
     return _flushRun;
   }
+  let flushTimer = 0;
+  function flushSoon() { if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = 0; flushQueue(); }, 500); }
   // A stalled request must not pin the single-flight run forever, so each op has a time limit. It
   // scales with the payload (a report with photos on a slow uplink needs minutes, ~100 kbps floor),
   // and a time-out is NOT a failed attempt: the op stays queued as it was, so a big upload is never
@@ -118,8 +191,8 @@
     try { n = JSON.stringify(op.row || '').length; } catch (_) {}
     return Math.max(OP_TIMEOUT_MS, Math.round(n / 12.5));
   }
-  async function sendOp(sb, op) {
-    const b = op.kind === 'upsert' ? sb.from(op.table).upsert(op.row)
+  async function sendOp(sb, op, wantRow) {
+    const b = op.kind === 'upsert' ? (wantRow ? sb.from(op.table).upsert(op.row).select().maybeSingle() : sb.from(op.table).upsert(op.row))
             : op.kind === 'delete' ? sb.from(op.table).delete().eq('id', op.id)
             : op.kind === 'update' ? sb.from(op.table).update(op.patch).eq('id', op.id) : null;
     if (!b) return { res: { error: { message: 'unknown op kind' }, status: 400 }, timedOut: false };
@@ -189,7 +262,10 @@
       let error = null, status = 0;
       const t = opTok(op);
       try {
-        const sent = await sendOp(sb, op);
+        // In the record's own lane, and left out if it was replaced or sent while it waited (see writeNow)
+        const sent = await inLane(opId(op), () => (
+          loadQueue().some(o => opTok(o) === t) && !queueBlocked() ? sendOp(sb, op) : { skip: true }));
+        if (sent.skip) { if (queueBlocked()) break; continue; }
         if (sent.timedOut) {                               // too slow right now: op stays queued unchanged
           persist();
           if (opTimeoutMs(op) > OP_TIMEOUT_MS) continue;    // a big upload timed out: smaller ops behind it may still get through
@@ -201,7 +277,9 @@
       } catch (thrown) {
         error = thrown;                                    // network / transport failure → transient
       }
-      if (!error) { done.add(t); persist(); continue; }   // success → drop from the queue
+      if (!error) { markSent(op); done.add(t); persist(); continue; }   // success → drop from the queue
+      const http = Number(status || error.status || error.statusCode || 0);
+      if (!isPermanentError(error, status) && (!http || http === 401)) { persist(); break; }   // no connection, or signed out: nothing is counted, all of it waits
       op.attempts = (op.attempts || 0) + 1;
       if (!isPermanentError(error, status) && op.attempts < MAX_ATTEMPTS) {
         retry.set(t, op);                                  // transient / unknown → retry, bounded
@@ -325,7 +403,7 @@
 
       async signOut() {
         if (!client) return;
-        await client.auth.signOut();
+        await client.auth.signOut({ scope: 'local' });   // this phone only: the person's other phones stay signed in
       },
 
       // Set a new password for the signed-in user (after a reset link, or from Profile).
@@ -435,23 +513,14 @@
           if (error) { console.warn('[HG_DB]', table, 'get error', error); return null; }
           return data;
         },
-        // Queued at once, instead of trying the network first, when offline or while the signed-in user
+        // Every write goes into the queue first (writeNow), and stays there without trying the network when offline or while the signed-in user
         // isn't confirmed by the server yet (auth-ui __hgOfflineSession: offline, or the server isn't
         // answering). Trying first would wait on supabase-js's token refresh (~25 s of retries, or for
         // ever on a hung connection) before the write failed into the queue: an app closed meanwhile
         // lost the change. The queue only sends once the profile confirms the user and organisation.
         async upsert(row) {
-          if (!client || !navigator.onLine || window.__hgOfflineSession) {
-            enqueue({ kind: 'upsert', table, row });
-            return row;
-          }
-          const { data, error } = await client.from(table).upsert(row).select().maybeSingle();
-          if (error) {
-            console.warn('[HG_DB]', table, 'upsert error — queued', error);
-            enqueue({ kind: 'upsert', table, row });
-            return row;
-          }
-          return data;
+          const r = await writeNow(client, { kind: 'upsert', table, row });
+          return r.data || row;
         },
         // Changes only these columns of one row: an UPDATE, not an upsert, so it can't send (and overwrite) the rest of
         // the row (a soft delete of a submitted service report, migration 0020). A write of the record still queued takes
@@ -460,29 +529,21 @@
         // instead of with it (0020 refuses a change to a submitted report, not an owner's removal of it).
         async patch(id, fields) {
           const queued = loadQueue().find(o => o.kind === 'upsert' && o.table === table && o.row && o.row.id === id);
-          if (queued) { enqueue(Object.assign({}, queued, { row: Object.assign({}, queued.row, fields), patch: Object.assign({}, queued.patch, fields), qid: null })); return true; }
-          if (!client || !navigator.onLine || window.__hgOfflineSession) {   // as upsert
-            enqueue({ kind: 'update', table, id, patch: fields });
+          if (queued) {
+            enqueue(Object.assign({}, queued, { row: Object.assign({}, queued.row, fields), patch: Object.assign({}, queued.patch, fields), qid: null }));
+            if (client && navigator.onLine && !window.__hgOfflineSession) flushSoon();
             return true;
           }
-          const { error } = await client.from(table).update(fields).eq('id', id);
-          if (error) {
-            console.warn('[HG_DB]', table, 'patch error — queued', error);
-            enqueue({ kind: 'update', table, id, patch: fields });
-          }
-          return !error;
+          // other columns of it still waiting to be changed go along (the queue keeps only the newest op per record)
+          const waiting = loadQueue().find(o => o.kind === 'update' && o.table === table && o.id === id);
+          const away = !client || !navigator.onLine || window.__hgOfflineSession;
+          const r = await writeNow(client, { kind: 'update', table, id, patch: Object.assign({}, waiting && waiting.patch, fields) });
+          return away ? true : r.sent;
         },
         async remove(id) {
-          if (!client || !navigator.onLine || window.__hgOfflineSession) {   // as upsert
-            enqueue({ kind: 'delete', table, id });
-            return true;
-          }
-          const { error } = await client.from(table).delete().eq('id', id);
-          if (error) {
-            console.warn('[HG_DB]', table, 'delete error — queued', error);
-            enqueue({ kind: 'delete', table, id });
-          }
-          return !error;
+          const away = !client || !navigator.onLine || window.__hgOfflineSession;
+          const r = await writeNow(client, { kind: 'delete', table, id });
+          return away ? true : r.sent;
         },
         subscribe(handler) {
           if (!client) return () => {};
@@ -531,6 +592,9 @@
 
     // Auto-flush queue when we come back online or sign in
     window.addEventListener('online', flushQueue);
+    // … and while it stays open: what couldn't be sent is tried again every minute, and when the app is opened again.
+    setInterval(() => { if (document.visibilityState !== 'hidden' && navigator.onLine && queueLen()) flushQueue(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine && queueLen()) flushQueue(); });
     HG_AUTH.onChange((session, event) => {
       // Signed in through a password-reset link: auth-ui asks for a new password once the profile has
       // loaded. Kept in sessionStorage, so it survives a start-up reload (e.g. a user switch).

@@ -51,7 +51,7 @@
 
       <div class="hg-card">
         <div class="hg-section-title">Invite a teammate</div>
-        <p style="color:var(--muted);font-size:13px;margin:2px 0 12px;">They sign up (or sign in) with this email, then accept the invite to join ${esc(orgName)}. Operators create &amp; view reports; viewers can only view. Only you can edit or delete.</p>
+        <p style="color:var(--muted);font-size:13px;margin:2px 0 12px;">The app doesn’t e-mail them: tell them yourself. They open the app, tap “Continue with Google” with this address, and accept the invite to join ${esc(orgName)}. (An account with a password can’t accept yet: its address isn’t verified.) Operators create &amp; view reports; viewers can only view. Only you can edit or delete.</p>
         <div class="calc-form">
           <div class="form-group"><label>Email</label><input type="email" id="team_inv_email" placeholder="teammate@company.com" autocomplete="off"></div>
           <div class="form-group"><label>Role</label>
@@ -60,7 +60,7 @@
               <option value="viewer">Viewer — view only</option>
             </select>
           </div>
-          <button type="button" class="calc-btn" style="background:#3AAEDB;color:#0f2733;" onclick="hgTeamInvite()">✉️ Send invite</button>
+          <button type="button" class="calc-btn" style="background:#3AAEDB;color:#0f2733;" onclick="hgTeamInvite()">➕ Add invite</button>
         </div>
       </div>
 
@@ -91,7 +91,8 @@
         ? `<select onchange="hgTeamSetRole('${escJs(m.id)}', this.value)" aria-label="Role" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);">
              <option value="operator"${m.role === 'operator' ? ' selected' : ''}>Operator</option>
              <option value="viewer"${m.role === 'viewer' ? ' selected' : ''}>Viewer</option>
-           </select>`
+           </select>
+           <button type="button" class="hg-btn ghost" style="margin-left:6px;" onclick="hgTeamRemove('${escJs(m.id)}', '${escJs(m.full_name || m.email)}')">Remove</button>`
         : `<span class="hg-chip neutral">${esc(roleName[m.role] || m.role)}</span>`;
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
         <div style="min-width:0;">
@@ -132,7 +133,7 @@
         { onConflict: 'email,organisation_id' });
       if (error) throw error;
       document.getElementById('team_inv_email').value = '';
-      toast('Invite sent to ' + email);
+      toast('Invite added. Now tell them to sign in with Google as ' + email);
       refreshInvites();
     } catch (e) { toast('Could not invite: ' + (e.message || e)); }
   };
@@ -145,6 +146,18 @@
       if (error) throw error;
       toast('Role updated');
     } catch (e) { toast('Could not update role: ' + (e.message || e)); refreshMembers(); }
+  };
+
+  // Out of the company (migration 0024): their account gets an empty company of its own; what they logged stays here.
+  window.hgTeamRemove = async function (id, name) {
+    if (!canManage() || !window.HG_SUPA) return;
+    if (!window.confirm('Remove ' + name + ' from your company?\n\nThey can no longer see or change anything in it. The reports and records they made stay. To let them back in, invite them again.')) return;
+    try {
+      const { error } = await window.HG_SUPA.rpc('remove_org_member', { member: id });
+      if (error) throw error;
+      toast(name + ' was removed');
+    } catch (e) { toast('Could not remove: ' + (e.message || e)); }
+    refreshMembers();
   };
 
   window.hgTeamRevoke = async function (id) {

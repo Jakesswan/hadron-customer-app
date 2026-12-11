@@ -270,9 +270,9 @@
         await window.HG_AUTH.signInEmail(email, pw);
         teardown();
       } else if (mode === 'signup') {
-        await window.HG_AUTH.signUpEmail(email, pw, name);
-        setInfo('Account created. Check your email to confirm, then sign in.');
-        mode = 'signin';
+        const made = await window.HG_AUTH.signUpEmail(email, pw, name);
+        if (made && made.session) teardown();   // no confirmation mail in this project: signed in at once
+        else { setInfo('Account created. Check your email to confirm, then sign in.'); mode = 'signin'; }
       } else if (mode === 'reset') {
         await window.HG_AUTH.sendPasswordReset(email);
         setInfo('Reset link sent. Check your inbox.');
@@ -460,6 +460,9 @@
     ro_enquiries: 'RO enquiry'
   };
   const isDenied = function (it) { return it.code === '42501' || /row-level security|permission denied/i.test(it.reason || ''); };
+  document.addEventListener('hg:sync:unsaved', function () {
+    showSyncPill('⚠ Storage full: your last change isn’t saved on this phone. Keep the app open until it says Synced, and free some space.', 9000);
+  });
   const isUnreached = function (it) { const s = Number(it.status || 0); return !s || s >= 500 || s === 408 || s === 429; };
   // Until v154 the LIMS sync sent every lab record again on every start, and an operator's or viewer's
   // copies came back refused. Those still queued from before v154 are set aside without a word (the queue
@@ -472,8 +475,8 @@
   const isSrKept = function (it) { return it.table === 'service_reports' && it.code === '42501' && SR_KEPT.test(String(it.reason || '')); };
   // A lab result migration 0021 refuses (the sample already has a result for that test; an operator adding one already
   // reviewed or authorised): told in the server's words too, with what to do (lims-sync drops this phone's copy).
-  const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
-  const isLabKept = function (it) { return it.table === 'sample_results' && it.code === '42501' && LAB_KEPT.test(String(it.reason || '')); };
+  const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already|This result is already authorised|This sample is already )/;   // (the last two: 0024)
+  const isLabKept = function (it) { return (it.table === 'sample_results' || it.table === 'samples') && it.code === '42501' && LAB_KEPT.test(String(it.reason || '')); };
   // An RO enquiry migration 0023 refuses (a daily limit; one already sent with other answers): told in the server's words,
   // and the enquiry comes back as "Not sent" in Order an RO Plant, with its answers, to send again (ro-enquiry.js).
   const RO_KEPT = /daily limit|already sent as RO-/;
@@ -1102,6 +1105,17 @@
     let inv = null;
     try { const { data } = await window.HG_SUPA.rpc('my_pending_invite'); inv = data; }
     catch (_) { return; }
+    // Invited, but the address on this account was never verified (migration 0024): say how to join, not by whom.
+    if (inv && inv.unverified) {
+      try { if (Date.now() - Number(localStorage.getItem('hg-invite-note') || 0) < 7 * 86400000) return; localStorage.setItem('hg-invite-note', String(Date.now())); } catch (_) {}   // once a week at most
+      if (window.hgSheet) window.hgSheet.open({
+        title: 'You have a company invite',
+        body: '<p>A company invited this e-mail address. To keep strangers out, only a verified address can join.</p>' +
+              '<p>Sign out, then use <b>Continue with Google</b> with the same address. If that address has no Google account, or it still doesn’t work, contact Hadron support.</p>',
+        actions: [{ label: 'OK', kind: 'primary' }]
+      });
+      return;
+    }
     if (!inv || !inv.organisation) return;
     const access = inv.role === 'viewer' ? 'with view-only access' : 'to create and view reports';
 

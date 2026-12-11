@@ -236,7 +236,8 @@
       '<div class="hg-acct-group" role="group" aria-label="' + esc(tr('account.app', 'App and company')) + '">' +
         (shown('team') ? row('team', tr('account.team', 'Team')) : '') +
         (shown('data') ? row('data', tr('account.data', 'Data manager')) : '') +
-        row('files', tr('app.saved', 'Saved')) + row('support', tr('app.support', 'Support')) + row('settings', tr('app.settings', 'Settings')) + '</div>' +
+        row('files', tr('app.saved', 'Saved')) + row('support', tr('app.support', 'Support')) + row('settings', tr('app.settings', 'Settings')) +
+        '<a class="hg-acct-row" style="text-decoration:none;color:inherit;" href="privacy.html#delete-account" target="_blank" rel="noopener"><span class="hg-acct-label">' + esc(tr('account.delete', 'Privacy and account deletion')) + '</span>' + CHEV + '</a></div>' +
       '<button type="button" class="hg-acct-signout" data-acct="signout">' + esc(tr('account.signOut', 'Sign out')) + '</button>' +
       (version ? '<p class="hg-acct-version">' + esc(tr('account.version', 'Version {v}').replace('{v}', () => version)) + '</p>' : '');
     // Unchanged (the sync chip refreshed, a window closed): left as it is, so the focus and a tap in progress aren't lost.

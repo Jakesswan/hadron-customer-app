@@ -258,9 +258,11 @@
       await new Promise((res, rej) => {
         open.onsuccess = () => { _limsCache.db = open.result; res(); };
         open.onerror = () => rej(open.error);
-        open.onupgradeneeded = () => { /* fresh install — no data yet */ };
+        // No lab on this phone yet: leave it to the lab to make its own database (an empty one made here would break it).
+        open.onupgradeneeded = () => { open.transaction.abort(); };
       });
       const db = _limsCache.db;
+      db.onversionchange = () => db.close();   // never in the way of the lab
       for (const store of ['samples','instruments','inventory']) {
         if (!db.objectStoreNames.contains(store)) { _limsCache[store] = []; continue; }
         _limsCache[store] = await new Promise((res) => {
