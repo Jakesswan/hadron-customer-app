@@ -78,7 +78,7 @@ public.ro_enquiry_seq;` then drop the 7 `public.ro_enquiries_*` functions (liste
 * Local app as a guest on a phone-sized screen, light and dark: all 8 steps, the review, and the sign-up sheet on Send.
   Staff view (simulated, no server): engineering pre-size, "Sent by", status editor, escaped customer text, the
   `#roenq/` link. No console errors.
-* 0023 applied to production 2026-12-09; the security advisor flags nothing for `ro_enquiries`. Not yet tested: a real send against production (needs the app version with this code).
+* 0023 applied to production 2026-12-09; the security advisor flags nothing for `ro_enquiries`. Tested against production on 2026-12-10 as signed-in users in SQL (send, resend, the copy to Hadron, status and note); both test rows were deleted.
 
 ## Open decisions (defaults ship unless Jaco decides otherwise)
 

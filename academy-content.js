@@ -1268,12 +1268,24 @@ _Source: WRC Handbook Ch B4.4; Nalco Water Handbook Ch 9; Hadron Dosage Calculat
 
 A typical 2 ML/d ClO₂ skid:
 
-- **Stock tanks** — 25 % NaClO₂ solution, 30 % HCl, both stored in HDPE bunds. Day tanks size to 2–3 days' supply.
+- **Stock tanks** — 25 % NaClO₂ solution and 30 % HCl, each in its own HDPE bund with its own labelled fill point (see the safety section below). Day tanks size to 2–3 days' supply.
 - **Generator vessel** — small reactor (1–10 L) with mixing baffle; reaction completes in seconds.
 - **Dilution / quench** — dilution water flow chosen so ClO₂ concentration is 2 000–3 000 ppm (stronger solutions release ClO₂ gas, which can explode at over about 10 % by volume in air; follow the generator supplier's limit).
 - **Dosing pumps** — calibrated to chlorite : acid stoichiometric ratio.
 - **ClO₂ analyser + dosing trim loop** — closed-loop residual control.
 - **Sample line** — to plant water.
+
+## Safety: keep the chlorite and the acid apart
+
+- Store sodium chlorite and acid in **separate bunds** that do not share a drain or a sump, so that a leak from one can never reach the other.
+- Give each tank its own **labelled fill point**. Check the delivery note against the tank label before a hose is connected.
+- **Never mix concentrated chlorite with acid, or with hypochlorite, outside the generator.** The mixture releases chlorine dioxide, a toxic gas that can explode.
+- Keep separate pumps, hoses, and containers for each chemical. Never put one chemical into a drum or tank that held the other.
+- **Dried chlorite is a strong oxidiser and a fire hazard.** Flush spills and drips with plenty of water while they are still wet, and keep the rinse water away from acid. Never let chlorite dry on clothing, gloves, rags, wood, or other organic material, and never soak it up with sawdust or rags.
+- If chlorite splashes on your clothes, take them off at once and rinse them with water before they dry.
+- If you see yellow-green gas, or chlorite and acid have mixed: leave at once, move upwind, and raise the alarm. Only trained responders with self-contained breathing apparatus (SCBA) go back in.
+
+Follow the SDS for each chemical and the generator supplier's manual.
 
 ## Sizing the skid
 
@@ -1296,7 +1308,7 @@ Keep at least two weeks of both in stock, and never let either run dry — gener
 
 Daily routine: catch the generator output for one minute, measure ClO₂ concentration with analyser. Confirm matches the calculated stock strength (typically 2 500 ppm). If output drifts, suspect pump tubing wear, blockage, or feed-tank dilution.
 
-_Source: Hadron Dosage Calculator (ClO₂ Skid Sizing) + Hadron skid datasheet; WRC Handbook Ch B4.4._`,
+_Source: Hadron Dosage Calculator (ClO₂ Skid Sizing) + Hadron skid datasheet; WRC Handbook Ch B4.4. The safety section is general industry safety practice, not taken from these sources._`,
 
   'c-dis-202/m3': `## How UV inactivates pathogens
 
@@ -2337,15 +2349,37 @@ When influent flow exceeds 3 × Q_avg, the plant cannot biologically treat all o
 
 Protocols define when to activate each. The shift operator must know: "if flow > X for > Y hours, bypass; if storm tank > Z, divert to receiving water and notify".
 
+## Gas and confined spaces
+
+Manholes, sewers, wet wells, pump sumps, covered tanks, and digesters can kill without warning. There are three hazards:
+
+- **Hydrogen sulphide (H₂S)** — a toxic gas from septic sewage and sludge. It smells of rotten eggs at low levels, but it deadens your sense of smell, so the smell can disappear while the gas is at a deadly level. It is heavier than air and collects in low places. Stirring or pumping old sludge can release a lot of it at once.
+- **Biogas (methane)** — burns, and explodes when it is mixed with air. Allow no ignition sources where it can collect: no smoking, open flames, welding, or grinding. In marked hazardous areas, use only electrical equipment, tools, and phones that are rated for the area.
+- **Too little oxygen** — bacteria and rust use up the oxygen, and other gases push it out. You can collapse before you notice anything. A dust mask or a canister respirator does not supply oxygen.
+
+### Entering a confined space
+
+Never enter alone, and never without a permit.
+
+1. Get a signed entry permit for this job, on this day
+2. Isolate and lock out flows, pumps, mixers, and chemical lines
+3. Ventilate with fresh air before and during the entry. Never use oxygen
+4. Test the air from outside, at several depths, before anyone enters: oxygen, flammable gas, and H₂S. Keep testing while anyone is inside
+5. Keep a trained standby person outside the whole time, in contact with the people inside
+6. Have a rescue plan, with the rescue equipment ready at the entrance
+7. Get out at once if an alarm sounds, the ventilation stops, or anyone feels unwell
+
+**If someone collapses inside, do not go in after them.** Raise the alarm and call the rescue team. Only trained rescuers with breathing apparatus and rescue equipment go in. Would-be rescuers without equipment often become the next casualties.
+
 ## Operator's daily routine
 
-- Walk-down (smell, sight, sound — compressor running, scum on clarifier surface, brown vs grey colour of activated sludge)
+- Walk-down in the open air (smell, sight, sound — compressor running, scum on clarifier surface, brown vs grey colour of activated sludge). Never use smell to judge whether a space is safe to enter
 - Sample regimen
 - Check / log: Plant flow, RAS rate, WAS rate, MLSS, DO, blower pressure, clarifier SBV
 - Adjust WAS pump (small increments only; SRT changes lag 3–5 days)
 - Hand-over with full briefing
 
-_Source: WISA 2008 P112 — Plant Operations; Metcalf & Eddy Ch 8._`,
+_Source: WISA 2008 P112 — Plant Operations; Metcalf & Eddy Ch 8. The section on gas and confined spaces is general industry safety practice, not taken from these sources._`,
 
   /* ───── SEW-202 — Sludge Treatment & Nutrient Removal ───── */
 
@@ -2428,7 +2462,16 @@ When VFA climbs above 1 000 mg/L acetate-equivalent, stop sludge feed, raise alk
 
 Typical yield 0.45–0.60 m³ CH₄ / kg VS destroyed. A 50 ML/d plant with well-run digesters can produce about 2 000 m³/d of biogas — enough to run a 200 kW combined-heat-and-power unit, partially offsetting plant energy.
 
-_Source: Metcalf & Eddy Ch 14; WRC research projects; Hadron site reports on Pretoria / Joburg digester operation._`,
+## Safety around digesters
+
+- **Explosion** — biogas burns, and explodes when it is mixed with air. Allow no ignition sources around the digester, gas holder, gas lines, or flare: no smoking, open flames, welding, or grinding. Use only equipment that is rated for the marked hazardous area. Do not draw sludge off so fast that air is pulled into the gas space.
+- **Hydrogen sulphide (H₂S)** — biogas and sludge contain this toxic gas. It deadens your sense of smell, so never rely on smell as a warning. Wear a personal gas detector.
+- **Too little oxygen** — biogas pushes the air out of tanks, pits, and gas-handling rooms. A canister respirator does not supply oxygen.
+- **Confined-space entry** — a digester is a confined space, also when it has been emptied, because the sludge left behind keeps giving off gas. Enter only with a permit, isolation, ventilation, a gas test before and during the entry, a standby person outside, and a rescue plan. Never go in to rescue someone without breathing apparatus and rescue equipment.
+
+SEW-101 m4 sets out the entry steps.
+
+_Source: Metcalf & Eddy Ch 14; WRC research projects; Hadron site reports on Pretoria / Joburg digester operation. The safety section is general industry safety practice, not taken from these sources._`,
 
   'c-sew-202/m3': `## Why BNR
 
@@ -3384,7 +3427,17 @@ Stage one digests; stage two separates. Splitting the duties lets each be optimi
 
 **Methane produced is used to heat the digester, heat buildings, generate electricity, or drive mechanical equipment such as pumps and blowers.** In a well-run works the digester is not merely a cost centre — it is the plant’s power station, and it heats itself first.
 
-_Source: The Nalco Water Handbook, 3rd ed., Ch.23 — Anaerobic Systems: Anaerobic Sludge Digestion._`,
+## Safety: the gas that pays the bills can also kill
+These hazards apply to sludge digesters and to the anaerobic effluent reactors in module 2.
+
+- **Explosion.** Methane burns, and explodes when it is mixed with air. Keep air out of the gas system, and allow **no ignition sources** near it: no smoking, open flames, welding, or grinding. Use only equipment that is rated for the marked **hazardous area**.
+- **Hydrogen sulphide (H₂S).** Anaerobic gas also carries this toxic gas, more of it where the effluent is high in sulphate. It **deadens your sense of smell**, so smell is no warning. Wear a personal gas detector.
+- **Too little oxygen.** The gas pushes the air out of tanks, pits, and gas rooms. A canister respirator does not supply oxygen.
+- **Confined-space entry.** Enter a reactor, digester, or gas holder only with a **permit**, isolation, **ventilation**, a **gas test before and during the entry**, a **standby person** outside, and a **rescue plan**. An emptied vessel is still dangerous, because the sludge left in it keeps giving off gas. **Never go in to rescue someone without breathing apparatus and rescue equipment.**
+
+SEW-101 m4 sets out the entry steps.
+
+_Source: The Nalco Water Handbook, 3rd ed., Ch.23 — Anaerobic Systems: Anaerobic Sludge Digestion. The safety section is general industry safety practice, not taken from this source._`,
 
   'c-sew-303/m2': `## Where anaerobic treatment fits
 Distinguish this from digestion. **The anaerobic treatment process involves decomposition of organics in effluent to methane and carbon dioxide in the absence of oxygen.** It treats the **wastewater itself**, not the sludge.
@@ -3835,6 +3888,7 @@ Fix:
 
 Symptom: "rotten egg" or rancid smell, ORP negative.
 Cause: anaerobic bacteria in pit, sulfide formation. Common after weekend shutdowns.
+Safety: the smell is hydrogen sulphide, a toxic gas that deadens your sense of smell, and stirring the sludge releases more of it. Ventilate, use a gas detector, and treat the pit as a confined space (see SEW-101 m4).
 Fix:
 1. Shock biocide (glutaraldehyde or DBNPA) at 50–100 mg/L
 2. Increase recirculation flow / aeration
@@ -3954,6 +4008,8 @@ The dominant technology for F&B effluents:
 - Granule formation 3–6 months on ramp-up
 
 Operating temperature 30–35 °C (mesophilic). Ramp up slowly — over-feeding kills granules.
+
+**Safety:** the gas from these reactors burns and explodes when it is mixed with air, and it carries toxic hydrogen sulphide. Allow no ignition sources, wear a gas detector, and treat reactors and pits as confined spaces. SEW-303 m1 and SEW-101 m4 set out the rules.
 
 ## EGSB — expanded granular sludge blanket
 
@@ -5493,8 +5549,10 @@ Polishing demin + condensate polish + AVT (all-volatile treatment). Power-plant 
 
 ## pH targets
 
+The right pH depends on the treatment programme as well as on the pressure. These are typical ranges, not set points. Follow the control range that your treatment supplier sets for your programme and your boiler.
+
 - Low pressure: 10.5–11.5 (alkaline phosphate-pH curve)
-- Medium pressure: 9.5–10.5
+- Medium pressure: 9.5–10.5 on programmes that run at a lower pH. A phosphate-residual programme with free hydroxide runs higher, at 10.5–11.5 (see BOIL-201 m2)
 - High pressure: 9.0–9.5 (AVT)
 - Cu-bearing alloy systems: 8.8–9.2 to protect copper
 
@@ -5604,6 +5662,8 @@ Classic LP / MP programme:
 - Phosphate reacts with residual hardness → calcium phosphate sludge → suspended → blowdown
 
 For low- and medium-pressure boilers the usual programme is a phosphate residual: pH 10.5–11.5 and PO₄ 30–60 mg/L, with free hydroxide present. High-pressure boilers use coordinated phosphate-pH control instead, at much lower phosphate levels, as the next section explains.
+
+That pH range belongs to the phosphate-residual programme only. Other programmes run at a different pH, which is why BOIL-101 m2 also lists a lower range for medium pressure. Follow the control range that your treatment supplier sets for your programme.
 
 ### All-volatile treatment (AVT)
 HP and supercritical:
@@ -8030,6 +8090,7 @@ For HTH solid:
 Critical — never mix these:
 - **Sodium hypochlorite or HTH + any acid or acidic coagulant** (HCl, H₂SO₄, alum, ferric chloride, ferric sulphate, PAC) — releases chlorine gas. A tanker offloaded into the wrong tank can gas a whole site
 - **Hypochlorite + ammonia** — releases toxic chloramine gases
+- **Sodium chlorite + acid, or sodium chlorite + hypochlorite** — releases chlorine dioxide, a toxic gas that can explode
 - **TCCA + HTH** — the mixture can ignite or explode, even from traces left in a shared scoop or bucket
 - **HTH or TCCA + oil, grease, or other organic material** — fire
 
@@ -8040,14 +8101,36 @@ Bulk delivery controls:
 - No unsupervised offloading
 - Separate bunds, scoops, and dosing lines for incompatible chemicals
 
+## Sodium chlorite handling (chlorine dioxide plants)
+
+PPE:
+- Chemical-resistant gloves of the type named in the supplier's SDS
+- Splash goggles (face shield for transfers)
+- Chemical apron or splash suit
+
+Sodium chlorite has two dangers of its own:
+- **It must never meet acid or hypochlorite outside the generator.** Concentrated chlorite mixed with either one releases chlorine dioxide, a toxic gas that can explode. Store it in its own bund, with its own labelled fill point
+- **It is a fire hazard when it dries.** Dried chlorite is a strong oxidiser. Flush spills with plenty of water while they are still wet, and keep the rinse water away from acid. Never let it dry on clothing, gloves, rags, wood, or other organic material. Rinse splashed clothes at once
+
 ## Solvent handling (cleaning agents, polymer carriers)
 
 Most polymer makeups use a hydrocarbon carrier. PPE:
 - Nitrile gloves
 - Goggles
-- Vapour mask if confined
+- Organic-vapour respirator where ventilation is poor. It does not supply oxygen, so it is no protection in a confined space (see below)
 
 Flammable; bond + ground for transfers.
+
+## Confined spaces and dangerous gas
+
+Tanks, sumps, pits, manholes, and digesters are confined spaces. PPE alone does not make them safe:
+
+- **Too little oxygen** — you can collapse before you notice anything. Dust masks and canister respirators do not supply oxygen
+- **Hydrogen sulphide (H₂S)** — toxic gas from sewage and sludge. It deadens your sense of smell, so smell is no warning
+- **Biogas (methane)** — burns, and explodes when it is mixed with air. No smoking, flames, welding, or grinding, and only equipment that is rated for the marked hazardous area
+- **Chemical vapours** — left behind in a tank, or coming in through a line that is not isolated
+
+Enter only with a signed permit, isolation, ventilation, a gas test before and during the entry, a trained standby person outside, and a rescue plan. Never go in to rescue someone without breathing apparatus and rescue equipment. SEW-101 m4 sets out the entry steps.
 
 ## General principles
 
@@ -8055,9 +8138,9 @@ Flammable; bond + ground for transfers.
 - Never decant alone (buddy system)
 - Eye-wash + safety shower within 10 m of every chemical handling station
 - First-aid kit + SDS at every transfer point
-- After-hours visits: full PPE always (no shortcuts when alone)
+- After-hours visits: the same PPE and the same rules. If you are alone, do not decant; wait for a second person
 
-_Source: SDSes for HCl, NaOH, NaOCl, HTH, TCCA, Cl₂; Chlorine Handling Information Pack; Regulations for Hazardous Chemical Agents, 2021; Hadron SDS Library (under Safety in the app)._`,
+_Source: SDSes for HCl, NaOH, NaOCl, HTH, TCCA, Cl₂; Chlorine Handling Information Pack; Regulations for Hazardous Chemical Agents, 2021; Hadron SDS Library (under Safety in the app). The sodium chlorite and confined-space sections are general industry safety practice, not taken from these sources: follow your supplier's SDS and your site's entry procedure._`,
 
   'c-ops-201/m3': `## A typical transfer scenario
 
@@ -8131,6 +8214,7 @@ Same framework regardless of chemical:
 - Acid spill → soda ash, lime
 - Caustic spill → diluted citric acid or vinegar
 - Solvent spill → vermiculite or proprietary absorbent
+- Sodium chlorite spill → the exception: flush with plenty of water and keep it wet. No acid, sawdust, rags, or other organic absorbent (see m2)
 
 ### 4. Collect
 - Solid absorbent into drums

@@ -14,7 +14,30 @@
   function loadProgress() {
     let p;
     try { p = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) { p = {}; }
-    return migrateProgress(p);
+    p = migrateProgress(p);
+    // A course that reached 100% without markModuleComplete (done on two phones, or through a merged course) gets its
+    // completion date here, once, and it is kept: the certificate never shows a new date each time it is opened.
+    if (!window.__hgTenantFrozen && stampCompletions(p)) saveProgress(p);
+    return p;
+  }
+  // Give every finished course without a completion date its best known one: when its last module was done (doneAt,
+  // kept from Dec 2026), else now. True if anything was stamped.
+  function stampCompletions(p) {
+    let changed = false;
+    COURSES.forEach(function (c) {
+      const r = p && p[c.id];
+      if (!r || r.completedAt || !c.modules.length || doneModuleCount(c, r.completed) < c.modules.length) return;
+      const dates = c.modules.map(function (m) { return r.doneAt && r.doneAt[m.id]; }).filter(Boolean).sort();
+      r.completedAt = dates.length ? dates[dates.length - 1] : new Date().toISOString();
+      changed = true;
+    });
+    return changed;
+  }
+  // Keep the earliest time each module was done.
+  function mergeDoneAt(into, mid, at) {
+    if (!at) return;
+    into.doneAt = into.doneAt || {};
+    if (!into.doneAt[mid] || at < into.doneAt[mid]) into.doneAt[mid] = at;
   }
   // Courses merged into another: progress on the old course moves to the new one, module by module
   // (Dec 2026: SEW-201 folded into SEW-203). A certificate for the old course does not carry over,
@@ -31,6 +54,7 @@
       (old.completed || []).forEach(function (mid) {
         const nm = map.modules[mid];
         if (nm && tgt.completed.indexOf(nm) === -1) tgt.completed.push(nm);
+        if (nm) mergeDoneAt(tgt, nm, old.doneAt && old.doneAt[mid]);
       });
       if (old.startedAt && (!tgt.startedAt || old.startedAt < tgt.startedAt)) tgt.startedAt = old.startedAt;
       if (!tgt.lastViewed && old.lastViewed && map.modules[old.lastViewed]) tgt.lastViewed = map.modules[old.lastViewed];
@@ -53,7 +77,10 @@
   function markModuleComplete(courseId, moduleId) {
     const p = loadProgress();
     p[courseId] = p[courseId] || { startedAt: new Date().toISOString(), completed: [], lastViewed: null };
-    if (p[courseId].completed.indexOf(moduleId) === -1) p[courseId].completed.push(moduleId);
+    if (p[courseId].completed.indexOf(moduleId) === -1) {
+      p[courseId].completed.push(moduleId);
+      mergeDoneAt(p[courseId], moduleId, new Date().toISOString());
+    }
     p[courseId].lastViewed = moduleId;
     // Stamp the completion date the first time every module is done — used on the certificate.
     const course = COURSES.find(x => x.id === courseId);
@@ -96,7 +123,8 @@
   /* ---------- Completion certificates ----------
      A course is "complete" (certificate-eligible) at 100% module progress. Because
      a Knowledge-check module only completes on a passing quiz score, 100% implies
-     the quiz was passed. The certificate is a branded, self-contained HTML page
+     the quiz was passed (where the course has one: without a quiz the certificate
+     says "has completed", not "successfully completed"). The certificate is a branded, self-contained HTML page
      opened in a new tab for print / Save-as-PDF — no library, works offline. */
   function courseIsComplete(course) {
     if (!course || !course.modules.length) return false;
@@ -127,7 +155,6 @@
     const prof = window.HG_PROFILE || {};
     const p = progressFor(c.id);
     const res = courseQuizResult(c);
-    const completedAt = p.completedAt ? new Date(p.completedAt) : new Date();
     const name = (prof.full_name && prof.full_name.trim()) || prof.email || 'Hadron Academy Learner';
     const org = (prof.organisations && prof.organisations.name) || '';
     return {
@@ -135,8 +162,9 @@
       code: c.code, title: c.title, level: c.level, duration: c.duration,
       track: (TRACKS.find(t => t.id === c.trackId) || {}).name || '',
       name: name, org: org,
+      assessed: res.has && res.avg >= QUIZ_PASS,   // a quiz was passed, not only read through
       scoreText: res.has ? (res.avg + '%') : null,
-      dateText: fmtCertDate(completedAt),
+      dateText: p.completedAt ? fmtCertDate(new Date(p.completedAt)) : '',   // loadProgress dates every finished course
       certId: certId(prof.id, c)
     };
   }
@@ -186,16 +214,16 @@
       '<div class="pre">This is to certify that</div>' +
       '<div class="name">' + e(d.name) + '</div>' +
       (d.org ? '<div class="meta">of ' + e(d.org) + '</div>' : '') +
-      '<div class="pre" style="margin-top:14px;">has successfully completed the course</div>' +
+      '<div class="pre" style="margin-top:14px;">' + (d.assessed ? 'has successfully completed the course' : 'has completed the course') + '</div>' +
       '<div class="course">' + e(d.title) + '</div>' +
       '<div class="meta">' + e(d.code) + ' · ' + e(d.level) + ' · ' + e(d.track) + ' Track · ' + e(d.duration) + '</div>' +
       '<div class="chips">' +
       (d.scoreText ? '<span class="chip">Knowledge check: <b>' + e(d.scoreText) + '</b></span>' : '') +
-      '<span class="chip">Completed: <b>' + e(d.dateText) + '</b></span></div>' +
+      (d.dateText ? '<span class="chip">Completed: <b>' + e(d.dateText) + '</b></span>' : '') + '</div>' +
       '<div class="seal">' + certSealSvg() + '</div>' +
       '<div class="foot">' +
       '<div class="sig"><div class="line"></div><div class="who">Hadron Group</div><div class="sub">Water Treatment Specialists</div></div>' +
-      '<div class="cid">Certificate ID<br><b>' + e(d.certId) + '</b><br>Issued by Hadron Academy</div>' +
+      '<div class="cid">Certificate number<br><b>' + e(d.certId) + '</b><br>Issued by Hadron Academy</div>' +
       '</div></div></div></body></html>';
   }
 
@@ -249,8 +277,10 @@
       if (cloud.lastViewed && (!loc.lastViewed || cloud.lastViewed > loc.lastViewed)) loc.lastViewed = cloud.lastViewed;
       // A certificate earned on either device stands, dated from the first completion.
       if (cloud.completedAt && (!loc.completedAt || cloud.completedAt < loc.completedAt)) loc.completedAt = cloud.completedAt;
+      Object.keys(cloud.doneAt || {}).forEach(function (mid) { mergeDoneAt(loc, mid, cloud.doneAt[mid]); });
       localP[cid] = loc;
     });
+    stampCompletions(localP);   // finished only once both devices' modules are put together
     return localP;
   }
 
@@ -675,8 +705,8 @@
           summary:'Management procedures and supporting programmes, the review cycle, and a worked risk-prioritisation example.',
           sections:['Management procedures and supporting programmes','The WSP cycle and review','Worked example: prioritising a hazard'] },
         { id:'m6', title:'Knowledge check', duration:'15 min',
-          summary:'15 interactive multi-choice questions covering the whole course. 70% to pass.',
-          sections:['15 interactive MCQ spanning the prior modules'],
+          summary:'12 interactive multi-choice questions covering the whole course. 70% to pass.',
+          sections:['12 interactive MCQ spanning the prior modules'],
           quiz:[
             { q:'What is the central idea of a Water Safety Plan?',
               options:['Testing only the final water to confirm it is safe','Chlorinating more heavily than required','Managing risk across the whole supply chain from catchment to tap','Sampling once a year'],
@@ -853,7 +883,7 @@
           sections:['ClO₂ vs Cl₂ — selectivity','5 NaClO₂ + 4 HCl → 4 ClO₂ + 5 NaCl + 2 H₂O','By-products: chlorite and chlorate (WHO provisional 0.7 mg/L each)','Chlorate management at high pH'] },
         { id:'m2', title:'Skid design & sizing', duration:'50 min',
           summary:'Pump, tank, dilution-water flow and refill interval — using the ClO₂ Skid Sizing tool in the Dosage Calculator.',
-          sections:['Stock strength (typical 2500 ppm)','Pump turn-down & calibration','Tank size from refill interval × consumption','Recommended skid for plant flow band'] },
+          sections:['Stock strength (typical 2500 ppm)','Pump turn-down & calibration','Tank size from refill interval × consumption','Recommended skid for plant flow band','Safety: keep the chlorite and the acid apart'] },
         { id:'m3', title:'UV disinfection', duration:'40 min',
           summary:'Low-pressure vs medium-pressure lamps, UVT, fouling, and validated dose.',
           sections:['Wavelength 254 nm — DNA dimerisation','UVT (transmittance) and dose mJ/cm²','Validated dose 40 mJ/cm² typical','Quartz sleeve fouling & wiper systems'] },
@@ -1337,7 +1367,7 @@
           sections:['DWS General Auth limits (COD, NH₃, P, etc.)','Special standard for sensitive catchments','Cumulative effects and load-based limits'] },
         { id:'m4', title:'Operator\'s daily sewage routine', duration:'30 min',
           summary:'Sample regimens, sludge wasting, blockage response.',
-          sections:['Composite vs grab sampling','Sludge age control via WAS','Storm-event protocols'] }
+          sections:['Composite vs grab sampling','Sludge age control via WAS','Storm-event protocols','Safety: H₂S, biogas, low oxygen and confined-space entry'] }
       ]
     },
 
@@ -1361,7 +1391,7 @@
           sections:['Primary + WAS sludge characteristics','Belt-press, centrifuge, screw-press dewatering','Cake disposal — landfill, agriculture, incineration'] },
         { id:'m2', title:'Anaerobic digestion', duration:'45 min',
           summary:'How a digester actually works, and the four causes of acidic upset.',
-          sections:['Hydrolysis → acidogenesis → acetogenesis → methanogenesis','HRT 15–30 d, T 35 °C','VFA / alkalinity ratio < 0.3 healthy','Biogas: 60–65 % CH₄, 0.45–0.60 m³ CH₄/kg VS destroyed'] },
+          sections:['Hydrolysis → acidogenesis → acetogenesis → methanogenesis','HRT 15–30 d, T 35 °C','VFA / alkalinity ratio < 0.3 healthy','Biogas: 60–65 % CH₄, 0.45–0.60 m³ CH₄/kg VS destroyed','Safety: explosion, H₂S, low oxygen and confined-space entry'] },
         { id:'m3', title:'Biological nutrient removal', duration:'50 min',
           summary:'How anoxic, aerobic, and anaerobic zones work together for combined N and P removal.',
           sections:['Modified Ludzack-Ettinger (MLE)','UCT and Johannesburg processes','5-stage Bardenpho','PAOs and the bio-P window'] },
@@ -1421,8 +1451,8 @@
           summary:'How to actually set the return and waste pump rates day to day.',
           sections:['RAS — return activated sludge','WAS — waste activated sludge','Day-to-day routine','SRT for nitrification','RAS and nutrient removal'] },
         { id:'m6', title:'Knowledge check', duration:'15 min',
-          summary:'12 interactive multi-choice questions covering modules m1–m5. 70% to pass.',
-          sections:['12 interactive MCQ spanning the prior modules'],
+          summary:'15 interactive multi-choice questions covering the whole course. 70% to pass.',
+          sections:['15 interactive MCQ spanning the prior modules'],
           quiz:[
             { q:'The two essential components of a biological effluent treatment system are:',
               options:['A screen and a grit chamber','A reactor where organic matter contacts the microbial population, and a clarifier where biological solids settle','An aerator and a chlorinator','A digester and a drying bed'],
@@ -1680,7 +1710,7 @@
       modules: [
         { id:'m1', title:'Anaerobic sludge digestion', duration:'45 min',
           summary:'What digestion achieves, standard rate versus high rate, the two-stage reactor and methane use.',
-          sections:['What digestion achieves','Standard rate and high rate','The two-stage system and methane'] },
+          sections:['What digestion achieves','Standard rate and high rate','The two-stage system and methane','Safety: explosion, H₂S, low oxygen and confined-space entry'] },
         { id:'m2', title:'Anaerobic treatment of high-strength effluent', duration:'45 min',
           summary:'Where anaerobic treatment fits, the consequences of slow growth, and the effluents it suits.',
           sections:['Where anaerobic treatment fits','The consequences of slow growth','The effluents it suits'] },
@@ -2676,7 +2706,7 @@
           sections:['Sections 1–16','Pictograms','H-statements vs P-statements'] },
         { id:'m2', title:'PPE per chemical class', duration:'45 min',
           summary:'Acid, caustic, oxidiser, organic — different gloves, suits and respirators.',
-          sections:['Acid: butyl gloves, splash goggles','Caustic: butyl + apron','Cl₂: full-face respirator for routine work, SCBA for leaks','Solvents: nitrile / Viton'] },
+          sections:['Acid: butyl gloves, splash goggles','Caustic: butyl + apron','Cl₂: full-face respirator for routine work, SCBA for leaks','Sodium chlorite: keep it from acid, never let it dry','Solvents: nitrile / Viton','Confined spaces: H₂S, biogas, low oxygen'] },
         { id:'m3', title:'Transfer & decant', duration:'45 min',
           summary:'How to move 1 m³ of NaOH from delivery tanker to day-tank without injury.',
           sections:['Bonded earthing','Vented vs sealed transfer','Lock-out / tag-out'] },
@@ -2862,6 +2892,15 @@
       ]
     }
   ];
+  // The question count in a quiz module's text always follows its quiz ("12 interactive …").
+  COURSES.forEach(function (c) {
+    c.modules.forEach(function (m) {
+      if (!Array.isArray(m.quiz) || !m.quiz.length) return;
+      const fix = function (s) { return String(s).replace(/^\d+(?= )/, m.quiz.length); };
+      m.summary = fix(m.summary);
+      m.sections = (m.sections || []).map(fix);
+    });
+  });
 
   /* ---------- State ---------- */
   const STATE = {
@@ -2996,7 +3035,7 @@
       <div class="hg-card">
         <div class="hg-section-title">${esc(tt('academy.howItWorks','How it works'))}</div>
         <p style="margin-bottom: 8px;">Each course is a series of focused modules with explicit learning outcomes. Where a topic links to one of the Hadron calculator tools or LIMS, the lesson hands you straight there so you can practise on real data.</p>
-        <p style="font-size: 13px; color: #6b7684;">Progress is saved on this device. Sources are credited per course (WRC, WHO, Nalco, Rand Water, WISA, etc.) and full lesson content is rolled out per the Hadron Group product roadmap.</p>
+        <p style="font-size: 13px; color: #6b7684;">${esc(tt('academy.progressNote','Progress is saved on this device. When you are signed in, it is also saved to your account, and colleagues in your company can see it.'))} Sources are credited per course (WRC, WHO, Nalco, Rand Water, WISA, etc.) and full lesson content is rolled out per the Hadron Group product roadmap.</p>
       </div>
     `;
   }
@@ -3151,7 +3190,9 @@
       ${courseIsComplete(c) ? `
         <div class="hg-card academy-cert-card" style="text-align:center;">
           <div class="hg-section-title" style="justify-content:center;">${esc(tt('academy.certReady','Course complete — your certificate is ready'))}</div>
-          <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(tt('academy.certBlurb','Open a printable certificate with your name, score and a verification ID — save it as a PDF from the print dialog.'))}</p>
+          <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(courseQuizResult(c).total
+            ? tt('academy.certBlurb','Open a printable certificate with your name, score and a certificate number. Save it as a PDF from the print dialog.')
+            : tt('academy.certBlurbNoQuiz','Open a printable certificate with your name and a certificate number. Save it as a PDF from the print dialog.'))}</p>
           <button class="hg-btn primary" onclick="academyCertificate('${c.id}')">${esc(tt('academy.getCert','Download certificate (PDF)'))}</button>
           ${courseUpdatedSinceCompletion(c) ? `<p style="font-size:12px; color:#6b7684; margin:12px 0 0;">${esc(tt('academy.courseUpdated','This course has been updated since you completed it. Your certificate stands; the new module(s) below are there for you to catch up on.'))}</p>` : ''}
         </div>` : ''}

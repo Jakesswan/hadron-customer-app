@@ -55,7 +55,7 @@
         p, li {
             font-size: 15.5px;
         }
-        ul {
+        ul, ol {
             padding-left: 20px;
         }
         li {
@@ -89,7 +89,7 @@
     <header>
         <div class="container">
             <h1>Privacy Policy</h1>
-            <p>Hadron Group Customer Interface &middot; Last updated: 19 April 2026</p>
+            <p>Hadron Group Customer Interface &middot; Last updated: 11 December 2026</p>
         </div>
     </header>
     <main>
@@ -98,66 +98,115 @@
         </p>
 
         <div class="callout">
-            <strong>Short version.</strong> The App is a tool for calculating water-treatment dosages and contacting our team. We don't sell data, we don't use advertising, and we only collect what's needed to make the App work and to answer your questions.
+            <strong>Short version.</strong> The App is a work tool for water treatment: calculators, training, site and lab records, service reports and enquiries. We don't sell data and we don't use advertising. What you save to your account is shared with your own company, not with other customers. An RO plant enquiry goes to Hadron. To have your account deleted, see <a href="#delete-account">Delete your account and data</a>.
         </div>
 
         <h2>1. Information we collect</h2>
-        <p>We collect the following categories of information:</p>
+        <p>You can use the calculators and the Hadron Academy without an account. With an account, the App collects the following, depending on what you use:</p>
         <ul>
-            <li><strong>Account data</strong> — the name, email address and password (or Google sign-in) you use to create an account and sign in. Accounts are stored securely in our cloud database (Supabase).</li>
-            <li><strong>Operational data you enter</strong> — calculator inputs (plant size, target ppm, pH, temperature, alkalinity) and any records you create in the LIMS, Service Report and Sites tools. Calculator inputs stay on your device; saved records are stored in your organisation's private area of our cloud database (Supabase) so they sync across your devices. Each organisation's data is isolated — other customers cannot see it.</li>
-            <li><strong>Support chat content</strong> — if you use the AI Assistant (powered by <a href="https://www.chatbase.co/" target="_blank" rel="noopener">Chatbase</a>), your messages are sent to Chatbase to generate a reply. Chatbase's own privacy policy governs that data.</li>
-            <li><strong>Technical information</strong> — your browser type, operating system version, and a small amount of usage information needed to serve the App and to diagnose errors. The App does not set advertising cookies or use cross-site trackers.</li>
-            <li><strong>Contact information</strong> — if you email us via the links in the App, we'll have your email address and the content of your message.</li>
+            <li><strong>Account data</strong> — your name, email address, password (stored only in scrambled form, so we can't read it) and, if you add it, your phone number. If you sign in with Google, Google gives us your name, email address and basic profile details, never your Google password. We also store your company, your role in it, and your pinned tools. If a colleague invites you to a company, we store the email address they enter.</li>
+            <li><strong>RO plant enquiries</strong> — the contact person's name, company, role, email address and phone number; the town, country and, if you choose to share it, the exact location of the site; your answers about water use, the water source and the site; your budget range and timing; and any lab report and site photos you attach.</li>
+            <li><strong>Service reports</strong> — the site and customer, the technician's name, readings, notes and photos, the name, job title and signature of the person who signs, and the location of the visit. If you allow the App to use your location, it fills this in when you start a new report.</li>
+            <li><strong>Incident reports</strong> — the date, site, severity, description and photo you enter. Please don't put medical details of a person in an incident report unless they are needed.</li>
+            <li><strong>Sites, customers and lab records</strong> — the sites, equipment and customer contacts you enter, lab samples and results, the names, initials and competencies of lab staff, and a record of who did what in the lab. For companies linked to Hadron's business (ERP) system, customer contacts and the list of staff email addresses come from that system.</li>
+            <li><strong>Academy progress</strong> — the courses and modules you have done, when you finished them, and your best quiz scores.</li>
+            <li><strong>Notifications</strong> — if you turn them on, the address your browser gives us for sending notifications to your device, and your browser type.</li>
+            <li><strong>Emails</strong> — if you email us, your email address and what you write.</li>
+            <li><strong>Technical information</strong> — like any website's host, the services that host the App and its database receive your IP address and browser type when you connect. The App has no advertising cookies, analytics or cross-site trackers.</li>
         </ul>
+        <p>The App asks for your camera, photos or location only for the tools that use them. Scanning a QR code and reading numbers from a photo happen on your device.</p>
 
-        <h2>2. How we use your information</h2>
+        <h2>2. What stays on your device</h2>
+        <p>Some information is kept only on the phone or computer you use, and is not sent to us:</p>
         <ul>
-            <li>To operate, maintain and improve the App.</li>
-            <li>To respond to questions you send to our sales or support team.</li>
-            <li>To provide the AI Assistant conversation through Chatbase.</li>
-            <li>To comply with legal obligations and enforce our terms of use.</li>
+            <li>what you type into the calculators, your saved calculations (History) and jar tests;</li>
+            <li>job cards and timers, lockout, PPE, stock, maintenance and field calibration records, and your SDS links;</li>
+            <li>unfinished service reports and RO enquiries, until you save or send them;</li>
+            <li>your Academy progress, if you use the App without an account.</li>
+        </ul>
+        <p>The App also keeps a copy of your account's records on the device so that it works offline. When you sign out, this data stays on the device and comes back when you sign in again, unless you tick "This is a shared device", which removes it.</p>
+
+        <h2>3. How we use your information</h2>
+        <ul>
+            <li>To run the App: sign you in, save your records and show them on your other devices.</li>
+            <li>To prepare a proposal for an RO plant enquiry and to contact you about it.</li>
+            <li>To answer your questions and give support.</li>
+            <li>To send you the notifications you turned on.</li>
+            <li>To keep the App secure and to fix faults.</li>
+            <li>To comply with legal obligations.</li>
         </ul>
         <p>We do <strong>not</strong> use your information for advertising, profiling, or automated decisions that produce legal effects.</p>
 
-        <h2>3. Who we share data with</h2>
-        <p>We do not sell personal information. We share data only with the following service providers, strictly to run the App:</p>
+        <h2>4. Who can see it</h2>
         <ul>
-            <li><strong>Chatbase</strong> — processes AI Assistant conversations.</li>
-            <li><strong>GitHub Pages</strong> (the App is hosted on GitHub's static-site infrastructure).</li>
-            <li><strong>Google Play Services</strong> — if you installed the App from the Play Store, Google may collect installation telemetry subject to Google's own policy.</li>
+            <li><strong>Your own company.</strong> Records you save to your account belong to your company's area of the App. Colleagues who are signed in to the same company can see them, including your service reports, incidents and <strong>Academy progress and quiz scores</strong>. Other customers can't see them.</li>
+            <li><strong>Hadron.</strong> When you send an RO plant enquiry, a copy is delivered to Hadron with your company's name, your name and the email address you sign in with. The people at Hadron who run the App's database can also reach the records stored in it, to keep the App working and to give support.</li>
+        </ul>
+        <p>We do not sell personal information. We use these service providers to run the App:</p>
+        <ul>
+            <li><strong>Supabase</strong> — the database and sign-in. Account data and saved records are stored here, in the European Union (Frankfurt, Germany).</li>
+            <li><strong>GitHub Pages</strong> — hosts the App's files. Your records are not stored here.</li>
+            <li><strong>Google</strong> — if you choose "Sign in with Google", or install the App from Google Play, Google handles that under its own privacy policy. The Jar Test page also loads its lettering from Google Fonts.</li>
+            <li><strong>Your browser's notification service</strong> (for example Google, Apple, Mozilla or Microsoft) — delivers the notifications you turned on.</li>
+            <li><strong>jsDelivr and cdnjs (Cloudflare)</strong> — some tools, such as PDF export, spreadsheet import and reading numbers from a photo, load program code from these services. They receive your IP address and browser type, not your records.</li>
+        </ul>
+        <p>Links to other sites and apps, such as the Hadron store, LabCom, a map, or WhatsApp, open those services, and their own privacy policies apply.</p>
+
+        <h2>5. International transfers</h2>
+        <p>The App's database is in the European Union, so information you save to your account is stored outside South Africa. Our other service providers may also process data outside South Africa, under their own published data-protection terms.</p>
+
+        <h2>6. How long we keep data</h2>
+        <ul>
+            <li><strong>Account data and saved records</strong> — kept while the account exists, or until you ask us to delete them.</li>
+            <li><strong>Sites, customers, incidents and lab records that someone removes in the App</strong> — hidden at once, and deleted from the database 180 days later.</li>
+            <li><strong>Submitted service reports</strong> — can't be changed. If an owner removes one in the App, it is hidden but stays on record.</li>
+            <li><strong>RO plant enquiries</strong> — Hadron keeps its copy, also after your account is deleted. Removing an enquiry from your list only hides it.</li>
+            <li><strong>Emails to us</strong> — kept until we no longer need them, or until you ask us to delete them.</li>
+            <li><strong>Data on your device</strong> — stays until you remove it, clear the browser's data for the App, or uninstall the App.</li>
         </ul>
 
-        <h2>4. International transfers</h2>
-        <p>Our service providers may process data outside of South Africa. We rely on each provider's own safeguards (standard contractual clauses, supplementary measures, and their published data-protection policies) to keep your information protected during these transfers.</p>
-
-        <h2>5. How long we keep data</h2>
+        <h2 id="delete-account">7. Delete your account and data</h2>
+        <p>To have your Hadron Group Customer Interface account and its data deleted:</p>
+        <ol>
+            <li>Send an email to <a href="mailto:privacy@hadrongrp.com?subject=Delete%20my%20account">privacy@hadrongrp.com</a> with the subject "Delete my account".</li>
+            <li>Send it <strong>from the email address you sign in with</strong>, so that we know the request is yours.</li>
+            <li>Tell us if you want only some of your data deleted and want to keep the account.</li>
+        </ol>
+        <p><strong>What is deleted</strong></p>
         <ul>
-            <li>Calculator inputs &mdash; never leave your device.</li>
-            <li>AI Assistant conversations &mdash; retained by Chatbase for the period stated in their policy, typically to improve the underlying model.</li>
-            <li>Emails to our sales or support team &mdash; kept for as long as the enquiry is open, plus up to three years for recordkeeping.</li>
+            <li>Your sign-in, name, email address, phone number and App preferences.</li>
+            <li>Your Academy progress and quiz scores.</li>
+            <li>Your notification registrations.</li>
+            <li>If you are the only person in your company's area of the App: that area and the records in it (sites, customers, lab records, service reports, incidents and your copy of RO enquiries).</li>
+        </ul>
+        <p><strong>What is kept</strong></p>
+        <ul>
+            <li>If colleagues use the same company area: the records you made for the company stay with the company, for example service reports and incidents. They can still show your name.</li>
+            <li>RO plant enquiries you sent: Hadron's copy stays with Hadron, with the contact details and attachments in it. You can ask us about that copy in the same email.</li>
+            <li>Emails between you and us.</li>
+            <li>Data on your own devices. To remove it, sign out and tick "This is a shared device", or uninstall the App and clear its browser data.</li>
         </ul>
 
-        <h2>6. Your rights</h2>
+        <h2>8. Your rights</h2>
         <p>Depending on where you live, you may have the right to:</p>
         <ul>
             <li>Ask what personal information we hold about you.</li>
             <li>Ask us to correct or delete that information.</li>
-            <li>Object to certain processing, or ask us to restrict it.</li>
+            <li>Object to certain processing, withdraw a consent you gave, or ask us to restrict processing.</li>
             <li>Lodge a complaint with South Africa's Information Regulator (<a href="https://inforegulator.org.za" target="_blank" rel="noopener">inforegulator.org.za</a>) or your local data protection authority.</li>
         </ul>
-        <p>To exercise any of these rights, email <a href="mailto:privacy@hadrongrp.com">privacy@hadrongrp.com</a>.</p>
+        <p>To exercise any of these rights, email <a href="mailto:privacy@hadrongrp.com">privacy@hadrongrp.com</a>. You can correct your own name and phone number in the App, under Profile.</p>
 
-        <h2>7. Security</h2>
-        <p>The App is served only over HTTPS and uses a service worker to cache assets locally on your device. We follow industry-standard measures to protect information sent to our service providers, but no system is perfectly secure and we cannot guarantee absolute security of data in transit or at rest.</p>
+        <h2>9. Security</h2>
+        <p>The App is served only over HTTPS, and the database checks which company you belong to before it shows or changes a record. No system is perfectly secure, and we cannot guarantee absolute security of data in transit or at rest.</p>
 
-        <h2>8. Children</h2>
+        <h2>10. Children</h2>
         <p>The App is intended for professional users in the water-treatment industry and is not directed at children under 13. We do not knowingly collect information from children.</p>
 
-        <h2>9. Changes to this policy</h2>
+        <h2>11. Changes to this policy</h2>
         <p>We may update this policy as the App evolves or as the law changes. The "Last updated" date at the top of this page will reflect the latest revision. Material changes will be announced inside the App.</p>
 
-        <h2>10. Contact</h2>
+        <h2>12. Contact</h2>
         <p>
             <strong>Hadron Group</strong><br>
             📧 Privacy enquiries: <a href="mailto:privacy@hadrongrp.com">privacy@hadrongrp.com</a><br>

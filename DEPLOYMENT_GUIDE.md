@@ -2,6 +2,8 @@
 
 This guide walks through publishing the Hadron customer app to GitHub Pages, with the included GitHub Actions workflow for automatic deploys.
 
+The live app is at <https://app.hadrongrp.com> and deploys from the `master` branch of `Jakesswan/hadron-customer-app`. Options A and B are only for setting up a new copy from nothing.
+
 ---
 
 ## Option A — Web UI only (no command line)
@@ -102,7 +104,7 @@ git commit -m "Update calculator"
 git push
 ```
 
-Workflow rebuilds and republishes within ~1–2 min of every push to `main`.
+Workflow rebuilds and republishes within ~1–2 min of every push to `master` or `main`. Bump the version first (see "Updating the PWA after changes").
 
 ---
 
@@ -129,9 +131,9 @@ The app launches fullscreen with the Hadron icon, no browser chrome.
 
 ---
 
-## Custom domain (optional)
+## Custom domain
 
-To host at e.g. `app.hadrongrp.com`:
+The live app uses `app.hadrongrp.com` (see `docs/CUSTOM_DOMAIN.md`). For a new copy:
 
 1. Create a file at the repo root named `CNAME` containing exactly: `app.hadrongrp.com`
 2. At your DNS provider, add a `CNAME` record: `app` → `<your-username>.github.io`
@@ -155,7 +157,6 @@ Pages load network-first, so phones get the new version on the next launch. If a
 | Logo missing | Confirm `Hadron_Logo.png` is at the repo root (case-sensitive filename). |
 | Install prompt missing on Android | Service workers require HTTPS. GitHub Pages provides it automatically; just don't open via `file://`. |
 | "Add to Home Screen" missing on iOS | Must use **Safari**, not Chrome on iOS. |
-| Chatbase bot won't load | Browser console will show the error; confirm the Chatbase script ID in `index.html`. |
 | Old version still showing after deploy | Service worker caching — close and reopen the installed PWA, or hard refresh in browser (`Ctrl+F5` / `Cmd+Shift+R`). |
 
 ---

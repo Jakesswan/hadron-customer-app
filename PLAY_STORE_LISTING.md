@@ -17,10 +17,10 @@ Alternates kept here for reference:
 
 ## Short description  `[max 80 chars]`
 
-**Water-treatment dosage, LSI/RSI and support tools for Hadron Group customers.**  *(80 chars)*
+**Water-treatment dosage, LSI/RSI and support tools for Hadron Group customers.**  *(77 chars)*
 
 Backup versions:
-- *Dosage calculators, LSI/RSI, and 24/7 AI support for water-treatment pros.*  *(76)*
+- *Dosage calculators, LSI/RSI, training and service reports for water pros.*  *(73)*
 - *Chlorine & ClO₂ dosage, water balance indices, and direct line to Hadron.*  *(76)*
 
 ---
@@ -28,52 +28,56 @@ Backup versions:
 ## Full description  `[max 4000 chars]`
 
 ```
-The Hadron Group app is the quickest way for water-treatment professionals to get the job done on site.
+The Hadron Group app is a field toolkit for people who work with water: operators, plant managers and service technicians.
 
-Built for operators, plant managers and service techs working with Hadron Group, the app bundles the calculations you actually use every day into one clean, offline-capable interface.
+The calculators and the Hadron Academy work without an account. With a free account you can save calculations, make PDFs, and keep your site, service and lab records in one place.
 
-— WHAT'S INSIDE —
+— CALCULATORS —
 
-• Chlorine Dosage Calculator
-  Enter your plant size, target ppm and current concentration. Get the exact daily dose in grams, kilograms per week and a clear breakdown of assumptions.
+• Chlorine, chlorine dioxide (ClO₂) and coagulant dosage
+• LSI and RSI water balance: is the water scaling, balanced or corrosive?
+• Cooling tower, boiler, softener and reverse osmosis (RO) performance
+• Pool water, effluent, acid/alkali and unit converters
+• Jar test tool
 
-• Chlorine Dioxide (ClO₂) Dosage Calculator
-  Dial in your target ppm, and the app works out the precise ClO₂ generator output and precursor volumes required.
+— LEARN —
 
-• LSI / RSI Water Balance Index
-  The Langelier Saturation Index and Ryznar Stability Index, calculated from pH, temperature, TDS, calcium hardness and total alkalinity. Instant interpretation tells you whether the water is scaling, balanced or corrosive — no more flipping through charts.
+• Hadron Academy: courses on drinking water, disinfection, sewage, effluent, cooling water, boilers, reverse osmosis, plant operation and water chemistry. Some courses end with a quiz. Print a certificate when you finish a course.
 
-• Hadron Store
-  One tap takes you to the Hadron online store to order dosing equipment, test kits, consumables and spares.
+— FIELD WORK —
 
-• AI Support Assistant
-  24/7 chat powered by our product-trained assistant. Ask about dosing, troubleshooting, alternative chemistries or product specs — any time, any day.
+• Service reports with readings, photos, location and the customer's signature, saved as a PDF
+• Sites and equipment, with QR codes
+• Job cards and timers
+• Safety tools: incident reports, lockout, PPE, spill cards and safety data sheet links
+• Trends of your readings
 
-• Direct Sales & Support Contact
-  Phone, email and WhatsApp shortcuts so you can reach a real human at Hadron when you need one.
+— LAB —
 
-• Offline Ready
-  The app is a Progressive Web App wrapped for Play Store. Once installed it caches the tools on your device, so you can run calculations on a plant site with flaky reception.
+• Samples, results, worksheets, instruments and certificates of analysis
 
-— WHO IT'S FOR —
+— ORDER AND CONTACT —
 
-• Municipal and industrial water-treatment operators
-• Plant maintenance and engineering teams
-• Consulting engineers specifying dosing systems
-• Resellers, installers and service technicians working with Hadron Group products
+• Order an RO plant: answer the questions, add site photos and a lab report, and send the enquiry to Hadron for a proposal
+• Open the Hadron online store
+• Phone, email and WhatsApp shortcuts to Hadron
 
-— PRIVACY & DATA —
+— WORKS OFFLINE —
 
-Calculator inputs never leave your device. We don't sell data and we don't use advertising. The AI Assistant sends your messages to Chatbase to generate replies — see our in-app privacy policy for the full picture.
+After the first launch the tools work without a signal. Records you save to your account are sent when you are back online.
+
+— PRIVACY —
+
+No advertising and no selling of data. Calculations stay on your device. Records you save to your account are shared only with your own company, and an RO enquiry goes to Hadron. The privacy policy explains what is collected and how to have your account deleted: https://app.hadrongrp.com/privacy.html
 
 — ABOUT HADRON GROUP —
 
 Hadron Group supplies water-treatment chemicals, dosing equipment and related consumables across Southern Africa and beyond. Learn more at hadrongrp.com.
 
-Questions, bugs or feature requests? Email us at Sales@hadrongrp.com — we ship updates regularly.
+Questions, bugs or feature requests? Email Sales@hadrongrp.com.
 ```
 
-*(≈ 1,750 characters — well under the 4000 limit, leaving room for you to add case studies or extra bullet points later.)*
+*(≈ 2150 characters — under the 4000 limit.)*
 
 ---
 
@@ -84,8 +88,9 @@ Version 1.0 — Initial release.
 
 • Chlorine and ClO₂ dosage calculators with configurable target ppm
 • LSI / RSI water-balance index with instant scaling/corrosion interpretation
-• One-tap link to the Hadron online store
-• Built-in AI support assistant and direct contact shortcuts
+• Hadron Academy courses with certificates
+• Service reports, sites and lab records with a free account
+• Order an RO plant: send your enquiry to Hadron from the app
 • Works offline after first launch
 ```
 
@@ -109,11 +114,10 @@ Version 1.0 — Initial release.
 | **Email** | Sales@hadrongrp.com |
 | **Phone (optional)** | *(your sales line)* |
 | **Website** | https://hadrongrp.com |
-| **Privacy policy URL** | https://<your-github-username>.github.io/hadron-app/privacy.html |
+| **Privacy policy URL** | https://app.hadrongrp.com/privacy.html |
 
-> ⚠️ Replace the privacy-policy placeholder with the real deployed URL once
-> GitHub Pages is live. Google Play will reject the submission if this URL
-> doesn't resolve or is missing required sections.
+> Google Play rejects the submission if this URL doesn't open or is missing
+> required sections.
 
 ---
 
@@ -127,7 +131,7 @@ Version 1.0 — Initial release.
 | 7-inch tablet | Optional | 🔲 |
 | 10-inch tablet | Optional | 🔲 |
 
-**Screenshot plan:** capture the home screen, dosage calculator with results, LSI/RSI calculator with results, AI assistant window, and the store landing. Five solid screenshots is usually the sweet spot.
+**Screenshot plan:** capture the home screen, a dosage calculator with results, the LSI/RSI calculator with results, an Academy lesson, a service report (with made-up customer details), and the RO enquiry. Five or six screenshots is enough.
 
 ---
 
@@ -142,22 +146,36 @@ rating: **Everyone / PEGI 3 / ESRB Everyone**.
 
 ## Data safety form
 
-Google requires you to declare what the app collects. Fill it in as follows:
+Google requires you to declare what the app collects. Fill it in as below, and
+check each answer against Google's current definitions and `privacy.html` when
+you submit. "Shared" is **No** throughout: Google does not count service
+providers that process data for us (Supabase, GitHub Pages) as sharing, and an
+RO enquiry goes to Hadron, the developer.
 
-| Data type | Collected? | Shared? | Purpose |
-|---|---|---|---|
-| Name / email | Yes (only if user emails you) | No | App support / communications |
-| Messages (in-app AI) | Yes | Yes — to Chatbase as processor | App functionality |
-| App activity (crash logs) | Optional (depends on if you enable Play vitals) | No | Analytics / App functionality |
-| Device or other identifiers | Yes (standard Android install ID) | No | Analytics |
-| Any financial info | **No** | — | — |
-| Any health info | **No** | — | — |
-| Location | **No** | — | — |
-| Photos / videos / files | **No** | — | — |
+| Data type | Collected? | Shared? | Required or optional | Where, and purpose |
+|---|---|---|---|---|
+| Name | Yes | No | Optional (only with an account or an enquiry) | Account, service reports, RO enquiries — app functionality, account management |
+| Email address | Yes | No | Optional (as above) | Account, RO enquiries, team invites — app functionality, account management |
+| Phone number | Yes | No | Optional | Profile, RO enquiries, customer contacts — app functionality |
+| User IDs | Yes | No | Optional (as above) | Account ID — account management |
+| Address | Yes | No | Optional | Site and customer addresses — app functionality |
+| Other personal info | Yes | No | Optional | Company, job title, signature on a service report — app functionality |
+| Precise and approximate location | Yes | No | Optional (Android asks first) | Service reports, the site of an RO enquiry — app functionality |
+| Photos | Yes | No | Optional | Service reports, incidents, RO enquiries — app functionality |
+| Files and docs | Yes | No | Optional | Lab report (PDF) attached to an RO enquiry — app functionality |
+| Other user-generated content | Yes | No | Optional | Readings, lab records, incidents, notes, enquiry answers (with a budget range), Academy progress and quiz scores — app functionality |
+| Device or other IDs | Yes | No | Optional | Notification address of the device, if notifications are on — app functionality |
+| Messages | **No** | — | — | — |
+| Financial info (payment details, purchase history) | **No** | — | — | — |
+| Health info | **No** | — | — | An incident report can mention an injury. Don't ask for medical details; review this answer if that changes |
+| App activity, crash logs, diagnostics | **No** | — | — | The app has no analytics or crash reporting |
 
-Declare encryption-in-transit: **Yes** (HTTPS-only).
-Declare users can request data deletion: **Yes** — point to
-privacy@hadrongrp.com.
+| Question | Answer |
+|---|---|
+| Is data encrypted in transit? | **Yes** (HTTPS only) |
+| Can users create an account? | **Yes** (email and password, or Google) |
+| **Account deletion URL** | https://app.hadrongrp.com/privacy.html#delete-account |
+| Can users ask for data to be deleted without deleting the account? | **Yes** — same page, by email to privacy@hadrongrp.com |
 
 ---
 
@@ -200,10 +218,10 @@ Once Play Console has assigned your app signing key:
 
 1. Play Console → Setup → App integrity → App signing key certificate →
    copy the SHA-256 fingerprint.
-2. Open `.well-known/assetlinks.json` in this repo and replace
-   `REPLACE_WITH_YOUR_APP_SIGNING_SHA256_FINGERPRINT` with that value.
+2. Open `.well-known/assetlinks.json` in this repo and check that the
+   fingerprint in it is that value. Replace it if it isn't.
 3. Commit, push, wait for the GitHub Pages deploy to finish.
-4. Verify at `https://<your-host>/.well-known/assetlinks.json` and with
+4. Verify at `https://app.hadrongrp.com/.well-known/assetlinks.json` and with
    Google's verifier:
    https://developers.google.com/digital-asset-links/tools/generator
 5. This is what lets the TWA open in full-screen mode without a browser chrome
