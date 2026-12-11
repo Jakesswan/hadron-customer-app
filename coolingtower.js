@@ -90,7 +90,7 @@
   var CONV = {
     flow: 4.40286754,   // 1 m³/h = 4.40287 US gpm
     vol: 264.172052,    // 1 m³   = 264.172 US gal
-    corr: 25.4          // 1 mpy  = 25.4 µm/y
+    corr: 1 / 25.4      // 1 µm/y = 1/25.4 mpy (1 mpy = 25.4 µm/y)
   };
   // absolute temperature
   function c2f(c) { return c * 9 / 5 + 32; }
@@ -99,32 +99,11 @@
   function dc2f(c) { return c * 9 / 5; }
   function df2c(f) { return f * 5 / 9; }
   // Convert a display value (current UNITS) → metric, by field kind.
-  function toMetric(val, kind) {
-    if (val == null || isNaN(val)) return null;
-    if (UNITS === 'metric') return val;
-    switch (kind) {
-      case 'flow': return val / CONV.flow;
-      case 'vol': return val / CONV.vol;
-      case 'tempAbs': return f2c(val);
-      case 'tempDelta': return df2c(val);
-      case 'corr': return val / CONV.corr;
-      default: return val; // conc, cond, plain, mV, ppm — unit-agnostic
-    }
-  }
+  function toMetric(val, kind) { return val == null || isNaN(val) ? null : convertBetween(val, kind, UNITS, 'metric'); }
   // Convert a metric value → display (current UNITS).
-  function toDisplay(val, kind) {
-    if (val == null || isNaN(val)) return null;
-    if (UNITS === 'metric') return val;
-    switch (kind) {
-      case 'flow': return val * CONV.flow;
-      case 'vol': return val * CONV.vol;
-      case 'tempAbs': return c2f(val);
-      case 'tempDelta': return dc2f(val);
-      case 'corr': return val * CONV.corr;
-      default: return val;
-    }
-  }
-  // Convert a raw value between two unit systems (for the toggle round-trip).
+  function toDisplay(val, kind) { return val == null || isNaN(val) ? null : convertBetween(val, kind, 'metric', UNITS); }
+  // Convert a raw value between two unit systems: the one place the factors are applied. CONV holds display units per
+  // metric unit, so metric → imperial multiplies and imperial → metric divides. Other kinds (conc, cond, mV) pass through.
   function convertBetween(val, kind, from, to) {
     if (val == null || isNaN(val) || from === to) return val;
     // route through metric
@@ -167,28 +146,65 @@
     var E = (isN(R) && isN(dT)) ? s.f * R * dT * s.Cp / s.lambda : null;
     r.E = E;
 
-    // Cycles of concentration. Prefer chemistry (14.9), else flows (14.10), else target.
-    var CR = null, crBasis = null;
-    if (isN(x.tracerM) && x.tracerM > 0 && isN(x.tracerR)) { CR = x.tracerR / x.tracerM; crBasis = 'chem'; }   // 14.9  CR = C_recirc / C_makeup
-    else if (isN(x.MU_meas) && isN(x.BD_meas) && x.BD_meas > 0) { CR = x.MU_meas / x.BD_meas; crBasis = 'flows'; } // 14.10 CR = MU / BD
-    else if (isN(x.targetCR)) { CR = x.targetCR; crBasis = 'target'; }
-    r.CR = CR; r.crBasis = crBasis;
-
     // Drift (14.18): D = driftPct% · R
     var D = isN(R) ? (s.driftPct / 100) * R : null;
     r.D = D;
 
-    // Blowdown (TOTAL — already includes drift + leakage) and Makeup.
+    // What was measured. A reading that can't be right is an input conflict (r.conflicts), not a number to work from.
+    var conflicts = r.conflicts = [];
+    var MUm = num(x.MU_meas), BDm = num(x.BD_meas);
+    if ([R, V, L, MUm, BDm].some(function (v) { return isN(v) && v < 0; })) conflicts.push('negative');
+    if (isN(E) && E < 0) { conflicts.push('dt'); E = r.E = null; }
+    if (isN(MUm) && MUm < 0) MUm = null;
+    if (isN(BDm) && BDm < 0) BDm = null;
+    var tracer = (isN(x.tracerM) && x.tracerM > 0 && isN(x.tracerR)) ? x.tracerR / x.tracerM : null;               // 14.9  CR = C_recirc / C_makeup
+    if (isN(tracer) && tracer <= 1) { conflicts.push('tracer'); tracer = null; }
+    if (isN(MUm) && isN(BDm) && BDm >= MUm) { conflicts.push('bd_over_mu'); MUm = BDm = null; }
+    if (isN(MUm) && isN(E) && MUm < E) conflicts.push('mu_under_e');
+
+    // Blowdown (TOTAL — already includes drift + leakage) and Makeup: the measured flows first, then one measured flow with
+    // the cycles or the evaporation, and only without either the estimate from evaporation and cycles.
     var BD = null, MU = null;
-    if (isN(x.MU_meas) && isN(E)) { BD = x.MU_meas - E; MU = x.MU_meas; r.bdEq = '14.15'; r.muEq = 'measured'; } // 14.15 BD = MU − E
-    else if (isN(E) && isN(CR) && CR > 1) { BD = E / (CR - 1); MU = E * CR / (CR - 1); r.bdEq = '14.17'; r.muEq = '14.13'; } // 14.17 / 14.13
-    else if (isN(x.BD_meas) && isN(E)) { BD = x.BD_meas; MU = x.BD_meas + E; r.bdEq = 'measured'; r.muEq = '14.11'; }        // 14.11 MU = BD + E
+    if (isN(MUm) && isN(BDm)) {
+      BD = BDm; MU = MUm; r.bdEq = 'measured'; r.muEq = 'measured';
+      // the two meters imply an evaporation MU − BD: outside what f = 0.5 to 1.0 gives, one of them (or R, ΔT) is wrong
+      if (isN(E) && E > 0 && conflicts.indexOf('mu_under_e') < 0) { var fImplied = s.f * (MU - BD) / E; if (fImplied < 0.5 || fImplied > 1) conflicts.push('flows_vs_e'); }
+    } else if (isN(MUm)) {
+      MU = MUm; r.muEq = 'measured';
+      if (conflicts.indexOf('mu_under_e') < 0) {
+        if (isN(tracer)) { BD = MU / tracer; r.bdEq = '14.10'; }                                                   // 14.10 BD = MU / CR
+        else if (isN(E)) { BD = MU - E; r.bdEq = '14.15'; }                                                       // 14.15 BD = MU − E
+      }
+    } else if (isN(BDm)) {
+      BD = BDm; r.bdEq = 'measured';
+      if (isN(tracer)) { MU = BD * tracer; r.muEq = '14.10'; }                                                     // 14.10 MU = BD · CR
+      else if (isN(E)) { MU = BD + E; r.muEq = '14.11'; }                                                         // 14.11 MU = BD + E
+    }
+    var measured = isN(MUm) || isN(BDm);
+
+    // Cycles of concentration. Prefer chemistry (14.9), else the flows in use (14.10), else target.
+    var CR = null, crBasis = null, fromFlows = (measured && isN(MU) && isN(BD) && BD > 0) ? MU / BD : null;
+    if (isN(tracer)) { CR = tracer; crBasis = 'chem'; }
+    else if (isN(fromFlows)) { CR = fromFlows; crBasis = 'flows'; }                                                // 14.10 CR = MU / BD
+    else if (isN(x.targetCR)) { CR = x.targetCR; crBasis = 'target'; if (CR <= 1) conflicts.push('target'); }
+    r.CR = CR; r.crBasis = crBasis;
+    if (isN(tracer) && isN(MUm) && isN(BDm) && Math.abs(fromFlows - tracer) > 0.25 * tracer) conflicts.push('flows_vs_tracer');
+
+    if (!measured && conflicts.indexOf('bd_over_mu') < 0 && conflicts.indexOf('negative') < 0 && isN(E) && isN(CR) && CR > 1) {
+      BD = E / (CR - 1); MU = E * CR / (CR - 1); r.bdEq = '14.17'; r.muEq = '14.13';                               // 14.17 / 14.13
+    }
     r.BD = BD; r.MU = MU;
+    // Measured away from the target: the total blowdown the target would need
+    r.targetBD = (measured && isN(E) && isN(x.targetCR) && x.targetCR > 1) ? E / (x.targetCR - 1) : null;
 
     // Controlled blowdown the operator actually valves: BDc = BD − D − L   (14.14 rearranged)
     var BDc = (isN(BD)) ? BD - (D || 0) - L : null;
+    // A measured total can't be less than its own drift and leakage (an estimated one can: then no controlled blowdown is needed)
+    if (measured && isN(BDc) && BDc < 0) { conflicts.push('bd_under_losses'); BDc = null; }
     r.BDc = BDc;
-    r.bdcWarn = (isN(BDc) && BDc <= 0);
+    r.bdcWarn = (isN(BDc) && BDc <= 0 && !measured);
+    // Conflicts that leave no flow to dose on (the others are shown with the flows)
+    r.blocked = conflicts.some(function (c) { return c !== 'flows_vs_e' && c !== 'flows_vs_tracer' && c !== 'tracer'; });
 
     // Time per cycle (14.19) and Holding Time Index (14.20, uses TOTAL BD).
     r.t = (isN(V) && isN(R) && R > 0) ? V / R : null;                          // 14.19  t = V / R
@@ -258,12 +274,26 @@
     return { rows: rows, practicalMax: min.crMax, limiting: min.label };
   }
 
-  // E. CHEMICAL DOSING (standard relationship, NOT a Nalco Handbook equation).
+  // E. CHEMICAL DOSING (standard relationship, NOT a Nalco Handbook equation). x.active is the fraction, 0–1 (the form takes %).
   function dosing(x) {
+    if (!(isN(x.active) && x.active <= 1 && isN(x.dosePpm) && x.dosePpm >= 0)) return null;
     if (!(isN(x.dosePpm) && isN(x.controlFlow) && x.controlFlow > 0 && isN(x.active) && x.active > 0 && isN(x.sg) && x.sg > 0)) return null;
     var controlLday = x.controlFlow * 1000 * 24;                 // m³/h → L/day
     var Lday = (x.dosePpm * controlLday) / (1e6 * x.active * x.sg);
     return { Lday: Lday, mlMin: Lday * 1000 / 1440 };
+  }
+
+  // The form's dosing inputs: what is out of range (the strength is typed in %). Until v187 the field took a fraction, so 1 or
+  // less is refused, not read as 1 % or under: 0.2 meant 20 % and 1 meant neat, and guessing wrong is a hundredfold dose.
+  function dosingErrors(ppm, pct, sg) {
+    var out = [];
+    if (isN(ppm) && ppm < 0) out.push('Dose cannot be negative.');
+    if (isN(pct)) {
+      if (pct <= 0 || pct > 100) out.push('Active content must be a percentage above 1 and up to 100.');
+      else if (pct <= 1) out.push('Type the active content as a percentage, not a fraction: 20 for 20 %, 100 for a neat product (' + pct + ' as a fraction is ' + Math.round(pct * 1e4) / 100 + ' %).');
+    }
+    if (isN(sg) && (sg < 0.5 || sg > 3.5)) out.push('Product SG must be between 0.5 and 3.5 (kg per litre, e.g. 1.2).');
+    return out;
   }
 
   /* ---------- helpers ---------- */
@@ -312,6 +342,31 @@
       if (Math.abs(back - p[1]) > 1e-6) rt = false;
     });
     if (!rt) ok = false; out.push((rt ? 'PASS ' : 'FAIL ') + 'unit round-trip metric→imperial→metric');
+    // Test 5 — absolute conversions, every direction (a round trip passes with a factor upside down)
+    function is(cond, name) { if (!cond) ok = false; out.push((cond ? 'PASS ' : 'FAIL ') + name); }
+    approx(convertBetween(3, 'corr', 'imperial', 'metric'), 76.2, 0.01, '3 mpy in µm/y');
+    approx(convertBetween(76.2, 'corr', 'metric', 'imperial'), 3, 0.01, '76.2 µm/y in mpy');
+    approx(convertBetween(1, 'flow', 'metric', 'imperial'), 4.4029, 0.01, '1 m³/h in gpm');
+    approx(convertBetween(1, 'vol', 'metric', 'imperial'), 264.17, 0.01, '1 m³ in US gal');
+    approx(convertBetween(30, 'tempAbs', 'metric', 'imperial'), 86, 0.01, '30 °C in °F');
+    approx(convertBetween(10, 'tempDelta', 'metric', 'imperial'), 18, 0.01, '10 °C difference in °F');
+    var keep = UNITS;
+    try { UNITS = 'imperial'; approx(toMetric(3, 'corr'), 76.2, 0.01, 'typed 3 mpy read as µm/y'); approx(toDisplay(76.2, 'corr'), 3, 0.01, '76.2 µm/y shown in mpy'); }
+    finally { UNITS = keep; }
+    // Test 6 — measured flows are used; contradictions are conflicts, never a blowdown
+    var base = { R: 500, dT: 8 }, wb6 = function (x) { return waterBalance(Object.assign({}, base, x), DEFAULTS); };
+    var a6 = wb6({ targetCR: 5, BD_meas: 3 });
+    approx(a6.BD, 3, 0.1, 'measured BD used'); approx(a6.MU, 9.19, 0.5, 'MU = measured BD + E'); approx(a6.CR, 3.06, 1, 'CR from the measured BD, not the target');
+    var b6 = wb6({ MU_meas: 8, BD_meas: 2 });
+    approx(b6.BD, 2, 0.1, 'both measured: BD'); approx(b6.MU, 8, 0.1, 'both measured: MU'); is(!b6.conflicts.length, 'both measured and consistent: no conflict');
+    var c6 = wb6({ MU_meas: 5 });
+    is(c6.BD === null && c6.blocked && c6.conflicts.indexOf('mu_under_e') >= 0, 'MU below E is a conflict, no blowdown');
+    is(wb6({ MU_meas: 3, BD_meas: 4 }).conflicts.indexOf('bd_over_mu') >= 0, 'BD above MU is a conflict');
+    is(wb6({ MU_meas: 20, BD_meas: 2 }).conflicts.indexOf('flows_vs_e') >= 0, 'MU − BD far from the evaporation is a conflict');
+    // Test 7 — dosing: strength as a fraction in the core, as % in the form
+    approx((dosing({ dosePpm: 100, controlFlow: 7.74, active: 0.2, sg: 1.2 }) || {}).Lday, 77.4, 0.1, 'product feed at 20 % active');
+    is(dosing({ dosePpm: 100, controlFlow: 7.74, active: 20, sg: 1.2 }) === null, 'active above 1 refused by the core');
+    is(dosingErrors(100, 0.2, 1.2).length === 1 && dosingErrors(100, 120, 1.2).length === 1 && !dosingErrors(100, 20, 1.2).length, 'active content: 0.2 and 120 refused, 20 accepted');
     out.forEach(function (l) { (l.indexOf('FAIL') === 0 ? console.error : console.log)('[CT self-test] ' + l); });
     console.log('[CT self-test] ' + (ok ? 'ALL PASS' : 'FAILURES ABOVE'));
     return { ok: ok, lines: out };
@@ -435,7 +490,7 @@
       fg('ct_targetCR', 'Target cycles (CR)', null, 'e.g. 5') +
       fg('ct_L', 'Leakage loss L', 'flow', '0') +
       fg('ct_MU', 'Measured make-up', 'flow', 'optional') +
-      fg('ct_BD', 'Measured blowdown', 'flow', 'optional') +
+      fg('ct_BD', 'Measured blowdown (total)', 'flow', 'optional') +
       '<div class="ct-fg"><label>CR tracer (chemistry, preferred)</label><select id="ct_tracerSel">' + TRACERS.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select></div>' +
       fg('ct_trM', 'Tracer in make-up', 'conc', 'e.g. 300') +
       fg('ct_trR', 'Tracer in recirc', 'conc', 'e.g. 1500') +
@@ -471,7 +526,7 @@
       '<div class="ct-grid">' +
       fg('ct_dose_ppm', 'Dose (ppm as active)', null, 'e.g. 100') +
       '<div class="ct-fg"><label>Control stream</label><select id="ct_dose_stream"><option value="mu">Make-up</option><option value="bd">Blowdown</option></select></div>' +
-      fg('ct_dose_act', 'Product active fraction', null, '1 = neat') +
+      fg('ct_dose_act', 'Product active content (%)', null, 'e.g. 20 (neat = 100)') +
       fg('ct_dose_sg', 'Product SG', null, 'e.g. 1.2') +
       '</div><div id="ct_dose_out" class="ct-res"></div>' +
       '<p class="ct-note">Standard proportional-feed relationship — <b>not</b> a Nalco Handbook equation. A long Holding Time Index means a slug dose persists far longer.</p>');
@@ -579,19 +634,22 @@
     };
     var wb = waterBalance(wbIn, S);
     var wbOut = '';
+    wb.conflicts.forEach(function (c) { wbOut += '<div class="ct-flag red">🔴 <b>Input conflict:</b> ' + conflictText(c, wb, wbIn) + '</div>'; });
+    var flowSt = wb.conflicts.length ? 'watch' : 'ok';   // no green on figures that contradict each other
     wbOut += row('Range ΔT', wb.dT, 'tempDelta', 1, statusApproach(null), fx('ΔT = T₁ − T₂', '14.7', 'T₁, T₂ in ' + U('tempAbs')));
-    var apSt = 'none', apNote = '';
+    var apSt = 'none', apNote = '', apTxt = function (c) { return String(Math.round(toDisplay(c, 'tempDelta') * 10) / 10); };   // (the settings are in °C)
     if (isN(wb.approach)) { apSt = (wb.approach > S.approachHi ? 'act' : (wb.approach < S.approachLo ? 'watch' : 'ok')); if (wb.approach > S.approachHi) apNote = ' — tower underperforming'; }
-    wbOut += row('Approach' + (apNote ? '<span class="ct-note" style="display:inline;"> ' + apNote + '</span>' : ''), wb.approach, 'tempDelta', 1, apSt, fx('approach = T₂ − wet-bulb', 'Ch.14', 'design ' + S.approachLo + '–' + S.approachHi + ' ' + U('tempDelta') + '; >' + S.approachHi + ' ⇒ underperforming'));
-    wbOut += row('Cycles of concentration' + (wb.crBasis ? ' <span class="ct-note" style="display:inline;">(' + ({ chem: 'chemistry', flows: 'MU/BD', target: 'target' }[wb.crBasis]) + ')</span>' : ''), wb.CR, null, 2, wb.CR ? 'ok' : 'none', fx('CR = C_recirc / C_makeup (preferred)', '14.9', 'or CR = MU/BD (14.10)'));
+    wbOut += row('Approach' + (apNote ? '<span class="ct-note" style="display:inline;"> ' + apNote + '</span>' : ''), wb.approach, 'tempDelta', 1, apSt, fx('approach = T₂ − wet-bulb', 'Ch.14', 'design ' + apTxt(S.approachLo) + '–' + apTxt(S.approachHi) + ' ' + U('tempDelta') + '; >' + apTxt(S.approachHi) + ' ⇒ underperforming'));
+    wbOut += row('Cycles of concentration' + (wb.crBasis ? ' <span class="ct-note" style="display:inline;">(' + ({ chem: 'chemistry', flows: 'MU/BD', target: 'target' }[wb.crBasis]) + ')</span>' : ''), wb.CR, null, 2, wb.CR ? (wb.CR <= 1 ? 'act' : flowSt) : 'none', fx('CR = C_recirc / C_makeup (preferred)', '14.9', 'or CR = MU/BD (14.10)'));
     wbOut += row('Evaporation E', wb.E, 'flow', 2, wb.E ? 'ok' : 'none', fx('E = f · R · ΔT · Cp / λ', '14.8', 'f=' + S.f + ', Cp=' + S.Cp + ' kJ/(kg·°C), λ=' + S.lambda + ' kJ/kg · metric check E≈R·ΔT·0.001547 at f=0.85'), wb.pctE);
     wbOut += row('Drift D', wb.D, 'flow', 3, wb.D ? 'ok' : 'none', fx('D = ' + S.driftPct + '% · R', '14.18', 'modern eliminators ≈0.0005%; older 0.005–0.02%'), wb.pctD);
-    wbOut += row('Blowdown BD (total)', wb.BD, 'flow', 2, wb.BD ? 'ok' : 'none', fx('BD ' + (wb.bdEq === '14.17' ? '= E / (CR − 1)' : wb.bdEq === '14.15' ? '= MU − E' : '(measured)'), wb.bdEq || '14.14', 'TOTAL loss — already includes drift + leakage'), wb.pctBD);
-    var bdcSt = wb.bdcWarn ? 'act' : (isN(wb.BDc) ? 'ok' : 'none');
+    wbOut += row('Blowdown BD (total)', wb.BD, 'flow', 2, wb.BD ? flowSt : 'none', fx('BD ' + ({ '14.17': '= E / (CR − 1)', '14.15': '= MU (measured) − E', '14.10': '= MU (measured) / CR', measured: '(measured)' }[wb.bdEq] || '= MU − E'), wb.bdEq || '14.14', 'TOTAL loss — already includes drift + leakage'), wb.pctBD);
+    var bdcSt = wb.bdcWarn ? 'act' : (isN(wb.BDc) ? flowSt : 'none');
     wbOut += row('Controlled blowdown BDc', wb.BDc, 'flow', 2, bdcSt, fx('BDc = BD − D − L', '14.14', 'the valve loss the operator actually sets'));
     if (wb.bdcWarn) wbOut += '<div class="ct-flag amber">⚠ Drift + leakage alone exceed the required loss — no controlled blowdown needed; actual cycles will settle above target.</div>';
-    wbOut += row('Make-up MU', wb.MU, 'flow', 2, wb.MU ? 'ok' : 'none', fx('MU = E · CR / (CR − 1)', '14.13', 'also MU = BD + E (14.11). Floor: MU can never be below E.'));
-    if (!wb.muFloorOk) wbOut += '<div class="ct-flag red">🔴 Internal check failed: MU computed below E.</div>';
+    wbOut += row('Make-up MU', wb.MU, 'flow', 2, wb.MU ? flowSt : 'none', fx('MU ' + ({ '14.11': '= BD (measured) + E', '14.10': '= BD (measured) · CR', measured: '(measured)' }[wb.muEq] || '= E · CR / (CR − 1)'), wb.muEq || '14.13', 'MU = BD + E (14.11) = E·CR/(CR − 1) (14.13). Floor: MU can never be below E.'));
+    if (isN(wb.targetBD) && !wb.blocked && isN(wbIn.targetCR)) wbOut += '<div class="ct-flag info">Target ' + wbIn.targetCR + ' cycles needs a total blowdown of about <b>' + dsp(wb.targetBD, 'flow', 2) + ' ' + U('flow') + '</b> (E / (CR − 1), estimated evaporation). The figures above are for the flows you measured.</div>';
+    if (!wb.muFloorOk && !wb.conflicts.length) wbOut += '<div class="ct-flag red">🔴 Internal check failed: MU computed below E.</div>';
     wbOut += row('Time per cycle t', wb.t, 'h', 2, wb.t ? 'ok' : 'none', fx('t = V / R', '14.19', ''));
     wbOut += row('Holding Time Index', wb.HTI, 'h', 0, wb.HTI ? 'ok' : 'none', fx('HTI = 0.693 · V / BD', '14.20', 'half-life of an added chemical; uses TOTAL BD'));
     if (isN(wb.L) && wb.L > 0 && isN(wb.MU) && wb.L > 0.3 * wb.MU) wbOut += '<div class="ct-flag amber">⚠ Heavy leakage/once-through use can hold a system below CR 1.2–1.5, blocking economical chemical treatment.</div>';
@@ -601,6 +659,7 @@
     [['Recirculation R', wb.R, 'flow'], ['ΔT', wb.dT, 'tempDelta'], ['Volume', wb.V, 'vol']].forEach(function (p) { if (isN(p[1])) inputsRec.push({ label: p[0], value: dsp(p[1], p[2], 2) + ' ' + U(p[2]) }); });
     if (isN(wb.MU)) resultsRec.push({ label: 'Make-up', value: dsp(wb.MU, 'flow', 2) + ' ' + U('flow') });
     if (isN(wb.BD)) resultsRec.push({ label: 'Blowdown (total)', value: dsp(wb.BD, 'flow', 2) + ' ' + U('flow') });
+    if (wb.conflicts.length) { resultsRec.push({ label: 'Input conflict', value: wb.conflicts.map(function (c) { return conflictText(c, wb, wbIn); }).join(' ') }); summaryParts.unshift('⚠ Input conflict in the water balance'); }
     if (isN(wb.HTI)) resultsRec.push({ label: 'HTI', value: wb.HTI.toFixed(0) + ' h' });
 
     /* ---- C indices ---- */
@@ -632,14 +691,19 @@
     /* ---- E dosing ---- */
     var stream = (document.getElementById('ct_dose_stream') || {}).value;
     var ctrl = stream === 'bd' ? wb.BD : wb.MU;
-    var dose = dosing({ dosePpm: readF('ct_dose_ppm'), controlFlow: ctrl, active: readF('ct_dose_act'), sg: readF('ct_dose_sg') });
+    var dosePpm = readF('ct_dose_ppm'), actPct = readF('ct_dose_act'), doseSg = readF('ct_dose_sg');
+    var doseErr = dosingErrors(dosePpm, actPct, doseSg);
+    if (!doseErr.length && wb.blocked && isN(dosePpm)) doseErr.push('Sort out the input conflict in the water balance first: the dose depends on that flow.');
+    var dose = doseErr.length ? null : dosing({ dosePpm: dosePpm, controlFlow: ctrl, active: isN(actPct) ? actPct / 100 : null, sg: doseSg });
     var doseOut = '';
-    if (dose) {
-      doseOut += row('Product feed', dose.Lday, 'Lday', 2, 'ok', fx('L/day = dose_ppm × flow_L/day / (1e6 × active × SG)', 'standard feed (not Nalco)', 'control = ' + (stream === 'bd' ? 'blowdown' : 'make-up') + ' ' + dsp(ctrl, 'flow', 2) + ' ' + U('flow')));
-      doseOut += row('Product feed', dose.mlMin, null, 1, 'ok', '') .replace('—</span>', (dose.mlMin.toFixed(1)) + ' mL/min</span>');
+    if (doseErr.length) {
+      doseOut = doseErr.map(function (m) { return '<div class="ct-flag red">🔴 ' + esc(m) + '</div>'; }).join('');
+    } else if (dose) {
+      doseOut += row('Product feed', dose.Lday, 'Lday', 2, 'ok', fx('L/day = dose_ppm × flow_L/day / (1e6 × active × SG), active = % ÷ 100', 'standard feed (not Nalco)', 'control = ' + (stream === 'bd' ? 'blowdown' : 'make-up') + ' ' + dsp(ctrl, 'flow', 2) + ' ' + U('flow')));
+      doseOut += row('Product feed', dose.mlMin, null, 1, 'ok', '') .replace('</span></div>', ' mL/min</span></div>');
       doseOut += '<div class="ct-flag info">HTI beside this: ' + (isN(wb.HTI) ? '<b>' + wb.HTI.toFixed(0) + ' h</b> — a long holding time means a slug dose persists far longer.' : 'enter system volume + blowdown for the holding time.') + '</div>';
       resultsRec.push({ label: 'Product feed', value: dose.Lday.toFixed(2) + ' L/day' });
-    } else doseOut = '<p class="ct-note">Enter dose (ppm), product active fraction and SG. Needs a make-up or blowdown flow from the water balance.</p>';
+    } else doseOut = '<p class="ct-note">Enter dose (ppm), product active content (%) and SG. Needs a make-up or blowdown flow from the water balance.</p>';
     setHtml('ct_dose_out', doseOut);
 
     /* ---- F health ---- */
@@ -656,6 +720,23 @@
     setHtml('ct_health_out', hOut);
 
     LAST = { summary: summaryParts.join('  ·  ') || 'No inputs yet', inputs: inputsRec, results: resultsRec };
+  }
+
+  // What each water-balance conflict says (values in the units shown)
+  function conflictText(c, wb, x) {
+    var f = function (v) { return dsp(v, 'flow', 2) + ' ' + U('flow'); };
+    switch (c) {
+      case 'negative': return 'a flow or volume is negative.';
+      case 'dt': return 'ΔT is negative: the hot return must be warmer than the cold basin.';
+      case 'tracer': return 'the tracer in the recirculating water is not higher than in the make-up, so it gives no cycles. Check the two values.';
+      case 'bd_over_mu': return 'measured blowdown (' + f(x.BD_meas) + ') is not less than measured make-up (' + f(x.MU_meas) + '). Check both meters.';
+      case 'mu_under_e': return 'measured make-up (' + f(x.MU_meas) + ') is less than the estimated evaporation (' + f(wb.E) + '), so blowdown would be negative. Check the make-up meter, recirculation rate and ΔT.';
+      case 'flows_vs_e': return 'measured make-up less blowdown is ' + f(x.MU_meas - x.BD_meas) + ', but the estimated evaporation is ' + f(wb.E) + '. Check the meters, recirculation rate and ΔT, and look for a loss that is not metered.';
+      case 'flows_vs_tracer': return 'the measured flows give ' + (x.MU_meas / x.BD_meas).toFixed(1) + ' cycles and the tracer ' + (x.tracerR / x.tracerM).toFixed(1) + '. Check the meters and the tracer.';
+      case 'bd_under_losses': return 'blowdown (' + f(wb.BD) + ') is less than drift plus leakage. It must be the total loss, drift and leakage included.';
+      case 'target': return 'target cycles must be above 1.';
+      default: return 'check the water-balance inputs.';
+    }
   }
 
   // Build a result row: label, metric value, unit-kind, decimals, status, formula HTML, optional %ofR.
@@ -813,7 +894,7 @@
   window.coolingtowerOpen = function () { mount(); recompute(); };
   window.HG_CT = {
     // calc core (metric) — auditable + used by self-tests
-    waterBalance: waterBalance, ionBalance: ionBalance, indices: indices, maxCycles: maxCycles, dosing: dosing,
+    waterBalance: waterBalance, ionBalance: ionBalance, indices: indices, maxCycles: maxCycles, dosing: dosing, convert: convertBetween,
     selfTest: selfTest, lastReading: function () { recompute(); return { inputs: LAST.inputs, results: LAST.results, summary: LAST.summary }; },
     setUnits: setUnits, toggle: toggle, applySettings: applySettings, resetSettings: resetSettings,
     copyText: copyText, prefillServiceReport: prefillServiceReport, setCondUnit: setCondUnit

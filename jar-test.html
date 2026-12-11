@@ -776,17 +776,18 @@ function getStatus(j, tgtTurb, phMin, phMax, isOptimal) {
 
   if (critPh || infeasibleTurb) return 'INFEASIBLE';
 
-  const turbMarginal = !turbOk && j.turb <= tgtTurb * 1.10;
+  // A near miss: turbidity up to 10% over target, pH up to 0.15 outside its range
+  const turbMarginal = !turbOk && j.turb <= tgtTurb * 1.10 + 1e-9;
   const phMarginal   = !phOk && (
-    (j.ph < phMin && (phMin - j.ph) <= 0.15) ||
-    (j.ph > phMax && (j.ph - phMax) <= 0.15)
+    (j.ph < phMin && (phMin - j.ph) <= 0.15 + 1e-9) ||
+    (j.ph > phMax && (j.ph - phMax) <= 0.15 + 1e-9)
   );
 
-  if (!turbOk && !turbMarginal && !phMarginal) return 'REJECTED';
-  if (!phOk && !phMarginal && !turbMarginal) return 'REJECTED';
+  // MARGINAL only when nothing fails by more than that: a near miss on one does not excuse a clear failure on the other
+  if (!turbOk && !turbMarginal) return 'REJECTED';
+  if (!phOk && !phMarginal) return 'REJECTED';
   if (turbMarginal || phMarginal) return 'MARGINAL';
-  if (turbOk && phOk) return isOptimal ? 'OPTIMAL' : 'ACCEPTABLE';
-  return 'REJECTED';
+  return isOptimal ? 'OPTIMAL' : 'ACCEPTABLE';
 }
 
 // ─── COST ─────────────────────────────────────────────────────────────────────
@@ -806,7 +807,8 @@ function runDiagnostics(jars, tgtTurb, phMin, phMax) {
   const sorted = [...jars].sort((a,b)=>a.coag-b.coag);
 
   // D1: pH drops as coag rises, turb still high
-  const phDrops = sorted.every((j,i)=> i===0 || j.ph <= sorted[i-1].ph);
+  // (a real drop: never rising with dose, and at least 0.2 pH units overall, more than the scatter of a field pH meter)
+  const phDrops = sorted.every((j,i)=> i===0 || j.ph <= sorted[i-1].ph) && sorted[0].ph - sorted[sorted.length-1].ph >= 0.2 - 1e-9;
   const turbHigh = jars.some(j=>j.turb > tgtTurb);
   if (phDrops && turbHigh && jars.length >= 3) {
     msgs.push({
@@ -888,15 +890,18 @@ function whatIfMessage(jar, scored, tgtTurb, phMin, phMax, allJars) {
     // turbidity failure — interpolate required dose
     const sortedByCoag = [...allJars].sort((a,b)=>a.coag-b.coag);
     const above = sortedByCoag.filter(j=>j.turb<=tgtTurb && j.coag > jar.coag);
-    const below = sortedByCoag.filter(j=>j.turb>tgtTurb && j.coag < jar.coag);
-    if (above.length && below.length) {
-      const j1 = below[below.length-1], j2 = above[0];
+    if (above.length) {
+      // the next jar that meets the target, and the last failing jar below it: this jar itself, unless another lies between
+      const j2 = above[0];
+      const below = sortedByCoag.filter(j=>j.turb>tgtTurb && j.coag > jar.coag && j.coag < j2.coag);
+      const j1 = below.length ? below[below.length-1] : jar;
       // linear interp: dose = j1.coag + (tgt - j1.turb)/(j2.turb-j1.turb)*(j2.coag-j1.coag)
       const projDose = j1.coag + (tgtTurb - j1.turb)/(j2.turb - j1.turb)*(j2.coag - j1.coag);
       return `Based on linear interpolation between adjacent jars, a coagulant dose of approximately <strong>${projDose.toFixed(1)} mg/L</strong> is projected to achieve the turbidity target of ${tgtTurb} NTU under current pH conditions.`;
     }
-    if (above.length) {
-      return `Increasing coagulant dose toward ${above[0].coag.toFixed(1)} mg/L may achieve turbidity compliance based on the trend observed in higher-dose jars.`;
+    const lower = sortedByCoag.filter(j=>j.turb<=tgtTurb && j.coag < jar.coag);
+    if (lower.length) {
+      return `A lower coagulant dose (${lower[lower.length-1].coag.toFixed(1)} mg/L) already met the turbidity target, so do not increase the dose from this jar: it may be overdosed.`;
     }
     return `Insufficient data for interpolation. Extending the dose range upward is recommended.`;
   }
