@@ -52,62 +52,62 @@
     <!-- Supabase JS SDK (auth + cloud sync), pinned 2.117.2 and served by the app itself so sign-in
          works offline from the precache (it used to be the floating @2 from a CDN). See
          THIRD_PARTY_NOTICES.md. To upgrade: replace the file, rename it, update this tag + sw.js. -->
-    <script src="supabase-js-2.117.2.js?v=187"></script>
+    <script src="supabase-js-2.117.2.js?v=188"></script>
 
     <!-- Hadron Supabase bridge -->
-    <script src="supabase-client.js?v=187"></script>
+    <script src="supabase-client.js?v=188"></script>
 
     <!-- Shared UI primitives (in-app sheets) — loaded before auth-ui, which uses them -->
-    <script src="hg-ui.js?v=187" defer></script>
+    <script src="hg-ui.js?v=188" defer></script>
     <!-- Auth UI (login/signup gate, profile binding) -->
-    <script src="auth-ui.js?v=187" defer></script>
+    <script src="auth-ui.js?v=188" defer></script>
 
     <!-- Push notifications -->
-    <script src="push.js?v=187" defer></script>
+    <script src="push.js?v=188" defer></script>
 
     <!-- Translation bundle -->
-    <script src="i18n.js?v=187"></script>
+    <script src="i18n.js?v=188"></script>
 
     <!-- Hadron Tristroke icon system (matches the ERP) -->
-    <script src="hadron-icons.js?v=187" defer></script>
+    <script src="hadron-icons.js?v=188" defer></script>
 
     <!-- Emoji the app has an icon for become Tristroke icons (the rest stay the phone's own emoji) -->
-    <script src="emoji.js?v=187" defer></script>
+    <script src="emoji.js?v=188" defer></script>
 
     <!-- Customizable home grid (drag-to-reorder) -->
-    <script src="home.js?v=187" defer></script>
-    <script src="customize.js?v=187" defer></script>
+    <script src="home.js?v=188" defer></script>
+    <script src="customize.js?v=188" defer></script>
 
     <!-- Data Manager (Excel import/export) -->
-    <script src="data-manager.js?v=187" defer></script>
+    <script src="data-manager.js?v=188" defer></script>
 
     <!-- QR encoder (MIT, Kazuhiko Arase) -->
-    <script src="qr.js?v=187"></script>
+    <script src="qr.js?v=188"></script>
 
     <!-- QR Builder app -->
-    <script src="qr-app.js?v=187" defer></script>
+    <script src="qr-app.js?v=188" defer></script>
 
     <!-- Pool Water module -->
-    <script src="pool.js?v=187" defer></script>
+    <script src="pool.js?v=188" defer></script>
     <!-- Cooling Tower field calculator -->
-    <script src="coolingtower.js?v=187" defer></script>
+    <script src="coolingtower.js?v=188" defer></script>
     <!-- Boiler / Steam field calculator -->
-    <script src="boiler.js?v=187" defer></script>
+    <script src="boiler.js?v=188" defer></script>
     <!-- Water softener sizing calculator -->
-    <script src="softener.js?v=187" defer></script>
+    <script src="softener.js?v=188" defer></script>
     <!-- Order an RO plant: the RO enquiry questionnaire (migration 0023) -->
-    <script src="ro-enquiry.js?v=187" defer></script>
-    <script src="academy-content.js?v=187" defer></script>
-    <script src="academy.js?v=187" defer></script>
+    <script src="ro-enquiry.js?v=188" defer></script>
+    <script src="academy-content.js?v=188" defer></script>
+    <script src="academy.js?v=188" defer></script>
 
-    <script src="searchable-select.js?v=187" defer></script>
-    <script src="trends.js?v=187" defer></script>
+    <script src="searchable-select.js?v=188" defer></script>
+    <script src="trends.js?v=188" defer></script>
 
     <!-- LIMS module (loaded at end of body via defer) -->
-    <script src="lims.js?v=187" defer></script>
-    <script src="lims-sync.js?v=187" defer></script>
-    <script src="portal.js?v=187" defer></script>
-    <script src="team.js?v=187" defer></script>
+    <script src="lims.js?v=188" defer></script>
+    <script src="lims-sync.js?v=188" defer></script>
+    <script src="portal.js?v=188" defer></script>
+    <script src="team.js?v=188" defer></script>
 
 
     <style>
@@ -2993,7 +2993,7 @@
                 <div class="hg-section-title">About</div>
                 <div class="hg-kvgrid">
                     <div class="hg-kv"><div class="k">App</div><div class="v">Hadron Group</div></div>
-                    <div class="hg-kv"><div class="k">Version</div><div class="v">v187</div></div>
+                    <div class="hg-kv"><div class="k">Version</div><div class="v">v188</div></div>
                     <div class="hg-kv"><div class="k">Platform</div><div class="v">PWA</div></div>
                 </div>
             </div>
@@ -3306,12 +3306,12 @@
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.dailyReq">Daily Requirement</div>
                             <div style="font-size: 32px; font-weight: 700;" id="clo2Daily">0</div>
-                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Day</div>
+                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Day of 8 % ClO₂ product</div>
                         </div>
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.monthlyReq">Monthly Requirement</div>
                             <div style="font-size: 32px; font-weight: 700;" id="clo2Monthly">0</div>
-                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Month</div>
+                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Month of 8 % ClO₂ product</div>
                         </div>
                     </div>
                 </div>
@@ -3785,7 +3785,7 @@
                 <div class="form-group"><label>Volume to treat (m³)</label><input type="number" id="ph_vol" step="0.1"></div>
                 <div class="form-group"><label>Current pH</label><input type="number" id="ph_cur" step="0.01"></div>
                 <div class="form-group"><label>Target pH</label><input type="number" id="ph_tgt" step="0.01" value="7.00"></div>
-                <div class="form-group"><label>Alkalinity (mg/L as CaCO₃, for acid dosing)</label><input type="number" id="ph_alk" step="1" value="100"></div>
+                <div class="form-group"><label>Total alkalinity (mg/L as CaCO₃)</label><input type="number" id="ph_alk" step="1" min="0" placeholder="Not needed below pH 4.5"></div>
                 <button type="button" class="calc-btn" onclick="calcPh()">Calculate</button>
             </div>
             <div id="ph_results" class="result-box" style="display:none;">
@@ -3793,7 +3793,7 @@
                 <div class="result-row"><span>Approx. NaOH 50 % (kg):</span><strong id="ph_naoh">—</strong></div>
                 <div class="result-row"><span>Approx. H₂SO₄ 98 % (kg):</span><strong id="ph_h2so4">—</strong></div>
                 <div class="result-row"><span>Approx. HCl 32 % (kg):</span><strong id="ph_hcl">—</strong></div>
-                <p style="font-size:12px;color:#666;margin-top:10px;">Ballpark for flat, low-buffer water. Always verify in a jar test.</p>
+                <p style="font-size:12px;color:#666;margin-top:10px;">Worked out from pH and alkalinity (carbonate system, 25 °C). Dissolved metals, ammonia, phosphate or organic acids need more than this, so titrate a sample first. Add half, mix, measure the pH, then add the rest in steps.</p>
             </div>
         </div>
     </div>
@@ -3830,6 +3830,7 @@
                 <div class="form-group"><label>Effluent COD (mg/L)</label><input type="number" id="rm_codOut" step="1"></div>
                 <div class="form-group"><label>Influent TSS (mg/L)</label><input type="number" id="rm_tssIn" step="1"></div>
                 <div class="form-group"><label>Effluent TSS (mg/L)</label><input type="number" id="rm_tssOut" step="1"></div>
+                <div class="form-group"><label>Effluent pH</label><input type="number" id="rm_phOut" step="0.01"></div>
                 <div class="form-group"><label>Standard to check</label>
                     <select id="rm_std" class="settings-select">
                         <option value="none">— none —</option>
@@ -4199,7 +4200,7 @@
         <div class="window-header"><button class="back-button" onclick="closeWindow('msds')">←</button><span class="window-title">SDS Library</span></div>
         <div class="window-content">
             <h2>Safety Data Sheets</h2>
-            <p style="color:#666;">Offline-cached SDS docs. Add URLs below — the app caches them on next online launch.</p>
+            <p style="color:#666;">Keep links to your SDS documents here. They open from the internet: for a site without signal, save the PDFs on the phone or keep printed copies.</p>
             <div class="calc-form">
                 <div class="form-group"><label>Product</label><input type="text" id="sds_prod"></div>
                 <div class="form-group"><label>PDF URL (Odoo / website)</label><input type="text" id="sds_url" placeholder="https://…"></div>
@@ -4670,7 +4671,7 @@
             const auth = (m) => () => { if (window.HG_AUTH_UI) window.HG_AUTH_UI.show(m); };
             hgGuestCtx = window.hgSheet.open({
                 title: tr(ti[0], ti[1]),
-                body: '<p>' + esc(tr('guest.body', 'Create a free account to save calculations, share them as PDFs and find them on any phone.')) + '</p>',
+                body: '<p>' + esc(tr('guest.body', 'Create a free account to save calculations and share them as PDFs. Saved calculations stay on this phone.')) + '</p>',
                 actions: [{ label: tr('guest.create', 'Create an account'), kind: 'primary', onClick: auth('signup') },
                           { label: tr('guest.signIn', 'Sign in'), kind: 'secondary', onClick: auth('signin') },
                           { label: tr('guest.notNow', 'Not now'), kind: 'plain', focus: true }],
@@ -4707,6 +4708,7 @@
             bringToFront(win);
             hgArmBack();
             hgStatusBar();
+            setTimeout(hgA11y, 60);
             if (appName === 'history') renderHistoryList();
             if (appName === 'files') { hgSavedAll = false; if (!wasOpen) hgSavedFresh(); hgRenderSaved(true); }
             if (appName === 'jartest-dss') {
@@ -4988,8 +4990,10 @@
             document.getElementById('skidLday').textContent  = lday.toLocaleString(undefined,  { maximumFractionDigits: 2 });
             document.getElementById('skidLweek').textContent = lweek.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-            // Pick smallest skid whose max plant flow covers the user's plant flow
-            const skid = CLO2_SKIDS.find(s => flow <= s.maxFlow);
+            // Smallest skid whose plant flow AND pump cover what is needed (a weak stock or a high dose needs a bigger pump)
+            const pumpOf = s => parseFloat((s.pump.match(/([\d.]+)\s*L\/h/) || [])[1]) || 0;
+            const skid = CLO2_SKIDS.find(s => flow <= s.maxFlow && lh <= pumpOf(s));
+            const tooMuchDose = !skid && flow <= 75000;
             const tankEl   = document.getElementById('skidTank');
             const maxFlowEl= document.getElementById('skidMaxFlow');
             const pumpEl   = document.getElementById('skidPump');
@@ -4999,11 +5003,11 @@
 
             if (!skid) {
                 tankEl.textContent    = 'Custom';
-                maxFlowEl.textContent = 'Plant flow exceeds standard skid range (75 000 L/h)';
+                maxFlowEl.textContent = tooMuchDose ? 'Dosing rate exceeds the largest standard pump (25 L/h)' : 'Plant flow exceeds standard skid range (75 000 L/h)';
                 pumpEl.textContent    = 'Multiple skids / custom engineered';
                 pressEl.textContent   = '—';
                 refillEl.textContent  = '—';
-                noteEl.textContent    = 'Flow rate is above the largest standard Hadron skid. Contact engineering for a multi-skid layout or a bespoke sizing.';
+                noteEl.textContent    = tooMuchDose ? 'The dosing rate is above the largest standard pump. Use a stronger stock solution if it is safe to do so, or contact engineering for more than one skid.' : 'Flow rate is above the largest standard Hadron skid. Contact engineering for a multi-skid layout or a bespoke sizing.';
                 return;
             }
 
@@ -5018,7 +5022,7 @@
                 : '—';
 
             // Flag if pump is over/under-utilised
-            const pumpCap = parseFloat((skid.pump.match(/([\d.]+)\s*L\/h/) || [])[1]) || 0;
+            const pumpCap = pumpOf(skid);
             const warn = [];
             if (pumpCap && lh > pumpCap * 0.9) {
                 warn.push('⚠ Dose rate is near the pump\'s upper limit (' + pumpCap + ' L/h). Consider the next skid up.');
@@ -6191,7 +6195,7 @@
                 return;
             }
             const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+            const doc = hgPdfPlainText(new jsPDF({ unit: 'pt', format: 'a4' }));
 
             const PAGE_W = doc.internal.pageSize.getWidth();
             const MARGIN = 48;
@@ -6323,7 +6327,8 @@
             // Nothing is written while sign-out / a user or organisation switch is clearing this phone
             // (a late write, e.g. a cloud pull landing, would otherwise survive into the next session).
             set: (k, v) => { if (window.__hgTenantFrozen) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { showToast('Storage full — could not save. Remove some photos or old items.'); return false; } },
-            push: (k, item, cap) => { const list = LS.get(k, []); list.unshift(item); LS.set(k, cap ? list.slice(0, cap) : list); return list; }
+            // false = not saved (LS.set has said why): the caller must not say "Saved"
+            push: (k, item, cap) => { const list = LS.get(k, []); list.unshift(item); return LS.set(k, cap ? list.slice(0, cap) : list); }
         };
         const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6346,7 +6351,8 @@
             const pt   = +document.getElementById('ro_permTds').value || 0;
             const temp = +document.getElementById('ro_temp').value || 25;
             const rec  = feed > 0 ? (perm / feed) * 100 : 0;
-            const rej  = ft > 0 ? (1 - pt / ft) * 100 : 0;
+            const ptIn = document.getElementById('ro_permTds').value !== '';   // blank isn't 0: no rejection to give
+            const rej  = ft > 0 && ptIn ? (1 - pt / ft) * 100 : null;
             const conc = Math.max(0, feed - perm);
             // Concentrate TDS via mass balance:  Cf·Qf = Cp·Qp + Cc·Qc
             const concTds = conc > 0 ? (ft * feed - pt * perm) / conc : 0;
@@ -6354,9 +6360,9 @@
             const tcf   = Math.pow(1.03, 25 - temp);
             const norm  = perm * tcf;
             document.getElementById('ro_rec').textContent     = rec.toFixed(1);
-            document.getElementById('ro_rej').textContent     = rej.toFixed(2);
+            document.getElementById('ro_rej').textContent     = rej === null ? '—' : rej.toFixed(2);
             document.getElementById('ro_conc').textContent    = conc.toFixed(2);
-            document.getElementById('ro_concTds').textContent = concTds.toFixed(0);
+            document.getElementById('ro_concTds').textContent = ptIn && ft > 0 ? concTds.toFixed(0) : '—';
             document.getElementById('ro_norm').textContent    = norm.toFixed(2);
             document.getElementById('ro_results').style.display = 'block';
         }
@@ -6369,6 +6375,7 @@
             const mw   = +document.getElementById('conv_mw').value || 0;
             const n    = +document.getElementById('conv_n').value || 1;
             if (!mw && (from !== to)) { document.getElementById('conv_out').textContent = 'Enter MW'; document.getElementById('conv_results').style.display = 'block'; return; }
+            if (from === to) { document.getElementById('conv_out').textContent = val + ' ' + ({ M: 'mol/L', N: 'eq/L', ppm: 'mg/L', pct: '% w/v' })[to]; document.getElementById('conv_results').style.display = 'block'; return; }
             // Normalise to mol/L (M)
             let M = 0;
             if (from === 'M')   M = val;
@@ -6400,51 +6407,60 @@
             document.getElementById('neu_results').style.display = 'block';
         }
 
+        // Acid or caustic to take a water from one pH to another: the change in alkalinity along a closed carbonate system at
+        // 25 °C (pK1 6.35, pK2 10.33, pKw 14). The carbonate in the water comes from its alkalinity and pH; below pH 4.5
+        // there is none to speak of and the free acid itself is what has to be neutralised. eq per m³; + = caustic, − = acid.
+        function hgPhDemand(cur, tgt, alkCaCO3) {
+            const H = p => Math.pow(10, 3 - p), OH = p => Math.pow(10, p - 11);          // mol/m³ (= mmol/L)
+            const charge = p => { const h = Math.pow(10, -p), k1 = Math.pow(10, -6.35), k2 = Math.pow(10, -10.33), d = h * h + k1 * h + k1 * k2; return (k1 * h + 2 * k1 * k2) / d; };
+            const ct = cur < 4.5 ? 0 : Math.max(0, (alkCaCO3 / 50 - OH(cur) + H(cur)) / charge(cur));
+            const alk = p => ct * charge(p) + OH(p) - H(p);
+            return alk(tgt) - alk(cur);
+        }
         function calcPh() {
-            const V    = +document.getElementById('ph_vol').value || 0;
-            const cur  = +document.getElementById('ph_cur').value || 7;
-            const tgt  = +document.getElementById('ph_tgt').value || 7;
-            const alk  = +document.getElementById('ph_alk').value || 100;
-            if (!V) { showToast('Enter volume'); return; }
-            const dir = tgt > cur ? 'Raise pH (add caustic)' : 'Lower pH (add acid)';
-            // Ballpark: acid demand (as eq of H⁺ per m³) ≈ (alk/50) × (|Δ| / 7) for low-buffered water.
-            const delta = Math.abs(tgt - cur);
-            const eqPerM3 = (alk / 50) * (delta / 7);   // rough: eq of H⁺ to shift by Δ
-            const totalEq = eqPerM3 * V;
-            const naoh_kg   = tgt > cur ? (totalEq * 40 / 1000) / 0.50 : 0; // 50 % NaOH
-            const h2so4_kg  = tgt < cur ? (totalEq * 49 / 1000) / 0.98 : 0;
-            const hcl_kg    = tgt < cur ? (totalEq * 36.46 / 1000) / 0.32 : 0;
-            document.getElementById('ph_dir').textContent   = dir;
-            document.getElementById('ph_naoh').textContent  = naoh_kg.toFixed(2);
-            document.getElementById('ph_h2so4').textContent = h2so4_kg.toFixed(2);
-            document.getElementById('ph_hcl').textContent   = hcl_kg.toFixed(2);
+            const val = id => { const t = document.getElementById(id).value.trim(); return t === '' ? null : +t; };
+            const V = val('ph_vol'), cur = val('ph_cur'), tgt = val('ph_tgt'), alkIn = val('ph_alk');
+            const bad = m => { showToast(m); document.getElementById('ph_results').style.display = 'none'; };
+            if (!(V > 0)) return bad('Enter the volume');
+            if (cur === null || !(cur >= 0 && cur <= 14)) return bad('Enter the current pH (0 to 14)');
+            if (tgt === null || !(tgt >= 0 && tgt <= 14)) return bad('Enter the target pH (0 to 14)');
+            if (cur >= 4.5 && (alkIn === null || alkIn < 0)) return bad('Enter the alkalinity: the dose depends on it');
+            const eq = hgPhDemand(cur, tgt, alkIn || 0) * V;
+            const up = tgt > cur, down = tgt < cur, q = Math.abs(eq);
+            const show = kg => kg > 0 && kg < 0.1 ? kg.toFixed(3) : kg.toFixed(2);
+            document.getElementById('ph_dir').textContent   = up ? 'Raise pH (add caustic)' : down ? 'Lower pH (add acid)' : 'Already at the target';
+            document.getElementById('ph_naoh').textContent  = show(up ? (q * 40 / 1000) / 0.50 : 0);       // 50 % NaOH
+            document.getElementById('ph_h2so4').textContent = show(down ? (q * 49 / 1000) / 0.98 : 0);
+            document.getElementById('ph_hcl').textContent   = show(down ? (q * 36.46 / 1000) / 0.32 : 0);
             document.getElementById('ph_results').style.display = 'block';
         }
 
         /* ---------- Removal / compliance ---------- */
         function calcRemoval() {
-            const num = id => +document.getElementById(id).value || 0;
-            const eff = (i, o) => (i > 0 ? ((i - o) / i) * 100 : 0);
-            const bodEff = eff(num('rm_bodIn'), num('rm_bodOut'));
-            const codEff = eff(num('rm_codIn'), num('rm_codOut'));
-            const tssEff = eff(num('rm_tssIn'), num('rm_tssOut'));
-            document.getElementById('rm_bodEff').textContent = bodEff.toFixed(1) + ' %';
-            document.getElementById('rm_codEff').textContent = codEff.toFixed(1) + ' %';
-            document.getElementById('rm_tssEff').textContent = tssEff.toFixed(1) + ' %';
+            // A field left blank is "not measured", never 0
+            const val = id => { const t = document.getElementById(id).value.trim(); return t === '' || !isFinite(+t) || +t < 0 ? null : +t; };
+            const eff = (i, o) => { const a = val(i), b = val(o); return a > 0 && b !== null ? (((a - b) / a) * 100).toFixed(1) + ' %' : '—'; };
+            document.getElementById('rm_bodEff').textContent = eff('rm_bodIn', 'rm_bodOut');
+            document.getElementById('rm_codEff').textContent = eff('rm_codIn', 'rm_codOut');
+            document.getElementById('rm_tssEff').textContent = eff('rm_tssIn', 'rm_tssOut');
             // Compliance
             const std = document.getElementById('rm_std').value;
             const limits = {
                 ga_general: { COD: 75,  TSS: 25, pH: [5.5,9.5], label: 'SA GA (general)' },
-                ga_special: { COD: 30,  TSS: 10, pH: [5.5,7.5], label: 'SA GA (special)' },
-                sans241:    { TSS: 1,   label: 'SANS 241 (potable)' }
+                ga_special: { COD: 30,  TSS: 10, pH: [5.5,7.5], label: 'SA GA (special)' }
             };
             let comp = 'No standard selected';
-            if (limits[std]) {
-                const L = limits[std];
-                const issues = [];
-                if (L.COD && num('rm_codOut') > L.COD) issues.push('COD > ' + L.COD);
-                if (L.TSS && num('rm_tssOut') > L.TSS) issues.push('TSS > ' + L.TSS);
-                comp = issues.length ? ('❌ ' + L.label + ' — ' + issues.join(', ')) : '✅ Within ' + L.label;
+            if (std === 'sans241') comp = 'Not judged — SANS 241 drinking water needs a full laboratory analysis, not BOD, COD and TSS';
+            else if (limits[std]) {
+                const L = limits[std], cod = val('rm_codOut'), tss = val('rm_tssOut'), ph = val('rm_phOut');
+                const issues = [], blank = [];
+                if (cod === null) blank.push('COD'); else if (cod > L.COD) issues.push('COD > ' + L.COD);
+                if (tss === null) blank.push('TSS'); else if (tss > L.TSS) issues.push('TSS > ' + L.TSS);
+                if (ph === null) blank.push('pH'); else if (ph < L.pH[0] || ph > L.pH[1]) issues.push('pH outside ' + L.pH[0] + '–' + L.pH[1]);
+                const missing = blank.length ? 'effluent ' + blank.join(', ') + ' not entered' : '';
+                comp = issues.length ? '❌ ' + L.label + ' — ' + issues.join(', ') + (missing ? ' (' + missing + ')' : '')
+                     : missing ? 'Not judged against ' + L.label + ' — ' + missing
+                     : '✅ COD, TSS and pH within ' + L.label + '. Ammonia, nitrate, phosphate, chlorine, E. coli and the other limits are not checked here';
             }
             document.getElementById('rm_comp').textContent = comp;
             document.getElementById('rm_results').style.display = 'block';
@@ -6500,7 +6516,8 @@
                 ntu: document.getElementById('jt_ntu').value,
                 notes: document.getElementById('jt_notes').value
             };
-            LS.push('hadron_jartest', e);
+            if (!e.site.trim() && !e.prod.trim()) { showToast('Enter a site or a product first'); return; }
+            if (!LS.push('hadron_jartest', e)) return;
             showToast('Jar test saved');
             renderJarTests();
         }
@@ -7175,7 +7192,9 @@
         function captureGps(silent) {
             if (!navigator.geolocation) { if (!silent) showToast('GPS not available'); return; }
             if (!silent) showToast('Locating…');
+            const forReport = sr_reportId;
             navigator.geolocation.getCurrentPosition(p => {
+                if (sr_reportId !== forReport || sr_readOnly) return;   // another report is open by now: this place isn't its
                 const el = document.getElementById('sr_gps'); if (el) el.value = p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5) + ' (±' + Math.round(p.coords.accuracy) + 'm)';
                 if (!silent) srQueueAutosave();   // the Capture button: a change to keep, like typing
             }, e => { if (!silent) showToast('GPS: ' + e.message); }, { enableHighAccuracy: true, timeout: 8000 });
@@ -7186,11 +7205,14 @@
         const SR_MAX_PHOTOS = 8;   // cap per report — base64 photos are the main localStorage pressure
         async function addServicePhoto(ev) {
             const files = [...ev.target.files]; ev.target.value = '';
+            const forReport = sr_reportId;
             for (const f of files) {
                 if (sr_photos.length >= SR_MAX_PHOTOS) { showToast('Max ' + SR_MAX_PHOTOS + ' photos per report'); break; }
                 const full = await new Promise(r => { const rd = new FileReader(); rd.onload = e => r(e.target.result); rd.readAsDataURL(f); });
                 // Downscale for storage — full-res photos overflow localStorage fast.
-                sr_photos.push({ src: await srThumb(full, 1000, 0.7), ts: new Date().toISOString(), caption: '', pointName: '' });
+                const small = await srThumb(full, 1000, 0.7);
+                if (sr_reportId !== forReport) return;   // another report is open by now
+                sr_photos.push({ src: small, ts: new Date().toISOString(), caption: '', pointName: '' });
                 renderSrPhotos();
             }
             srQueueAutosave();
@@ -8428,6 +8450,12 @@
             return res;
         };
 
+        // This phone's storage is full: say where the report is, no more than is known (it is still on its way, or it isn't).
+        function srFullMsg(id) {
+            const can = hgSignedIn() && navigator.onLine !== false;
+            return can ? '⚠ This phone’s storage is full: the report isn’t saved on it. Sending it to the cloud — keep the app open until the top bar says Synced, and free some space.'
+                       : '⚠ NOT SAVED: this phone’s storage is full and there is no connection. Keep this screen open, free some space, then save again.';
+        }
         function saveServiceReport() {
             if (sr_readOnly) return;
             const r = gatherSR();
@@ -8438,7 +8466,7 @@
             const saved = srLocalSave(r);
             srCloudPushReport(r);   // best-effort cloud sync (queues if offline / not signed in)
             if (saved) { showToast('Report saved'); srClearDraft(); }   // persisted — drop the recovery draft
-            else showToast(window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : '⚠ Device storage full — pushed to cloud; keeping a recovery draft. Free space soon.');
+            else showToast(window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : srFullMsg(r.id));
             const pf = srPreflight(r); if (pf.warns.length) setTimeout(() => showToast('⚠ Check: ' + pf.warns[0]), 900);   // non-blocking heads-up
         }
         function deleteSR(id) {
@@ -8470,7 +8498,7 @@
             const saved = srLocalSave(r);   // best-effort local save (upsert by id)
             srCloudPushReport(r);
             if (saved) srClearDraft();   // report is now persisted — drop the recovery draft (no stale resume prompt)
-            else showToast(window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : '⚠ Device storage full — pushed to cloud; keeping a recovery draft. Free space soon.');
+            else showToast(window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : srFullMsg(r.id));
             generateSrPdf(r, share);
         }
         function shareServiceReportPdf() { exportServiceReportPdf(true); }
@@ -8525,17 +8553,31 @@
             })();
             return _srLogoLoad;
         }
+        // The PDF's Helvetica has no sub/superscript digits or ≥ ≤: one in a string made jsPDF write the whole string as
+        // UTF-16, printed as "Free halogen (DPD, as Cl ‚)" and "\"e 0.2". Plain characters instead (as Trends' PDF does);
+        // a power keeps its meaning: 10⁴ is printed 10^4, never 104.
+        function hgPdfPlain(s) {
+            if (typeof s !== 'string') return s;
+            const sup = c => c === '\u00B9' ? '1' : c === '\u00B2' ? '2' : c === '\u00B3' ? '3' : c === '\u2070' ? '0' : c === '\u207A' ? '+' : c === '\u207B' ? '-' : String.fromCharCode(c.charCodeAt(0) - 0x2040);
+            return s.replace(/(\d)([\u2070\u00B9\u00B2\u00B3\u2074-\u2079\u207A\u207B]+)/g, (m, d, p) => d + '^' + p.replace(/./g, sup))
+                .replace(/[\u2080-\u2089]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x2050))
+                .replace(/[\u2070\u2074-\u2079\u207A\u207B]/g, sup)
+                .replace(/\u208A/g, '+').replace(/\u208B/g, '-').replace(/\u2265/g, '>=').replace(/\u2264/g, '<=').replace(/\u2248/g, '~')
+                .replace(/\u2212/g, '-').replace(/\u2192/g, '->').replace(/\u0394/g, 'Delta ').replace(/[\u03BC]/g, '\u00B5').replace(/[\u2009\u202F]/g, ' ')
+                .replace(/[\u2705\u274C\u26A0\u2139\uFE0F]\s?/g, '');
+        }
+        function hgPdfPlainText(doc) {
+            const raw = doc.text.bind(doc);
+            doc.text = function (t) { const a = Array.prototype.slice.call(arguments); a[0] = Array.isArray(t) ? t.map(hgPdfPlain) : hgPdfPlain(t); return raw.apply(null, a); };
+            const split = doc.splitTextToSize.bind(doc);
+            doc.splitTextToSize = function (t) { const a = Array.prototype.slice.call(arguments); a[0] = hgPdfPlain(t); return split.apply(null, a); };
+            return doc;
+        }
         async function generateSrPdf(r, share) {
             if (!window.jspdf) { showToast('PDF lib still loading'); return; }
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-            // The PDF's Helvetica has no sub/superscript digits or ≥ ≤: one in a string made jsPDF write the whole string as
-            // UTF-16, printed as "Free halogen (DPD, as Cl ‚)" and "\"e 0.2". Plain characters instead (as Trends' PDF does).
-            const pdfPlain = (s) => typeof s !== 'string' ? s : s.replace(/[\u2080-\u2089]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x2050))
-                .replace(/[\u2070\u2074-\u2079]/g, c => String.fromCharCode(c.charCodeAt(0) === 0x2070 ? 48 : c.charCodeAt(0) - 0x2040))
-                .replace(/\u207A/g, '+').replace(/\u207B/g, '-').replace(/\u2265/g, '>=').replace(/\u2264/g, '<=');
-            const _pdfText = doc.text.bind(doc);
-            doc.text = function (t) { const a = Array.prototype.slice.call(arguments); a[0] = Array.isArray(t) ? t.map(pdfPlain) : pdfPlain(t); return _pdfText.apply(null, a); };
+            hgPdfPlainText(doc);
             const PAGE_W = doc.internal.pageSize.getWidth(), PAGE_H = doc.internal.pageSize.getHeight();
             const CYAN = [0,168,224], GOLD = [197,157,43], SOFT = [120,120,120];
             // ✎ (the PDF font has no pen): a small one drawn, a nib and a stroke
@@ -8679,7 +8721,9 @@
             }
             if (anyCustom) { if (y > PAGE_H - 80) { doc.addPage(); y = 60; } doc.setFontSize(8); doc.setFont('helvetica','italic'); doc.setTextColor.apply(doc, SOFT); doc.text(anyCustomSans ? '* Own limit — differs from the SANS 241 value.' : '* Own limit (an operating limit for this site).', 36, y); doc.setTextColor(0,0,0); doc.setFont('helvetica','normal'); y += 14; }
             y += 8; doc.setFontSize(14); doc.setFont('helvetica','bold'); doc.text('Observations', 36, y); y += 18; doc.setFontSize(10);
-            const writeBlock = txt => { if (!txt) return; const lines = doc.splitTextToSize(txt, PAGE_W - 72); doc.text(lines, 36, y); y += lines.length * 12 + 6; if (y > PAGE_H - 120) { doc.addPage(); y = 60; }};
+            const writeBlock = txt => { if (!txt) return; const lines = [].concat(doc.splitTextToSize(String(txt), PAGE_W - 72));
+                lines.forEach(l => { if (y > PAGE_H - 70) { doc.addPage(); y = 60; } doc.text(l, 36, y); y += 12; });   // line by line: a long text goes on to the next page
+                y += 6; if (y > PAGE_H - 120) { doc.addPage(); y = 60; } };
             writeBlock(r.obs); doc.setFont('helvetica','bold'); doc.text('Actions taken:', 36, y); y += 14; doc.setFont('helvetica','normal'); writeBlock(r.act);
             // Chemicals dosed — structured table (+ optional notes)
             if (r.dosing && r.dosing.length) {
@@ -8718,6 +8762,7 @@
                     if (pend) { doc.setTextColor.apply(doc, SOFT); doc.text(('awaiting' + (x.setAt ? ' (set ' + srShortDate(x.setAt) + ')' : '')).slice(0, 26), 320, y); doc.setTextColor(0, 0, 0); }
                     else doc.text('read', 320, y);
                     doc.text(String(x.result || (pend ? '—' : '')).slice(0, 18), 470, y); y += 13;
+                    if (x.lot) { doc.setFontSize(8); doc.setTextColor.apply(doc, SOFT); doc.text('Lot ' + String(x.lot).slice(0, 60), 46, y - 3); doc.setTextColor(0, 0, 0); doc.setFontSize(9); y += 9; }
                 });
                 y += 8;
             }
@@ -9299,7 +9344,9 @@
                 reorder: +document.getElementById('cons_reorder').value,
                 unit: document.getElementById('cons_unit').value
             };
-            LS.push('hadron_cons', e); showToast('Saved');
+            if (!e.item.trim()) { showToast('Enter the item first'); return; }
+            if (!LS.push('hadron_cons', e)) return;
+            showToast('Saved');
             ['cons_site','cons_item','cons_stock','cons_reorder'].forEach(i => document.getElementById(i).value = '');
             renderConsumables();
         }
@@ -9407,6 +9454,38 @@
             showToast('Site: ' + (site.name || site.id));
         }
 
+        // Whole calendar days from today to a date ("2026-12-11" is that day here, not midnight UTC): 0 = today.
+        function hgDaysUntil(v, plusDays) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); if (!m) return null;
+            const due = new Date(+m[1], +m[2] - 1, +m[3] + (plusDays || 0)), n = new Date();
+            return Math.round((due - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
+        }
+        function hgDaysWords(days) {
+            if (days === null) return 'no date';
+            if (days === 0) return 'due today';
+            const n = Math.abs(days);
+            return n + (n === 1 ? ' day' : ' days') + (days < 0 ? ' overdue' : ' to go');
+        }
+
+        // Names for screen readers and keyboards: the ← of every window, the label of every field, and tiles that act as buttons.
+        function hgA11y() {
+            document.querySelectorAll('.back-button:not([aria-label])').forEach(b => b.setAttribute('aria-label', 'Back'));
+            let n = 0;
+            document.querySelectorAll('.form-group').forEach(g => {
+                const lab = g.querySelector('label:not([for])'), fields = g.querySelectorAll('input:not([type=hidden]),select,textarea');
+                if (!lab || fields.length !== 1 || lab.contains(fields[0])) return;
+                if (!fields[0].id) fields[0].id = 'hgf_' + Date.now().toString(36) + (n++);
+                lab.htmlFor = fields[0].id;
+            });
+            document.querySelectorAll('.app-icon[onclick]:not([role])').forEach(t => { t.setAttribute('role', 'button'); if (!t.hasAttribute('tabindex')) t.tabIndex = 0; });
+        }
+        document.addEventListener('keydown', e => {
+            const t = e.target;
+            if ((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('.app-icon[role="button"]')) { e.preventDefault(); t.click(); }
+        });
+        document.addEventListener('DOMContentLoaded', () => { hgA11y(); setTimeout(hgA11y, 1500); });
+        document.addEventListener('hg:profile:loaded', () => setTimeout(hgA11y, 300));
+
         /* PM Schedule */
         function savePM() {
             const e = { id: uid(),
@@ -9414,17 +9493,17 @@
                 task: document.getElementById('pm_task').value,
                 freq: +document.getElementById('pm_freq').value,
                 next: document.getElementById('pm_next').value };
-            LS.push('hadron_pm', e); showToast('Saved'); renderPMs();
+            if (!e.task.trim() || !e.next) { showToast('Enter the task and the next visit date first'); return; }
+            if (LS.push('hadron_pm', e)) { showToast('Saved'); renderPMs(); }
         }
         function renderPMs() {
             const list = LS.get('hadron_pm', []);
-            const today = new Date();
             document.getElementById('pm_list').innerHTML = list.length === 0 ? '<p style="color:#888;">No PMs.</p>' :
-                list.map(p => { const due = new Date(p.next); const days = Math.round((due - today)/86400000);
+                list.map(p => { const days = hgDaysUntil(p.next);
                     const col = days < 0 ? '#e53935' : (days < 7 ? '#c59d2b' : '#2a9d3f');
                     return `<div style="border:1px solid #eee;border-radius:6px;padding:10px;margin-bottom:8px;">
                         <strong>${esc(p.task)}</strong> — ${esc(p.site)}<br>
-                        <small style="color:${col};">${days < 0 ? (-days + ' days overdue') : (days + ' days to go')} · ${esc(p.next)}</small>
+                        <small style="color:${col};">${hgDaysWords(days)} · ${esc(p.next)}</small>
                     </div>`; }).join('');
         }
 
@@ -9433,8 +9512,11 @@
            ========================================================= */
         function saveSDS() {
             const e = { id: uid(), prod: document.getElementById('sds_prod').value, url: document.getElementById('sds_url').value };
-            if (!e.prod || !e.url) return;
-            LS.push('hadron_sds', e); document.getElementById('sds_prod').value = ''; document.getElementById('sds_url').value = '';
+            if (!e.prod || !e.url) { showToast('Enter the product and the link'); return; }
+            if (!/^https?:\/\//i.test(e.url.trim())) { showToast('The link must start with https://'); return; }
+            e.url = e.url.trim();
+            if (!LS.push('hadron_sds', e)) return;
+            document.getElementById('sds_prod').value = ''; document.getElementById('sds_url').value = '';
             renderSDS();
         }
         function renderSDS() {
@@ -9490,8 +9572,7 @@
             const list = PPE_SETS[job] || [];
             const missing = list.filter((_,i) => !document.getElementById('ppe_'+i).checked);
             if (missing.length) { alert('Missing: ' + missing.join(', ')); return; }
-            LS.push('hadron_ppe', { id: uid(), job, ts: new Date().toISOString() });
-            showToast('PPE confirmed');
+            if (LS.push('hadron_ppe', { id: uid(), job, ts: new Date().toISOString() })) showToast('PPE confirmed');
         }
 
         function saveLOTO() {
@@ -9503,20 +9584,33 @@
                 tag: document.getElementById('lo_tag').value,
                 on: document.getElementById('lo_on').value,
                 off: null };
-            LS.push('hadron_loto', e); renderLOTO(); showToast('LOTO applied');
+            const missing = [['eq', 'the equipment'], ['iso', 'the isolation point'], ['by', 'who locked it out']].filter(x => !e[x[0]].trim()).map(x => x[1]);
+            if (missing.length) { showToast('Enter ' + missing.join(', ') + ' first'); return; }
+            if (!e.on) e.on = srLocalDtValue();   // not filled in: now
+            if (!LS.push('hadron_loto', e)) { alert('This lockout was NOT recorded: the phone’s storage is full. Write it in the paper log, or free some space and try again.'); return; }
+            ['lo_eq', 'lo_iso', 'lo_tag', 'lo_on'].forEach(i => document.getElementById(i).value = '');
+            renderLOTO(); showToast('LOTO recorded');
+        }
+        // A stored time as this phone's own date and time ("11 Dec 2026, 14:05"), whether saved in UTC or as local time.
+        function hgWhen(v) {
+            const d = new Date(v || NaN);
+            return isNaN(d) ? String(v || '—') : d.toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         }
         function renderLOTO() {
             const list = LS.get('hadron_loto', []);
             document.getElementById('lo_list').innerHTML = list.length === 0 ? '<p style="color:#888;">No LOTO records.</p>' :
                 list.map(l => `<div style="border:1px solid ${l.off ? '#ddd' : '#e53935'};border-radius:6px;padding:10px;margin-bottom:6px;">
-                    <strong>${esc(l.eq)}</strong> — ${esc(l.site)}<br><small>Tag ${esc(l.tag)} · by ${esc(l.by)} · ${esc(l.on)}</small>
-                    ${l.off ? '<br><small style="color:#2a9d3f;">Removed ' + esc(l.off) + '</small>' : '<br><button class="calc-btn" style="font-size:12px;margin-top:6px;" onclick="removeLOTO(\'' + l.id + '\')">🔓 Remove lock</button>'}
+                    <strong>${esc(l.eq)}</strong> — ${esc(l.site)}<br><small>Isolated at ${esc(l.iso || '—')}<br>Tag ${esc(l.tag || '—')} · by ${esc(l.by)} · ${esc(hgWhen(l.on))}</small>
+                    ${l.off ? '<br><small style="color:#2a9d3f;">Removed ' + esc(hgWhen(l.off)) + (l.offBy ? ' by ' + esc(l.offBy) : '') + '</small>' : '<br><button class="calc-btn" style="font-size:12px;margin-top:6px;" onclick="removeLOTO(\'' + l.id + '\')">🔓 Remove lock</button>'}
                 </div>`).join('');
         }
         function removeLOTO(id) {
             const list = LS.get('hadron_loto', []);
             const l = list.find(x => x.id === id); if (!l) return;
-            l.off = new Date().toISOString(); LS.set('hadron_loto', list); renderLOTO();
+            const me = (window.HG_PROFILE && (window.HG_PROFILE.full_name || window.HG_PROFILE.email)) || '';
+            if (!confirm('Remove the lock on ' + (l.eq || 'this equipment') + '?\n\nIt was applied by ' + (l.by || 'someone not named') + '. Only that person should remove it, after checking that everybody is clear and the guards are back.')) return;
+            l.off = new Date().toISOString(); if (me) l.offBy = me;
+            if (LS.set('hadron_loto', list)) { renderLOTO(); showToast('Lock removal recorded'); }
         }
 
         // A phone photo is several MB; stored as-is it fills the phone's storage after a few incidents
@@ -9834,7 +9928,7 @@
             const site = prompt('Site:') || '';
             const desc = prompt('Description:') || '';
             const j = { id: uid(), client, site, desc, status: 'open', createdAt: new Date().toISOString() };
-            LS.push('hadron_jobs', j); renderJobs();
+            if (LS.push('hadron_jobs', j)) renderJobs();
         }
         function renderJobs() {
             const list = LS.get('hadron_jobs', []);
@@ -9857,13 +9951,14 @@
             if (t) { showToast('Timer already running'); return; }
             const label = prompt('What are you working on?') || 'Work';
             t = { label, start: Date.now() };
-            LS.set('hadron_timer_active', t); tickActiveTimer();
+            if (LS.set('hadron_timer_active', t)) tickActiveTimer();
         }
         function stopTimer() {
             const t = LS.get('hadron_timer_active', null);
             if (!t) { showToast('No active timer'); return; }
             const entry = { id: uid(), label: t.label, start: t.start, end: Date.now() };
-            LS.push('hadron_timers', entry); LS.set('hadron_timer_active', null);
+            if (!LS.push('hadron_timers', entry)) return;   // keep it running rather than lose the time
+            LS.set('hadron_timer_active', null);
             document.getElementById('time_current').textContent = 'No active timer';
             if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
             renderTimers();
@@ -9912,12 +10007,15 @@
                 '4. Chill to 4 °C within 30 min; deliver to lab within 6 h.\n' +
                 '5. Record site, time, temp, Cl-residual on chain-of-custody.' },
             { key:'cip', title:'Membrane CIP Procedure', body:
-                '1. Isolate the skid; drain to the point of use.\n' +
-                '2. Fill CIP tank with RO permeate; heat to 30 °C max.\n' +
-                '3. Low-pH cleaner (citric 2 %) for scale; recirculate 60 min.\n' +
-                '4. Flush with permeate until pH back to feed pH.\n' +
-                '5. High-pH cleaner (caustic 0.1 %) for organics; recirculate 60 min.\n' +
-                '6. Final rinse until conductivity stable; recommission with low-pressure flush.' },
+                'Follow the membrane maker’s limits for pH and temperature. Wear splash goggles, gauntlets and an apron. Never mix the two cleaners.\n\n' +
+                '1. Take the skid off line. Isolate it, release the pressure and lock it out, then drain it. Keep the permeate away from the users until step 7 is done.\n' +
+                '2. Fill the CIP tank with RO permeate; heat to 30–35 °C.\n' +
+                '3. High-pH clean first (0.1 % caustic, about pH 11–12) for organics and biofilm; recirculate at low pressure for 30–60 min.\n' +
+                '4. Drain and rinse with permeate until the pH is neutral.\n' +
+                '5. Low-pH clean (2 % citric acid, about pH 2–3) for scale and iron; recirculate 30–60 min.\n' +
+                '6. Drain and rinse with permeate until the pH is neutral and the conductivity is stable.\n' +
+                '7. Start up with a low-pressure flush, permeate to drain, until the quality is back to normal.\n\n' +
+                'If the only fouling is calcium carbonate scale, the low-pH clean alone is enough.' },
             { key:'pHcal', title:'pH Probe Calibration', body:
                 '1. Rinse probe with DI water.\n' +
                 '2. Place in pH 7.00 buffer — allow 30 s stabilisation; slope 1st point.\n' +
@@ -9950,16 +10048,16 @@
         function saveCal() {
             const e = { id: uid(), meter: document.getElementById('cal_meter').value,
                 last: document.getElementById('cal_last').value, int: +document.getElementById('cal_int').value };
-            LS.push('hadron_cal', e); renderCals(); showToast('Saved');
+            if (!e.last || !(e.int > 0)) { showToast('Enter the last calibration date and the interval in days'); return; }
+            if (LS.push('hadron_cal', e)) { renderCals(); showToast('Saved'); }
         }
         function renderCals() {
             const list = LS.get('hadron_cal', []);
-            const today = new Date();
             document.getElementById('cal_list').innerHTML = list.length === 0 ? '<p style="color:#888;">No meters yet.</p>' :
-                list.map(c => { const due = new Date(c.last); due.setDate(due.getDate() + c.int); const days = Math.round((due-today)/86400000);
+                list.map(c => { const days = hgDaysUntil(c.last, c.int);
                     const col = days < 0 ? '#e53935' : (days < 7 ? '#c59d2b' : '#2a9d3f');
                     return `<div style="border:1px solid #eee;border-radius:6px;padding:10px;margin-bottom:6px;">
-                        <strong>${esc(c.meter)}</strong><br><small>Last ${esc(c.last)} · every ${c.int}d · <span style="color:${col};">${days < 0 ? (-days + ' days overdue') : (days + ' days left')}</span></small>
+                        <strong>${esc(c.meter)}</strong><br><small>Last ${esc(c.last)} · every ${c.int}d · <span style="color:${col};">${hgDaysWords(days)}</span></small>
                     </div>`; }).join('');
         }
     </script>
