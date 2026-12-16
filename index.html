@@ -46,69 +46,71 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
     <link rel="mask-icon" href="icons/apple-touch-icon.png" color="#3AAEDB">
 
-    <!-- jsPDF for branded PDF export of calculator results -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+    <!-- jsPDF 2.5.1 makes every PDF (reports, calculators, lab certificates). Served by the app itself, so PDFs work offline
+         from the precache: it used to come from cdnjs, and offline the PDF buttons said "still loading". The same file,
+         unmodified (its SHA-512 is the one cdnjs publishes). See THIRD_PARTY_NOTICES.md. -->
+    <script src="jspdf-2.5.1.umd.min.js?v=192" defer></script>
 
     <!-- Supabase JS SDK (auth + cloud sync), pinned 2.117.2 and served by the app itself so sign-in
          works offline from the precache (it used to be the floating @2 from a CDN). See
          THIRD_PARTY_NOTICES.md. To upgrade: replace the file, rename it, update this tag + sw.js. -->
-    <script src="supabase-js-2.117.2.js?v=191"></script>
+    <script src="supabase-js-2.117.2.js?v=192"></script>
 
     <!-- Hadron Supabase bridge -->
-    <script src="supabase-client.js?v=191"></script>
+    <script src="supabase-client.js?v=192"></script>
 
     <!-- Shared UI primitives (in-app sheets) — loaded before auth-ui, which uses them -->
-    <script src="hg-ui.js?v=191" defer></script>
+    <script src="hg-ui.js?v=192" defer></script>
     <!-- Auth UI (login/signup gate, profile binding) -->
-    <script src="auth-ui.js?v=191" defer></script>
+    <script src="auth-ui.js?v=192" defer></script>
 
     <!-- Push notifications -->
-    <script src="push.js?v=191" defer></script>
+    <script src="push.js?v=192" defer></script>
 
     <!-- Translation bundle -->
-    <script src="i18n.js?v=191"></script>
+    <script src="i18n.js?v=192"></script>
 
     <!-- Hadron Tristroke icon system (matches the ERP) -->
-    <script src="hadron-icons.js?v=191" defer></script>
+    <script src="hadron-icons.js?v=192" defer></script>
 
     <!-- Emoji the app has an icon for become Tristroke icons (the rest stay the phone's own emoji) -->
-    <script src="emoji.js?v=191" defer></script>
+    <script src="emoji.js?v=192" defer></script>
 
     <!-- Customizable home grid (drag-to-reorder) -->
-    <script src="home.js?v=191" defer></script>
-    <script src="customize.js?v=191" defer></script>
+    <script src="home.js?v=192" defer></script>
+    <script src="customize.js?v=192" defer></script>
 
     <!-- Data Manager (Excel import/export) -->
-    <script src="data-manager.js?v=191" defer></script>
+    <script src="data-manager.js?v=192" defer></script>
 
     <!-- QR encoder (MIT, Kazuhiko Arase) -->
-    <script src="qr.js?v=191"></script>
+    <script src="qr.js?v=192"></script>
 
     <!-- QR Builder app -->
-    <script src="qr-app.js?v=191" defer></script>
+    <script src="qr-app.js?v=192" defer></script>
 
     <!-- Pool Water module -->
-    <script src="pool.js?v=191" defer></script>
+    <script src="pool.js?v=192" defer></script>
     <!-- Cooling Tower field calculator -->
-    <script src="coolingtower.js?v=191" defer></script>
+    <script src="coolingtower.js?v=192" defer></script>
     <!-- Boiler / Steam field calculator -->
-    <script src="boiler.js?v=191" defer></script>
+    <script src="boiler.js?v=192" defer></script>
     <!-- Water softener sizing calculator -->
-    <script src="softener.js?v=191" defer></script>
+    <script src="softener.js?v=192" defer></script>
     <!-- Order an RO plant: the RO enquiry questionnaire (migration 0023) -->
-    <script src="ro-enquiry.js?v=191" defer></script>
-    <script src="academy-content.js?v=191" defer></script>
-    <script src="academy-quizzes.js?v=191" defer></script>
-    <script src="academy.js?v=191" defer></script>
+    <script src="ro-enquiry.js?v=192" defer></script>
+    <script src="academy-content.js?v=192" defer></script>
+    <script src="academy-quizzes.js?v=192" defer></script>
+    <script src="academy.js?v=192" defer></script>
 
-    <script src="searchable-select.js?v=191" defer></script>
-    <script src="trends.js?v=191" defer></script>
+    <script src="searchable-select.js?v=192" defer></script>
+    <script src="trends.js?v=192" defer></script>
 
     <!-- LIMS module (loaded at end of body via defer) -->
-    <script src="lims.js?v=191" defer></script>
-    <script src="lims-sync.js?v=191" defer></script>
-    <script src="portal.js?v=191" defer></script>
-    <script src="team.js?v=191" defer></script>
+    <script src="lims.js?v=192" defer></script>
+    <script src="lims-sync.js?v=192" defer></script>
+    <script src="portal.js?v=192" defer></script>
+    <script src="team.js?v=192" defer></script>
 
 
     <style>
@@ -2949,7 +2951,7 @@
                         <div class="settings-label" data-i18n="settings.language">Language</div>
                         <div class="settings-sub" data-i18n="settings.language.sub">Choose your preferred interface language</div>
                     </div>
-                    <select id="languageSelect" class="settings-select" onchange="setLanguage(this.value)"></select>
+                    <select id="languageSelect" class="settings-select" aria-label="Language" onchange="setLanguage(this.value)"></select>
                 </div>
             </div>
 
@@ -2993,7 +2995,7 @@
                 <div class="hg-section-title">About</div>
                 <div class="hg-kvgrid">
                     <div class="hg-kv"><div class="k">App</div><div class="v">Hadron Group</div></div>
-                    <div class="hg-kv"><div class="k">Version</div><div class="v">v191</div></div>
+                    <div class="hg-kv"><div class="k">Version</div><div class="v">v192</div></div>
                     <div class="hg-kv"><div class="k">Platform</div><div class="v">PWA</div></div>
                 </div>
             </div>
@@ -3187,19 +3189,25 @@
                 <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                     <h3 style="margin-bottom: 15px; color: var(--accent-ink); font-size: 18px;" data-i18n="calc.plantConfig">Plant Configuration</h3>
                     <div style="display: flex; flex-direction: column; gap: 12px;">
-                        <label style="font-weight: 600; font-size: 15px;">Plant Size (MLD):</label>
+                        <label for="mldInput" style="font-weight: 600; font-size: 15px;">Plant Size (MLD):</label>
                         <input type="number" id="mldInput" value="0.5" step="0.1" min="0.1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateDosage()">
-                        <span style="color: #666; font-size: 13px;">Megaliters per day</span>
+                        <span style="color: #666; font-size: 13px;">Megalitres per day</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Target Free Chlorine (ppm):</label>
-                        <input type="number" id="chlorinePpm" value="5" step="0.1" min="0.1"
+                        <label for="chlorineDemand" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Chlorine demand (mg/L):</label>
+                        <input type="number" id="chlorineDemand" step="0.1" min="0"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateDosage()">
-                        <span style="color: #666; font-size: 13px;">mg/L required in treated water</span>
+                        <span style="color: #666; font-size: 13px;">What the water uses up before any free chlorine is left: from a demand test, or a past dose less the residual it gave. 0 only for water with no demand.</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Chlorine product:</label>
+                        <label for="chlorinePpm" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Free chlorine residual wanted (mg/L):</label>
+                        <input type="number" id="chlorinePpm" step="0.1" min="0"
+                               style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
+                               oninput="calculateDosage()">
+                        <span style="color: #666; font-size: 13px;">The free chlorine to be left in the treated water. The dose is the demand plus this residual.</span>
+
+                        <label for="chlorineProduct" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Chlorine product:</label>
                         <select id="chlorineProduct" onchange="chlorineProductChanged()"
                                 style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px; background: #fff;">
                             <option value="tcca">TCCA tablets/granules (90 %)</option>
@@ -3208,17 +3216,28 @@
                             <option value="naocl">Sodium hypochlorite, liquid (12.5 %)</option>
                         </select>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Available chlorine (%):</label>
+                        <label for="chlorineStrength" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Available chlorine (%):</label>
                         <input type="number" id="chlorineStrength" value="90" step="0.5" min="1" max="100"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateDosage()">
                         <span style="color: #666; font-size: 13px;">From the product label or certificate of analysis. HTH is sold at 65–70 %; liquid hypochlorite loses strength in storage.</span>
+
+                        <div id="chlorineBasisRow" style="display: none; flex-direction: column; gap: 12px;">
+                            <label for="chlorineBasis" style="font-weight: 600; font-size: 15px; margin-top: 3px;">The label gives this strength:</label>
+                            <select id="chlorineBasis" onchange="calculateDosage()"
+                                    style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px; background: #fff;">
+                                <option value="wv">Per volume: % w/v, grams in 100 mL</option>
+                                <option value="ww">By weight: % w/w</option>
+                            </select>
+                            <span style="color: #666; font-size: 13px;">Most hypochlorite labels give % w/v. The two differ by the liquid’s weight (about 1.2 kg/L), so the wrong one puts the litres out by about a fifth.</span>
+                        </div>
                     </div>
                 </div>
 
                 <div id="tccaSection" style="margin-top: 20px; padding: 20px; background: linear-gradient(135deg, #4f4f4f 0%, #F5B82E 100%); border-radius: 10px; color: white;">
                     <h3 style="margin-bottom: 15px; font-size: 18px;" id="chlorineResultsTitle">TCCA Usage Results</h3>
                     <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
+                        <div id="chlorineDoseNote" style="background: rgba(255,255,255,0.2); padding: 14px 20px; border-radius: 8px; font-size: 14px;"></div>
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.dailyReq">Daily Requirement</div>
                             <div style="font-size: 32px; font-weight: 700;" id="tccaDaily">0</div>
@@ -3243,19 +3262,25 @@
                 <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                     <h3 style="margin-bottom: 15px; color: var(--accent-ink); font-size: 18px;" data-i18n="calc.plantConfig">Plant Configuration</h3>
                     <div style="display: flex; flex-direction: column; gap: 12px;">
-                        <label style="font-weight: 600; font-size: 15px;">Plant Size (MLD):</label>
+                        <label for="mldInputClO2" style="font-weight: 600; font-size: 15px;">Plant Size (MLD):</label>
                         <input type="number" id="mldInputClO2" value="0.5" step="0.1" min="0.1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2()">
-                        <span style="color: #666; font-size: 13px;">Megaliters per day</span>
+                        <span style="color: #666; font-size: 13px;">Megalitres per day</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Target ClO2 (ppm):</label>
-                        <input type="number" id="clo2Ppm" value="0.6" step="0.05" min="0.05"
+                        <label for="clo2Demand" style="font-weight: 600; font-size: 15px; margin-top: 15px;">ClO₂ demand (mg/L):</label>
+                        <input type="number" id="clo2Demand" step="0.05" min="0"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2()">
-                        <span style="color: #666; font-size: 13px;">mg/L required in treated water</span>
+                        <span style="color: #666; font-size: 13px;">What the water uses up before any ClO₂ is left: from a demand test, or a past dose less the residual it gave. 0 only for water with no demand.</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Operating hours per day:</label>
+                        <label for="clo2Ppm" style="font-weight: 600; font-size: 15px; margin-top: 15px;">ClO₂ residual wanted (mg/L):</label>
+                        <input type="number" id="clo2Ppm" step="0.05" min="0"
+                               style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
+                               oninput="calculateClO2()">
+                        <span style="color: #666; font-size: 13px;">The ClO₂ to be left in the treated water. The dose is the demand plus this residual.</span>
+
+                        <label for="clo2Hours" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Operating hours per day:</label>
                         <input type="number" id="clo2Hours" value="24" step="1" min="1" max="24"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2()">
@@ -3267,7 +3292,7 @@
                     <h3 style="margin-bottom: 6px; color: var(--accent-ink); font-size: 18px;">On-Site Generator — Feed Chemicals</h3>
                     <p style="color:#666; font-size:13px; margin-bottom:15px;">Two-precursor generator dosing <strong>HCl and NaClO₂ 1:1 by volume</strong> (single dual-head pump — both run at the same rate). NaClO₂ is sized from the ClO₂ demand (5&nbsp;NaClO₂ + 4&nbsp;HCl → 4&nbsp;ClO₂ + 5&nbsp;NaCl + 2&nbsp;H₂O); HCl matches its volume. Adjust strengths, density and yield to match your generator.</p>
                     <div style="display:flex; flex-direction:column; gap:12px;">
-                        <label style="font-weight:600; font-size:15px;">System preset:</label>
+                        <label for="clo2ChemPreset" style="font-weight:600; font-size:15px;">System preset:</label>
                         <select id="clo2ChemPreset" onchange="onClo2ChemPreset()" style="padding:12px; border:2px solid #e0e0e0; border-radius:8px; width:100%; font-size:16px; max-width:340px;">
                             <option value="conc">Concentrated — NaClO₂ 25% / HCl 33%</option>
                             <option value="dilute">Dilute — NaClO₂ 7.5% / HCl 9%</option>
@@ -3276,23 +3301,23 @@
 
                         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-top:6px;">
                             <div>
-                                <label style="font-weight:600; font-size:14px;">Chem A — NaClO₂ strength (%):</label>
+                                <label for="clo2NaStr" style="font-weight:600; font-size:14px;">Chem A — NaClO₂ strength (%):</label>
                                 <input type="number" id="clo2NaStr" value="25" step="0.5" min="1" oninput="onClo2ChemCustom()" style="padding:10px; border:2px solid #e0e0e0; border-radius:8px; width:100%; font-size:15px;">
                             </div>
                             <div>
-                                <label style="font-weight:600; font-size:14px;">Chem A — density (kg/L):</label>
+                                <label for="clo2NaDen" style="font-weight:600; font-size:14px;">Chem A — density (kg/L):</label>
                                 <input type="number" id="clo2NaDen" value="1.21" step="0.01" min="0.5" oninput="onClo2ChemCustom()" style="padding:10px; border:2px solid #e0e0e0; border-radius:8px; width:100%; font-size:15px;">
                             </div>
                             <div>
-                                <label style="font-weight:600; font-size:14px;">Chem B — HCl strength (%):</label>
+                                <label for="clo2HclStr" style="font-weight:600; font-size:14px;">Chem B — HCl strength (%):</label>
                                 <input type="number" id="clo2HclStr" value="33" step="0.5" min="1" oninput="onClo2ChemCustom()" style="padding:10px; border:2px solid #e0e0e0; border-radius:8px; width:100%; font-size:15px;">
                             </div>
                             <div>
-                                <label style="font-weight:600; font-size:14px;">Chem B — density (kg/L):</label>
+                                <label for="clo2HclDen" style="font-weight:600; font-size:14px;">Chem B — density (kg/L):</label>
                                 <input type="number" id="clo2HclDen" value="1.16" step="0.01" min="0.5" oninput="onClo2ChemCustom()" style="padding:10px; border:2px solid #e0e0e0; border-radius:8px; width:100%; font-size:15px;">
                             </div>
                             <div>
-                                <label style="font-weight:600; font-size:14px;">ClO₂ yield (%):</label>
+                                <label for="clo2Yield" style="font-weight:600; font-size:14px;">ClO₂ yield (%):</label>
                                 <input type="number" id="clo2Yield" value="80" step="1" min="10" max="100" oninput="calculateClO2()" style="padding:10px; border:2px solid #e0e0e0; border-radius:8px; width:100%; font-size:15px;">
                             </div>
                         </div>
@@ -3303,6 +3328,7 @@
                 <div style="margin-top: 20px; padding: 20px; background: linear-gradient(135deg, #4f4f4f 0%, #F5B82E 100%); border-radius: 10px; color: white;">
                     <h3 style="margin-bottom: 15px; font-size: 18px;" data-i18n="calc.clo2Results">ClO2 Usage Results</h3>
                     <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
+                        <div id="clo2DoseNote" style="background: rgba(255,255,255,0.2); padding: 14px 20px; border-radius: 8px; font-size: 14px;"></div>
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.dailyReq">Daily Requirement</div>
                             <div style="font-size: 32px; font-weight: 700;" id="clo2Daily">0</div>
@@ -3349,31 +3375,40 @@
                 <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                     <h3 style="margin-bottom: 15px; color: var(--accent-ink); font-size: 18px;" data-i18n="calc.plantConfig">Plant Configuration</h3>
                     <div style="display: flex; flex-direction: column; gap: 12px;">
-                        <label style="font-weight: 600; font-size: 15px;">Plant Size (MLD):</label>
-                        <input type="number" id="mldInputCoag" value="0.5" step="0.1" min="0.1" 
+                        <label for="mldInputCoag" style="font-weight: 600; font-size: 15px;">Plant Size (MLD):</label>
+                        <input type="number" id="mldInputCoag" value="0.5" step="0.1" min="0.1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateCoagulants()">
-                        <span style="color: #666; font-size: 13px;">Megaliters per day</span>
-                        
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Target Dosage (mg/L):</label>
+                        <span style="color: #666; font-size: 13px;">Megalitres per day</span>
+
+                        <label for="coagDosage" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Dose (mg/L):</label>
                         <input type="number" id="coagDosage" value="10" step="1" min="1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateCoagulants()">
-                        <span style="color: #666; font-size: 13px;">Milligrams per liter</span>
+                        <span style="color: #666; font-size: 13px;">Milligrams per litre</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Plant Operating Hours per Day:</label>
+                        <label for="coagBasis" style="font-weight: 600; font-size: 15px; margin-top: 15px;">This dose is of:</label>
+                        <select id="coagBasis" onchange="calculateCoagulants()"
+                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px; background: #fff;">
+                            <option value="">Choose…</option>
+                            <option value="product">Product as supplied</option>
+                            <option value="active">Active ingredient</option>
+                        </select>
+                        <span style="color: #666; font-size: 13px;">A jar test usually gives the dose as product as supplied. Taking it as active ingredient would dose a PAC at 18 % active over five times too much.</span>
+
+                        <label for="coagHours" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Plant Operating Hours per Day:</label>
                         <input type="number" id="coagHours" value="24" step="0.5" min="0.5" max="24"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateCoagulants()">
                         <span style="color: #666; font-size: 13px;">How many hours per day the plant runs (drives pump flow rate)</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Product Active Strength (%):</label>
+                        <label for="coagStrength" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Product Active Strength (%):</label>
                         <input type="number" id="coagStrength" value="100" step="0.1" min="0.1" max="100"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateCoagulants()">
                         <span style="color: #666; font-size: 13px;">Typical: PAC 18 % · Ferric chloride 40 % · Alum 48 % · Polymer emulsion 40 % · Dry product 100 %</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Product Density (kg/L):</label>
+                        <label for="coagDensity" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Product Density (kg/L):</label>
                         <input type="number" id="coagDensity" value="1.00" step="0.01" min="0.5" max="2"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateCoagulants()">
@@ -3387,13 +3422,14 @@
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.dailyReq">Daily Requirement</div>
                             <div style="font-size: 32px; font-weight: 700;" id="coagDaily">0</div>
-                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Day (active)</div>
+                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Day of product as supplied</div>
                         </div>
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.monthlyReq">Monthly Requirement</div>
                             <div style="font-size: 32px; font-weight: 700;" id="coagMonthly">0</div>
-                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Month (active)</div>
+                            <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">Kg/Month of product as supplied</div>
                         </div>
+                        <div id="coagActiveNote" style="background: rgba(255,255,255,0.2); padding: 14px 20px; border-radius: 8px; font-size: 14px;"></div>
                         <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 8px;">
                             <div style="font-size: 14px; margin-bottom: 8px; opacity: 0.9;" data-i18n="calc.pumpFlow">Pump Flow Rate</div>
                             <div style="font-size: 32px; font-weight: 700;" id="coagPumpLh">0.00</div>
@@ -3417,7 +3453,7 @@
                 <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                     <h3 style="margin-bottom: 15px; color: var(--accent-ink); font-size: 18px;" data-i18n="calc.plantConfig">Plant Configuration</h3>
                     <div style="display: flex; flex-direction: column; gap: 12px;">
-                        <label style="font-weight: 600; font-size: 15px;">Application / Water Source:</label>
+                        <label for="skidApp" style="font-weight: 600; font-size: 15px;">Application / Water Source:</label>
                         <select id="skidApp" onchange="onSkidAppChange(); calculateClO2Skid()"
                                 style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px; background: #fff;">
                             <option value="0.5">Municipal</option>
@@ -3429,25 +3465,25 @@
                         </select>
                         <span style="color: #666; font-size: 13px;">Auto-fills a starting ClO₂ dose (editable below)</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Target ClO₂ Dose (ppm):</label>
+                        <label for="skidDose" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Target ClO₂ Dose (ppm):</label>
                         <input type="number" id="skidDose" value="0.5" step="0.05" min="0.05"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2Skid()">
                         <span style="color: #666; font-size: 13px;">mg/L in final water (typical 0.3 – 2.0 ppm)</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Plant Flow Rate (L/h):</label>
+                        <label for="skidFlow" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Plant Flow Rate (L/h):</label>
                         <input type="number" id="skidFlow" value="2200" step="50" min="10"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2Skid()">
                         <span style="color: #666; font-size: 13px;">Litres per hour treated water</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">Operating Hours / Day:</label>
+                        <label for="skidHours" style="font-weight: 600; font-size: 15px; margin-top: 15px;">Operating Hours / Day:</label>
                         <input type="number" id="skidHours" value="24" step="0.5" min="0.5" max="24"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2Skid()">
                         <span style="color: #666; font-size: 13px;">Hours per day the plant runs</span>
 
-                        <label style="font-weight: 600; font-size: 15px; margin-top: 15px;">ClO₂ Stock Strength (ppm):</label>
+                        <label for="skidStock" style="font-weight: 600; font-size: 15px; margin-top: 15px;">ClO₂ Stock Strength (ppm):</label>
                         <input type="number" id="skidStock" value="2500" step="50" min="100"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateClO2Skid()">
@@ -3519,35 +3555,35 @@
                 <h3 style="margin-bottom: 15px; color: var(--accent-ink); font-size: 18px;">Water Analysis</h3>
                 <div style="display: grid; grid-template-columns: 1fr; gap: 16px;">
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <label style="font-weight: 600; font-size: 15px;">Measured pH:</label>
+                        <label for="wiPh" style="font-weight: 600; font-size: 15px;">Measured pH:</label>
                         <input type="number" id="wiPh" value="7.5" step="0.01" min="0" max="14"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateWaterIndex()">
                         <span style="color: #666; font-size: 13px;">Field/lab pH reading</span>
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <label style="font-weight: 600; font-size: 15px;">Temperature:</label>
+                        <label for="wiTemp" style="font-weight: 600; font-size: 15px;">Temperature:</label>
                         <input type="number" id="wiTemp" value="25" step="0.1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateWaterIndex()">
                         <span style="color: #666; font-size: 13px;">Degrees Celsius (°C)</span>
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <label style="font-weight: 600; font-size: 15px;">Total Dissolved Solids (TDS):</label>
+                        <label for="wiTds" style="font-weight: 600; font-size: 15px;">Total Dissolved Solids (TDS):</label>
                         <input type="number" id="wiTds" value="400" step="1" min="1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateWaterIndex()">
                         <span style="color: #666; font-size: 13px;">mg/L</span>
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <label style="font-weight: 600; font-size: 15px;">Calcium Hardness:</label>
+                        <label for="wiCa" style="font-weight: 600; font-size: 15px;">Calcium Hardness:</label>
                         <input type="number" id="wiCa" value="250" step="1" min="1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateWaterIndex()">
                         <span style="color: #666; font-size: 13px;">mg/L as CaCO₃</span>
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <label style="font-weight: 600; font-size: 15px;">Total Alkalinity:</label>
+                        <label for="wiAlk" style="font-weight: 600; font-size: 15px;">Total Alkalinity:</label>
                         <input type="number" id="wiAlk" value="150" step="1" min="1"
                                style="padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; width: 100%; font-size: 16px; max-width: 300px;"
                                oninput="calculateWaterIndex()">
@@ -3706,7 +3742,7 @@
                 <div class="form-group"><label>Permeate flow (m³/h)</label><input type="number" id="ro_perm" step="0.01"></div>
                 <div class="form-group"><label>Feed TDS (ppm)</label><input type="number" id="ro_feedTds" step="1"></div>
                 <div class="form-group"><label>Permeate TDS (ppm)</label><input type="number" id="ro_permTds" step="1"></div>
-                <div class="form-group"><label>Feed pressure (bar)</label><input type="number" id="ro_pFeed" step="0.1"></div>
+                <div class="form-group"><label>Feed pressure (bar)</label><input type="number" id="ro_pFeed" step="0.1"><span style="color:#666;font-size:12px;">Saved with the record; the results don’t use it.</span></div>
                 <div class="form-group"><label>Feed temperature (°C)</label><input type="number" id="ro_temp" step="0.1" value="25"></div>
                 <button type="button" class="calc-btn" onclick="calcRO()">Calculate</button>
             </div>
@@ -3969,10 +4005,10 @@
                         </select>
                         <button type="button" class="calc-btn" style="margin-top:6px;" onclick="srScanSite()">📷 Scan site QR</button>
                     </div>
-                    <div id="sr_qr_modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px;">
+                    <div id="sr_qr_modal" role="dialog" aria-modal="true" aria-labelledby="sr_qr_title" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px;">
                         <div style="background:var(--surface);border-radius:14px;padding:16px;max-width:420px;width:100%;box-sizing:border-box;">
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                                <strong style="color:var(--text);">Scan site QR</strong>
+                                <strong id="sr_qr_title" style="color:var(--text);">Scan site QR</strong>
                                 <button type="button" onclick="srCloseSiteScan()" title="Close" style="border:none;background:transparent;color:var(--text);font-size:24px;cursor:pointer;line-height:1;">×</button>
                             </div>
                             <div id="sr_qr_reader" style="width:100%;"></div>
@@ -3993,7 +4029,7 @@
                     <button type="button" class="calc-btn" id="sr_clone_btn" style="display:none;background:var(--success);color:#0f2733;margin:0 0 8px;" onclick="srCopyLastVisit()">↻ Copy last visit's tests &amp; dosing</button>
                     <p style="color:var(--muted);font-size:12px;margin:4px 0;">Add a <b>sample point</b> for each place you sample (Inlet, Cooling Tower, Boiler feed…). Every point loads your ★ favourite tests automatically — tap <b>Add test</b> under a point to add more from the full SANS&nbsp;241 list. Each reading is auto PASS / FAIL vs its limit, and 📷 reads the value from a meter photo.</p>
                     <div id="sr_tests" style="display:flex;flex-direction:column;gap:12px;margin-top:6px;"></div>
-                    <input type="file" id="sr_ocr_file" accept="image/*" capture="environment" style="display:none;" onchange="srOcrCapture(event)">
+                    <input type="file" id="sr_ocr_file" accept="image/*" capture="environment" style="display:none;" aria-label="Photo of the meter reading" onchange="srOcrCapture(event)">
 
                     <div style="margin-top:10px;">
                         <button type="button" class="calc-btn owner-only" style="background:#3AAEDB;color:#0f2733;" onclick="srSaveSiteToRegister()">💾 Save site + points to register</button>
@@ -4027,7 +4063,7 @@
                     <button type="button" class="calc-btn" style="margin-top:6px;background:var(--accent);color:#0f2733;" onclick="srAddRec()">＋ Add recommendation</button>
 
                     <h3 style="margin-top:16px;">Photos</h3>
-                    <input type="file" id="sr_photo" accept="image/*" capture="environment" onchange="addServicePhoto(event)" multiple>
+                    <input type="file" id="sr_photo" accept="image/*" capture="environment" aria-label="Add photos to the report" onchange="addServicePhoto(event)" multiple>
                     <div id="sr_photos" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
 
                     <h3 style="margin-top:16px;">Client sign-off</h3>
@@ -4045,22 +4081,22 @@
             <div id="sr_list" style="display:none;"></div>
 
             <!-- Add-Test picker: searchable SANS 241 catalog + operational params -->
-            <div id="sr_test_picker" style="display:none;position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,.45);">
+            <div id="sr_test_picker" role="dialog" aria-modal="true" aria-labelledby="sr_picker_title" style="display:none;position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,.45);">
                 <div style="max-width:540px;margin:5vh auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4);">
                     <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;">
-                        <strong style="flex:1;font-size:16px;color:var(--text);">Add a test</strong>
+                        <strong id="sr_picker_title" style="flex:1;font-size:16px;color:var(--text);">Add a test</strong>
                         <button type="button" class="calc-btn" style="margin:0;padding:5px 14px;background:var(--bg-soft);color:var(--text);border:1px solid var(--border);" onclick="srCloseTestPicker()">Done</button>
                     </div>
-                    <input id="sr_test_search" placeholder="Search SANS 241 — name, code, risk class…" oninput="srRenderPickerList()" style="margin:12px 16px 4px;padding:11px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:var(--bg-soft);color:var(--text);">
+                    <input id="sr_test_search" aria-label="Search tests" placeholder="Search SANS 241 — name, code, risk class…" oninput="srRenderPickerList()" style="margin:12px 16px 4px;padding:11px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:var(--bg-soft);color:var(--text);">
                     <p style="margin:2px 16px 8px;color:var(--muted);font-size:11px;">Tap ★ to keep a test in your everyday favourites.</p>
                     <div id="sr_picker_list" style="overflow:auto;padding:0 8px 14px;"></div>
                 </div>
             </div>
 
             <!-- OCR crop overlay: frame just the digits before reading -->
-            <div id="sr_crop_overlay" style="display:none;position:fixed;inset:0;z-index:12500;background:#0b0f14;flex-direction:column;">
+            <div id="sr_crop_overlay" role="dialog" aria-modal="true" aria-labelledby="sr_crop_title" style="display:none;position:fixed;inset:0;z-index:12500;background:#0b0f14;flex-direction:column;">
                 <div style="padding:12px 16px;color:#fff;display:flex;align-items:center;gap:10px;">
-                    <strong style="flex:1;font-size:15px;">Frame the reading</strong>
+                    <strong id="sr_crop_title" style="flex:1;font-size:15px;">Frame the reading</strong>
                     <button type="button" class="calc-btn" style="margin:0;padding:5px 12px;background:#888;" onclick="srCropCancel()">Cancel</button>
                 </div>
                 <p style="color:#9fb0bd;font-size:12px;margin:0 16px 8px;">Drag the box over just the digits (drag the corner to resize), then Read — tighter is better.</p>
@@ -4108,7 +4144,7 @@
             </div>
             <div class="hg-card">
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <input id="cust_search" placeholder="Search customers…" oninput="renderCustomers()" style="flex:1;min-width:180px;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:15px;">
+                    <input id="cust_search" aria-label="Search customers" placeholder="Search customers…" oninput="renderCustomers()" style="flex:1;min-width:180px;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:15px;">
                     <button class="hg-btn primary owner-only" style="flex:none;white-space:nowrap;" onclick="hgAddCustomer()">＋ Add customer</button>
                 </div>
                 <p style="color:var(--muted);font-size:12px;margin:8px 2px 0;">ERP customers sync in read-only. Use <b>＋ Add customer</b> to add your own, then tap any customer to set up its standard <b>sites</b> and <b>sample points</b> — those points load automatically into a Service Report when you pick the site.</p>
@@ -4144,7 +4180,7 @@
                 <div class="form-group"><label>Current stock</label><input type="number" id="cons_stock" step="0.01"></div>
                 <div class="form-group"><label>Reorder level</label><input type="number" id="cons_reorder" step="0.01"></div>
                 <div class="form-group"><label>Unit</label><input type="text" id="cons_unit" value="kg"></div>
-                <button class="calc-btn" onclick="saveConsumable()">💾 Save</button>
+                <button class="calc-btn" id="cons_save" onclick="saveConsumable()">💾 Save</button>
             </div>
             <div id="cons_list" style="margin-top:14px;"></div>
         </div>
@@ -4175,7 +4211,7 @@
                     </select>
                 </div>
                 <div class="form-group"><label>Next visit</label><input type="date" id="pm_next"></div>
-                <button class="calc-btn" onclick="savePM()">💾 Save</button>
+                <button class="calc-btn" id="pm_save" onclick="savePM()">💾 Save</button>
             </div>
             <div id="pm_list" style="margin-top:14px;"></div>
         </div>
@@ -4284,7 +4320,7 @@
         <div class="window-header"><button class="back-button" onclick="closeWindow('catalogue')">←</button><span class="window-title">Catalogue</span></div>
         <div class="window-content">
             <h2>Product Catalogue</h2>
-            <input type="text" id="cat_search" placeholder="Search…" oninput="renderCatalogue()" class="settings-select" style="width:100%;margin-bottom:12px;">
+            <input type="text" id="cat_search" aria-label="Search the catalogue" placeholder="Search…" oninput="renderCatalogue()" class="settings-select" style="width:100%;margin-bottom:12px;">
             <div id="cat_list"></div>
             <hr style="margin:18px 0;border:none;border-top:1px solid #eee;">
             <h3>Quote request</h3>
@@ -4358,7 +4394,7 @@
                 </div>
                 <div class="form-group"><label>Last calibration</label><input type="date" id="cal_last"></div>
                 <div class="form-group"><label>Interval (days)</label><input type="number" id="cal_int" value="30"></div>
-                <button class="calc-btn" onclick="saveCal()">💾 Save</button>
+                <button class="calc-btn" id="cal_save" onclick="saveCal()">💾 Save</button>
             </div>
             <div id="cal_list" style="margin-top:14px;"></div>
         </div>
@@ -4425,7 +4461,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <!-- Onboarding overlay -->
-    <div id="onboardingOverlay" class="onboarding-overlay" aria-hidden="true">
+    <div id="onboardingOverlay" class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onbTitle" aria-describedby="onbBody" aria-hidden="true">
         <div class="onboarding-card">
             <div class="onboarding-icon" id="onbIcon">👋</div>
             <div class="onboarding-title" id="onbTitle">Welcome to Hadron Group</div>
@@ -4880,30 +4916,53 @@
             calculateDosage();
         }
 
+        // A calculator's figure as entered: null when blank (blank is "not entered", never 0)
+        function hgCalcVal(id) { const el = document.getElementById(id), t = el ? String(el.value).trim() : ''; return t === '' || !isFinite(+t) ? null : +t; }
+
+        // What the last chlorine result was worked out from (for its saved record)
+        let hgChlorineLast = { dose: null, litres: null };
+        // Returns '' when there is a result, or what is missing.
         function calculateDosage() {
-            const mld = parseFloat(document.getElementById('mldInput').value) || 0;
-            const targetPpm = parseFloat(document.getElementById('chlorinePpm').value) || 0;
+            const mld = hgCalcVal('mldInput'), demand = hgCalcVal('chlorineDemand'), residual = hgCalcVal('chlorinePpm');
             const sel = document.getElementById('chlorineProduct');
             const p = CHLORINE_PRODUCTS[sel ? sel.value : 'tcca'] || CHLORINE_PRODUCTS.tcca;
-            const pctEl = document.getElementById('chlorineStrength');
-            const pct = pctEl ? (parseFloat(pctEl.value) || 0) : p.pct;
+            const pct = document.getElementById('chlorineStrength') ? hgCalcVal('chlorineStrength') : p.pct;
+            // A liquid's strength is given per volume (% w/v, grams in 100 mL: most hypochlorite labels) or by weight
+            // (% w/w). The two differ by its density, so the wrong one puts the litres out by about a fifth.
+            const basisEl = document.getElementById('chlorineBasis');
+            const wv = !!p.density && !(basisEl && basisEl.value === 'ww');
+            const basisRow = document.getElementById('chlorineBasisRow');
+            if (basisRow) basisRow.style.display = p.density ? 'flex' : 'none';
 
-            // 1 mg/L in 1 ML is 1 kg of active chlorine; divide by the product's strength.
-            const daily = (pct > 0 && targetPpm > 0) ? mld * targetPpm / (pct / 100) : 0;
-            const monthly = daily * 30;
+            // The dose is what the water uses up (its chlorine demand) plus the free chlorine to be left in it (the
+            // residual): dosing only the residual leaves too little once the demand is met.
+            const dose = demand !== null && residual !== null && demand >= 0 && residual >= 0 ? demand + residual : null;
+            const need = !(mld > 0) ? 'Enter the plant size'
+                : dose === null ? 'Enter the chlorine demand (0 if the water has none) and the free chlorine residual you want'
+                : !(dose > 0) ? 'The dose is 0: enter the demand or the residual'
+                : !(pct > 0 && pct <= 100) ? 'Enter the product’s available chlorine (%)' : '';
             const fmt = v => v.toLocaleString(undefined, {maximumFractionDigits: 2});
+            // 1 mg/L in 1 ML is 1 kg of available chlorine. % w/v is pct/100 kg in each litre; % w/w is pct/100 kg in each kg.
+            const kgCl = need ? 0 : mld * dose;
+            const litres = need || !p.density ? null : (wv ? kgCl / (pct / 100) : kgCl / (pct / 100) / p.density);
+            const daily = need ? null : (p.density && wv ? litres * p.density : kgCl / (pct / 100));   // kg of product
+            hgChlorineLast = { dose: need ? null : dose, litres: litres };
 
-            document.getElementById('tccaDaily').textContent = fmt(daily);
-            document.getElementById('tccaMonthly').textContent = fmt(monthly);
+            document.getElementById('tccaDaily').textContent = daily === null ? '—' : fmt(daily);
+            document.getElementById('tccaMonthly').textContent = daily === null ? '—' : fmt(daily * 30);
             const title = document.getElementById('chlorineResultsTitle');
             if (title) title.textContent = p.short + ' Usage Results';
+            const note = document.getElementById('chlorineDoseNote');
+            if (note) note.textContent = need ? need + '.' : 'Dose ' + fmt(dose) + ' mg/L (demand ' + fmt(demand) + ' + residual ' + fmt(residual) + '): ' + fmt(kgCl) + ' kg of available chlorine a day.';
             const lit = document.getElementById('chlorineLitres');
             if (lit) {
-                if (p.density) {
+                if (p.density && litres !== null) {
                     lit.style.display = '';
-                    lit.textContent = 'About ' + fmt(daily / p.density) + ' L/day (' + fmt(monthly / p.density) + ' L/month) at ' + p.density + ' kg/L.';
+                    lit.textContent = 'About ' + fmt(litres) + ' L/day (' + fmt(litres * 30) + ' L/month) of the liquid. ' +
+                        (wv ? 'The kg figures' : 'The litres') + ' take the liquid as about ' + fmt(p.density) + ' kg/L.';
                 } else lit.style.display = 'none';
             }
+            return need;
         }
 
         // Calculator navigation functions
@@ -4973,11 +5032,13 @@
             }
         }
 
+        // Returns '' when there is a result, or what is missing.
         function calculateClO2Skid() {
             const dose   = parseFloat(document.getElementById('skidDose').value)  || 0;
             const flow   = parseFloat(document.getElementById('skidFlow').value)  || 0;
             const hours  = parseFloat(document.getElementById('skidHours').value) || 0;
             const stock  = parseFloat(document.getElementById('skidStock').value) || 0;
+            const need   = dose > 0 && flow > 0 && hours > 0 && hours <= 24 && stock > 0 ? '' : 'Enter the dose, the plant flow, the hours a day (up to 24) and the stock strength';
 
             let lh = 0, lday = 0, lweek = 0;
             if (dose > 0 && flow > 0 && stock > 0) {
@@ -5008,7 +5069,7 @@
                 pressEl.textContent   = '—';
                 refillEl.textContent  = '—';
                 noteEl.textContent    = tooMuchDose ? 'The dosing rate is above the largest standard pump. Use a stronger stock solution if it is safe to do so, or contact engineering for more than one skid.' : 'Flow rate is above the largest standard Hadron skid. Contact engineering for a multi-skid layout or a bespoke sizing.';
-                return;
+                return need;
             }
 
             tankEl.textContent    = skid.tank + ' L';
@@ -5037,21 +5098,35 @@
                 warn.push('ℹ Very long refill interval — verify ClO₂ stock stability for your storage conditions.');
             }
             noteEl.textContent = warn.join('  ');
+            return need;
         }
 
-        // ClO2 Calculator
+        // ClO2 Calculator. Returns '' when there is a result, or what is missing.
         function calculateClO2() {
-            const treatmentSize = 1000000; // litres in 1 Megaliter
-            const mld = parseFloat(document.getElementById('mldInputClO2').value) || 0;
-            const targetPpm = parseFloat(document.getElementById('clo2Ppm').value) || 0;
+            const treatmentSize = 1000000; // litres in 1 Megalitre
+            const mld = hgCalcVal('mldInputClO2'), demand = hgCalcVal('clo2Demand'), residual = hgCalcVal('clo2Ppm');
+            // The dose is what the water uses up (its ClO₂ demand) plus the ClO₂ to be left in it (the residual)
+            const dose = demand !== null && residual !== null && demand >= 0 && residual >= 0 ? demand + residual : null;
+            const hoursIn = hgCalcVal('clo2Hours'), yieldIn = hgCalcVal('clo2Yield');
+            const hours  = hoursIn > 0 && hoursIn <= 24 ? hoursIn : 0;           // blank or 0 isn't 24 h
+            const yieldF = yieldIn > 0 && yieldIn <= 100 ? yieldIn / 100 : 0;    // blank or 0 isn't 100 %
+            const naStr  = (hgCalcVal('clo2NaStr') || 0) / 100;
+            const naDen  =  hgCalcVal('clo2NaDen') || 0;
+            const hclDen =  hgCalcVal('clo2HclDen') || 0;
+            const need = !(mld > 0) ? 'Enter the plant size'
+                : dose === null ? 'Enter the ClO₂ demand (0 if the water has none) and the residual you want'
+                : !(dose > 0) ? 'The dose is 0: enter the demand or the residual'
+                : !hours ? 'Enter the operating hours a day (1 to 24)'
+                : !yieldF ? 'Enter the generator’s ClO₂ yield (up to 100 %)'
+                : !(naStr > 0 && naDen > 0 && hclDen > 0) ? 'Enter the feed chemicals’ strengths and densities' : '';
+            const doseOk = mld > 0 && dose > 0;
             const clo2Product = products.find(p => p.name === 'ClO2 (Chlorine Dioxide)');
-            const clo2KgPerML = targetPpm > 0
-                ? treatmentSize / (clo2Product.ppm / targetPpm)
-                : 0;
-            const clo2Daily = mld * clo2KgPerML;
-            const clo2Monthly = clo2Daily * 30;
-            document.getElementById('clo2Daily').textContent = clo2Daily.toLocaleString(undefined, {maximumFractionDigits: 2});
-            document.getElementById('clo2Monthly').textContent = clo2Monthly.toLocaleString(undefined, {maximumFractionDigits: 2});
+            const clo2Daily = doseOk ? mld * treatmentSize / (clo2Product.ppm / dose) : null;
+            const fmt = v => v === null || !isFinite(v) ? '—' : v.toLocaleString(undefined, {maximumFractionDigits: 2});
+            document.getElementById('clo2Daily').textContent = fmt(clo2Daily);
+            document.getElementById('clo2Monthly').textContent = fmt(clo2Daily === null ? null : clo2Daily * 30);
+            const note = document.getElementById('clo2DoseNote');
+            if (note) note.textContent = !doseOk ? need + '.' : 'Dose ' + fmt(dose) + ' mg/L (demand ' + fmt(demand) + ' + residual ' + fmt(residual) + ').';
 
             // ── On-site generator feed chemicals ─────────────────────────────
             // Acid process: 5 NaClO2 + 4 HCl -> 4 ClO2 + 5 NaCl + 2 H2O.
@@ -5060,30 +5135,25 @@
             // then dosed 1:1 BY VOLUME with the NaClO2 solution (this generator's
             // fixed dual-head mix ratio), so the two pumps run at the same rate.
             const STO_A = 1.6761;
-            const clo2Active = mld * targetPpm;                       // kg active ClO2 / day (mg/L × MLD)
-            const hours  = parseFloat(document.getElementById('clo2Hours').value) || 24;
-            const naStr  = (parseFloat(document.getElementById('clo2NaStr').value)  || 0) / 100;
-            const naDen  =  parseFloat(document.getElementById('clo2NaDen').value)  || 0;
-            const hclStr = (parseFloat(document.getElementById('clo2HclStr').value) || 0) / 100;
-            const hclDen =  parseFloat(document.getElementById('clo2HclDen').value) || 0;
-            const yieldF = (parseFloat(document.getElementById('clo2Yield').value)  || 100) / 100;
+            const clo2Active = doseOk ? mld * dose : null;            // kg active ClO2 / day (mg/L × MLD)
 
-            // Chem A — sodium chlorite: sized from the ClO2 demand (more at lower yield)
-            const aPure = yieldF > 0 ? clo2Active * STO_A / yieldF : 0;   // kg 100% NaClO2 / day
-            const aSupp = naStr  > 0 ? aPure / naStr : 0;                 // kg as-supplied solution / day
-            const aL    = naDen  > 0 ? aSupp / naDen : 0;                 // L / day
-            const aLh   = hours  > 0 ? aL / hours : 0;                    // pump L / h
-            const aMl   = hours  > 0 ? aL * 1000 / (hours * 60) : 0;      // pump mL / min
+            // Chem A — sodium chlorite: sized from the ClO2 needed (more at lower yield). A figure it needs that is
+            // missing shows as — rather than a 0 (or a yield taken as 100 %).
+            const aPure = clo2Active !== null && yieldF > 0 ? clo2Active * STO_A / yieldF : null;   // kg 100% NaClO2 / day
+            const aSupp = aPure !== null && naStr > 0 ? aPure / naStr : null;                 // kg as-supplied solution / day
+            const aL    = aSupp !== null && naDen > 0 ? aSupp / naDen : null;                 // L / day
+            const aLh   = aL !== null && hours > 0 ? aL / hours : null;                       // pump L / h
+            const aMl   = aL !== null && hours > 0 ? aL * 1000 / (hours * 60) : null;         // pump mL / min
 
             // Chem B — hydrochloric acid, dosed 1:1 BY VOLUME with the chlorite:
             // identical L/day (and therefore identical pump rate); mass follows from
             // the acid's own strength/density.
             const bL    = aL;                                            // L / day (1:1 with NaClO2)
-            const bSupp = bL * hclDen;                                   // kg as-supplied solution / day
-            const bLh   = hours  > 0 ? bL / hours : 0;
-            const bMl   = hours  > 0 ? bL * 1000 / (hours * 60) : 0;
+            const bSupp = bL !== null && hclDen > 0 ? bL * hclDen : null;   // kg as-supplied solution / day
+            const bLh   = aLh;
+            const bMl   = aMl;
 
-            const f2 = n => (isFinite(n) ? n : 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+            const f2 = n => n === null || !isFinite(n) ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
             document.getElementById('clo2Active').textContent  = f2(clo2Active);
             document.getElementById('clo2AkgDay').textContent  = f2(aSupp);
             document.getElementById('clo2ALday').textContent   = f2(aL);
@@ -5093,6 +5163,7 @@
             document.getElementById('clo2BLday').textContent   = f2(bL);
             document.getElementById('clo2BLh').textContent     = f2(bLh);
             document.getElementById('clo2BmlMin').textContent  = f2(bMl);
+            return need;
         }
 
         // ClO2 feed-chemical presets
@@ -5111,41 +5182,50 @@
 
         // Coagulants Calculator
         //
-        // Daily kg (as active) = MLD × dose(mg/L)
-        //   (1 ML × 1 mg/L = 1 kg of active chemical)
+        // The dose is given either as product as supplied (how most jar tests give it) or as the active ingredient, and
+        // the form makes the user say which: taking a product dose as active overdoses a PAC at 18 % active 5.6 times.
+        //   kg/day = MLD × dose (mg/L)   (1 ML × 1 mg/L = 1 kg), of whichever the dose is measured as
+        //   kg product = kg active / strength%;  kg active = kg product × strength%
         //
         // Pump flow rate — we dose the product AS DELIVERED, not the active fraction:
-        //   kg product / hour     = (daily kg active / strength%) / operating hours
-        //   L product / hour      = kg product per hour / density (kg/L)
+        //   L product / hour      = kg product per day / operating hours / density (kg/L)
         //   mL product / minute   = L/h × 1000 / 60
         //
         // 'Plant operating hours' is how long per day the plant runs and the
         // pump meters chemical — so a 24/7 plant divides by 24, a plant that
         // runs only during day shift divides by 8.
+        //
+        // Returns '' when there is a result, or what is missing.
+        let hgCoagLast = { activeKgDay: null };
         function calculateCoagulants() {
-            const mld      = parseFloat(document.getElementById('mldInputCoag').value) || 0;
-            const dosage   = parseFloat(document.getElementById('coagDosage').value) || 0;
-            const hours    = parseFloat(document.getElementById('coagHours').value) || 0;
-            const strength = parseFloat(document.getElementById('coagStrength').value) || 0;
-            const density  = parseFloat(document.getElementById('coagDensity').value) || 0;
+            const mld      = hgCalcVal('mldInputCoag');
+            const dosage   = hgCalcVal('coagDosage');
+            const hours    = hgCalcVal('coagHours');
+            const strength = hgCalcVal('coagStrength');
+            const density  = hgCalcVal('coagDensity');
+            const basisEl  = document.getElementById('coagBasis');
+            const basis    = basisEl ? basisEl.value : 'active';
+            const need = !(mld > 0) ? 'Enter the plant size'
+                : !(dosage > 0) ? 'Enter the dose'
+                : basis !== 'product' && basis !== 'active' ? 'Choose whether the dose is of product as supplied or of active ingredient'
+                : !(strength > 0 && strength <= 100) ? 'Enter the product’s active strength (%)'
+                : !(hours > 0 && hours <= 24) ? 'Enter the operating hours a day (up to 24)'
+                : !(density > 0) ? 'Enter the product’s density (kg/L)' : '';
 
-            const coagDaily   = mld * dosage;             // kg/day as active ingredient
-            const coagMonthly = coagDaily * 30;
+            const productKgDay = need ? null : (basis === 'product' ? mld * dosage : mld * dosage / (strength / 100));
+            const activeKgDay  = need ? null : (basis === 'product' ? mld * dosage * strength / 100 : mld * dosage);
+            const pumpLh    = need ? null : productKgDay / hours / density;   // L/h
+            const pumpMlmin = need ? null : pumpLh * 1000 / 60;              // mL/min
+            hgCoagLast = { activeKgDay: activeKgDay };
 
-            // Pump flow — product as delivered
-            let pumpLh = 0;
-            let pumpMlmin = 0;
-            if (hours > 0 && strength > 0 && density > 0) {
-                const productKgDay = coagDaily / (strength / 100);   // kg of as-delivered product per day
-                const productKgH   = productKgDay / hours;
-                pumpLh   = productKgH / density;                     // L/h
-                pumpMlmin = pumpLh * 1000 / 60;                      // mL/min
-            }
-
-            document.getElementById('coagDaily').textContent    = coagDaily.toLocaleString(undefined,   { maximumFractionDigits: 2 });
-            document.getElementById('coagMonthly').textContent  = coagMonthly.toLocaleString(undefined, { maximumFractionDigits: 2 });
-            document.getElementById('coagPumpLh').textContent   = pumpLh.toLocaleString(undefined,      { maximumFractionDigits: 2 });
-            document.getElementById('coagPumpMlmin').textContent= pumpMlmin.toLocaleString(undefined,   { maximumFractionDigits: 1 });
+            const f = (v, d) => v === null ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: d });
+            document.getElementById('coagDaily').textContent    = f(productKgDay, 2);
+            document.getElementById('coagMonthly').textContent  = f(productKgDay === null ? null : productKgDay * 30, 2);
+            document.getElementById('coagPumpLh').textContent   = f(pumpLh, 2);
+            document.getElementById('coagPumpMlmin').textContent= f(pumpMlmin, 1);
+            const note = document.getElementById('coagActiveNote');
+            if (note) note.textContent = need ? need + '.' : 'Active ingredient: ' + f(activeKgDay, 2) + ' kg/day (' + f(activeKgDay * 30, 2) + ' kg/month) at ' + f(strength, 1) + ' % active.';
+            return need;
         }
 
         // LSI / RSI Water Index Calculator
@@ -5183,7 +5263,7 @@
                 rsiI.textContent  = '';
                 psiEl.textContent = '—'; psiI.textContent = '';
                 sdEl.textContent  = '—'; sdI.textContent  = '';
-                return;
+                return 'Enter the pH, temperature, TDS, calcium hardness and alkalinity';
             }
 
             // Shared Langelier pHs/LSI/RSI — single source of truth (also used by the Cooling
@@ -5228,13 +5308,23 @@
 
             // Stiff-Davis: activity-corrected saturation pH for high-TDS water.
             const sd = HG_stiffDavis(pH, tC, tds, ca, alk);
+            // The activity correction (Davies) holds to an ionic strength of about 0.5 (TDS about 20 000 mg/L): above that the
+            // number is a rough guide, and near 78 000 mg/L the correction turns over (it would lower pHs, not raise it), so
+            // from 75 000 mg/L no number is given.
+            if (tds >= 75000) {
+                sdEl.textContent = '—';
+                sdI.textContent = 'The TDS is too high for this method (75 000 mg/L and above). For a brine, use the antiscalant supplier’s projection software.';
+                return '';
+            }
             sdEl.textContent = (sd.sdsi > 0 ? '+' : '') + sd.sdsi.toFixed(2);
             let sdText;
             if (sd.sdsi <= -0.5)     sdText = 'Undersaturated: CaCO₃ scale will not form';
             else if (sd.sdsi < 0.5)  sdText = 'Near saturation';
             else if (sd.sdsi < 1.5)  sdText = 'Supersaturated: CaCO₃ scale likely';
             else                     sdText = 'Strongly supersaturated: heavy CaCO₃ scale';
-            sdI.textContent = sdText + (tds < 10000 ? ' (TDS is under 10 000 mg/L, so LSI is the better guide)' : '');
+            sdI.textContent = sdText + (tds < 10000 ? ' (TDS is under 10 000 mg/L, so LSI is the better guide)'
+                : tds > 20000 ? ' (Above about 20 000 mg/L TDS this method is only a rough guide.)' : '');
+            return '';
         }
 
         // Stiff-Davis saturation pH with activity correction.
@@ -5618,42 +5708,60 @@
         const HISTORY_KEY = 'hadron_history';
         const HISTORY_MAX = 100;
 
+        // Save and PDF work each calculator out again from the form as it is now (calc), so a figure changed after the
+        // last result is never saved next to that old result. calc returns false, having said why, when there is no
+        // result to save. A blank figure is recorded as "-", never "NaN".
+        function hgCalcOk(need) { if (need) { showToast(need); return false; } return true; }
+        function hgFieldNum(id) { const v = hgCalcVal(id); return v === null ? '-' : String(v); }
+        function hgSelText(id) { const s = document.getElementById(id), o = s && s.options[s.selectedIndex]; return o ? o.text : '-'; }
         const CALC_META = {
             chlorine: {
                 label: 'Chlorine Dosage',
+                calc: () => hgCalcOk(calculateDosage()),
                 collect: function () {
-                    const mld  = parseFloat(document.getElementById('mldInput').value);
-                    const ppm  = parseFloat(document.getElementById('chlorinePpm').value);
+                    const mld  = hgFieldNum('mldInput');
+                    const dem  = hgFieldNum('chlorineDemand');
+                    const ppm  = hgFieldNum('chlorinePpm');
                     const day  = document.getElementById('tccaDaily').textContent;
                     const mth  = document.getElementById('tccaMonthly').textContent;
                     const prod = CHLORINE_PRODUCTS[document.getElementById('chlorineProduct').value] || CHLORINE_PRODUCTS.tcca;
-                    const pct  = parseFloat(document.getElementById('chlorineStrength').value);
+                    const pct  = hgFieldNum('chlorineStrength');
+                    const basis = prod.density ? (document.getElementById('chlorineBasis').value === 'ww' ? ' w/w' : ' w/v') : '';
+                    const fmt  = v => v === null ? '-' : v.toLocaleString(undefined, {maximumFractionDigits: 2});
+                    const dose = fmt(hgChlorineLast.dose);
+                    const results = [
+                        { label: 'Dose',                value: dose + ' mg/L (demand + residual)' },
+                        { label: 'Daily Requirement',   value: day + ' Kg/Day' },
+                        { label: 'Monthly Requirement', value: mth + ' Kg/Month' }
+                    ];
+                    if (prod.density) results.push({ label: 'Volume', value: fmt(hgChlorineLast.litres) + ' L/day · ' + fmt(hgChlorineLast.litres === null ? null : hgChlorineLast.litres * 30) + ' L/month' });
                     return {
                         inputs: [
-                            { label: 'Plant Size',      value: mld + ' MLD' },
-                            { label: 'Target Chlorine', value: ppm + ' ppm' },
-                            { label: 'Product',         value: prod.name + ', ' + pct + ' %' }
+                            { label: 'Plant Size',             value: mld + ' MLD' },
+                            { label: 'Chlorine demand',        value: dem + ' mg/L' },
+                            { label: 'Free chlorine residual', value: ppm + ' mg/L' },
+                            { label: 'Product',                value: prod.name + ', ' + pct + ' %' + basis }
                         ],
-                        results: [
-                            { label: 'Daily Requirement',   value: day + ' Kg/Day' },
-                            { label: 'Monthly Requirement', value: mth + ' Kg/Month' }
-                        ],
-                        summary: mld + ' MLD · ' + ppm + ' ppm · ' + prod.short + ' → ' + day + ' Kg/Day'
+                        results: results,
+                        summary: mld + ' MLD · dose ' + dose + ' mg/L · ' + prod.short + ' → ' + day + ' Kg/Day'
                     };
                 }
             },
             clo2: {
                 label: 'Chlorine Dioxide (ClO₂) Dosage',
+                calc: () => hgCalcOk(calculateClO2()),
                 collect: function () {
-                    const mld   = parseFloat(document.getElementById('mldInputClO2').value);
-                    const ppm   = parseFloat(document.getElementById('clo2Ppm').value);
+                    const mld   = hgFieldNum('mldInputClO2');
+                    const dem   = hgFieldNum('clo2Demand');
+                    const ppm   = hgFieldNum('clo2Ppm');
+                    const dose  = dem === '-' || ppm === '-' ? '-' : (+dem + +ppm).toLocaleString(undefined, {maximumFractionDigits: 2});
                     const day   = document.getElementById('clo2Daily').textContent;
                     const mth   = document.getElementById('clo2Monthly').textContent;
-                    const hours = document.getElementById('clo2Hours').value;
-                    const preset = document.getElementById('clo2ChemPreset');
-                    const presetTxt = preset.options[preset.selectedIndex].text;
-                    const naStr = document.getElementById('clo2NaStr').value;
-                    const hclStr = document.getElementById('clo2HclStr').value;
+                    const hours = hgFieldNum('clo2Hours');
+                    const presetTxt = hgSelText('clo2ChemPreset');
+                    const naStr = hgFieldNum('clo2NaStr'), naDen = hgFieldNum('clo2NaDen');
+                    const hclStr = hgFieldNum('clo2HclStr'), hclDen = hgFieldNum('clo2HclDen');
+                    const yieldTxt = hgFieldNum('clo2Yield');
                     const active = document.getElementById('clo2Active').textContent;
                     const aKg = document.getElementById('clo2AkgDay').textContent;
                     const aL  = document.getElementById('clo2ALday').textContent;
@@ -5666,13 +5774,16 @@
                     return {
                         inputs: [
                             { label: 'Plant Size',      value: mld + ' MLD' },
-                            { label: 'Target ClO2',     value: ppm + ' ppm' },
+                            { label: 'ClO₂ demand',     value: dem + ' mg/L' },
+                            { label: 'ClO₂ residual',   value: ppm + ' mg/L' },
                             { label: 'Operating Hours', value: hours + ' h/day' },
                             { label: 'Feed System',     value: presetTxt },
-                            { label: 'NaClO₂ Strength', value: naStr + ' %' },
-                            { label: 'HCl Strength',    value: hclStr + ' %' }
+                            { label: 'NaClO₂ Strength', value: naStr + ' % · ' + naDen + ' kg/L' },
+                            { label: 'HCl Strength',    value: hclStr + ' % · ' + hclDen + ' kg/L' },
+                            { label: 'ClO₂ yield',      value: yieldTxt + ' %' }
                         ],
                         results: [
+                            { label: 'Dose',                   value: dose + ' mg/L (demand + residual)' },
                             { label: 'Daily Requirement',      value: day + ' Kg/Day' },
                             { label: 'Monthly Requirement',    value: mth + ' Kg/Month' },
                             { label: 'Active ClO₂ Generated',  value: active + ' kg/day' },
@@ -5681,49 +5792,53 @@
                             { label: 'Chem B HCl Use',         value: bKg + ' kg/day · ' + bL + ' L/day' },
                             { label: 'Chem B Pump',            value: bLh + ' L/h · ' + bMl + ' mL/min' }
                         ],
-                        summary: mld + ' MLD · ' + ppm + ' ppm → ' + day + ' Kg/Day · NaClO₂ ' + aL + ' L/day, HCl ' + bL + ' L/day'
+                        summary: mld + ' MLD · dose ' + dose + ' mg/L → ' + day + ' Kg/Day · NaClO₂ ' + aL + ' L/day, HCl ' + bL + ' L/day'
                     };
                 }
             },
             coagulants: {
                 label: 'Coagulant Dosage',
+                calc: () => hgCalcOk(calculateCoagulants()),
                 collect: function () {
-                    const mld      = parseFloat(document.getElementById('mldInputCoag').value);
-                    const dose     = parseFloat(document.getElementById('coagDosage').value);
-                    const hours    = parseFloat(document.getElementById('coagHours').value);
-                    const strength = parseFloat(document.getElementById('coagStrength').value);
-                    const density  = parseFloat(document.getElementById('coagDensity').value);
+                    const mld      = hgFieldNum('mldInputCoag');
+                    const dose     = hgFieldNum('coagDosage');
+                    const basis    = document.getElementById('coagBasis').value === 'product' ? 'product as supplied' : 'active ingredient';
+                    const hours    = hgFieldNum('coagHours');
+                    const strength = hgFieldNum('coagStrength');
+                    const density  = hgFieldNum('coagDensity');
                     const day      = document.getElementById('coagDaily').textContent;
                     const mth      = document.getElementById('coagMonthly').textContent;
                     const lh       = document.getElementById('coagPumpLh').textContent;
                     const mlmin    = document.getElementById('coagPumpMlmin').textContent;
+                    const act      = hgCoagLast.activeKgDay === null ? '-' : hgCoagLast.activeKgDay.toLocaleString(undefined, { maximumFractionDigits: 2 });
                     return {
                         inputs: [
                             { label: 'Plant Size',          value: mld + ' MLD' },
-                            { label: 'Target Dosage',       value: dose + ' mg/L' },
+                            { label: 'Dose',                value: dose + ' mg/L of ' + basis },
                             { label: 'Operating Hours/Day', value: hours + ' h' },
-                            { label: 'Product Strength',    value: strength + ' %' },
+                            { label: 'Product Strength',    value: strength + ' % active' },
                             { label: 'Product Density',     value: density + ' kg/L' }
                         ],
                         results: [
-                            { label: 'Daily Requirement',   value: day + ' Kg/Day (active)' },
-                            { label: 'Monthly Requirement', value: mth + ' Kg/Month (active)' },
+                            { label: 'Daily Requirement',   value: day + ' Kg/Day of product as supplied' },
+                            { label: 'Monthly Requirement', value: mth + ' Kg/Month of product as supplied' },
+                            { label: 'Active Ingredient',   value: act + ' Kg/Day' },
                             { label: 'Pump Flow Rate',      value: lh + ' L/h' },
                             { label: 'Calibration Target',  value: mlmin + ' mL/min' }
                         ],
-                        summary: mld + ' MLD · ' + dose + ' mg/L · ' + hours + ' h → ' + lh + ' L/h'
+                        summary: mld + ' MLD · ' + dose + ' mg/L of ' + basis + ' · ' + hours + ' h → ' + lh + ' L/h'
                     };
                 }
             },
             clo2skid: {
                 label: 'ClO₂ Dosing Skid Sizing',
+                calc: () => hgCalcOk(calculateClO2Skid()),
                 collect: function () {
-                    const appSel = document.getElementById('skidApp');
-                    const appTxt = appSel.options[appSel.selectedIndex].textContent;
-                    const dose   = parseFloat(document.getElementById('skidDose').value);
-                    const flow   = parseFloat(document.getElementById('skidFlow').value);
-                    const hours  = parseFloat(document.getElementById('skidHours').value);
-                    const stock  = parseFloat(document.getElementById('skidStock').value);
+                    const appTxt = hgSelText('skidApp');
+                    const dose   = hgFieldNum('skidDose');
+                    const flow   = hgFieldNum('skidFlow');
+                    const hours  = hgFieldNum('skidHours');
+                    const stock  = hgFieldNum('skidStock');
                     const lh     = document.getElementById('skidLh').textContent;
                     const lday   = document.getElementById('skidLday').textContent;
                     const lweek  = document.getElementById('skidLweek').textContent;
@@ -5754,12 +5869,13 @@
             },
             waterindex: {
                 label: 'LSI / RSI Water Balance',
+                calc: () => hgCalcOk(calculateWaterIndex()),
                 collect: function () {
-                    const pH   = parseFloat(document.getElementById('wiPh').value);
-                    const tC   = parseFloat(document.getElementById('wiTemp').value);
-                    const tds  = parseFloat(document.getElementById('wiTds').value);
-                    const ca   = parseFloat(document.getElementById('wiCa').value);
-                    const alk  = parseFloat(document.getElementById('wiAlk').value);
+                    const pH   = hgFieldNum('wiPh');
+                    const tC   = hgFieldNum('wiTemp');
+                    const tds  = hgFieldNum('wiTds');
+                    const ca   = hgFieldNum('wiCa');
+                    const alk  = hgFieldNum('wiAlk');
                     const phs  = document.getElementById('wiPhs').textContent;
                     const lsi  = document.getElementById('wiLsi').textContent;
                     const rsi  = document.getElementById('wiRsi').textContent;
@@ -5817,6 +5933,7 @@
             },
             rocalc: {
                 label: 'RO Performance',
+                calc: () => calcRO(),
                 collect: function () {
                     return {
                         inputs: [
@@ -5840,6 +5957,7 @@
             },
             removalcalc: {
                 label: 'BOD / COD / TSS Removal',
+                calc: () => calcRemoval(),
                 collect: function () {
                     return {
                         inputs: [
@@ -5848,7 +5966,9 @@
                             { label: 'COD in',  value: (document.getElementById('rm_codIn').value || '-') + ' mg/L' },
                             { label: 'COD out', value: (document.getElementById('rm_codOut').value|| '-') + ' mg/L' },
                             { label: 'TSS in',  value: (document.getElementById('rm_tssIn').value || '-') + ' mg/L' },
-                            { label: 'TSS out', value: (document.getElementById('rm_tssOut').value|| '-') + ' mg/L' }
+                            { label: 'TSS out', value: (document.getElementById('rm_tssOut').value|| '-') + ' mg/L' },
+                            { label: 'Effluent pH', value: document.getElementById('rm_phOut').value || '-' },
+                            { label: 'Standard', value: document.getElementById('rm_std').value === 'none' ? 'None' : hgSelText('rm_std') }
                         ],
                         results: [
                             { label: 'BOD removal', value: document.getElementById('rm_bodEff').textContent },
@@ -5862,6 +5982,7 @@
             },
             fmcalc: {
                 label: 'Activated Sludge F:M · SVI',
+                calc: () => calcFM(),
                 collect: function () {
                     return {
                         inputs: [
@@ -5883,6 +6004,7 @@
             },
             srtcalc: {
                 label: 'Sludge Age / SRT',
+                calc: () => calcSRT(),
                 collect: function () {
                     return {
                         inputs: [
@@ -5914,12 +6036,14 @@
             }
         }
 
+        // false when the phone's storage refused it (full): the caller says so, rather than "saved"
         function writeHistory(entries) {
             try {
                 localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, HISTORY_MAX)));
+                return true;
             } catch (e) {
                 console.warn('History write failed:', e);
-                showToast('Unable to save — storage full');
+                return false;
             }
         }
 
@@ -5927,6 +6051,7 @@
             if (hgGuestAsk('save')) return;   // a guest: saving needs an account
             const meta = CALC_META[type];
             if (!meta) return;
+            if (meta.calc && !meta.calc()) return;   // worked out again from the form as it is now (it said what is missing)
             const snapshot = meta.collect();
             const entry = {
                 id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -5939,7 +6064,10 @@
             };
             const list = loadHistory();
             list.unshift(entry);
-            writeHistory(list);
+            if (!writeHistory(list)) {
+                showToast('⚠ NOT SAVED: this phone’s storage is full. ' + hgFreeSpaceHint(), 7000);
+                return;
+            }
 
             // Briefly reflect the save on the button that was tapped (its label comes back with its icon)
             if (btn && !btn.classList.contains('saved')) {
@@ -6149,7 +6277,7 @@
 
         function deleteHistoryEntry(id, closeDetail) {
             const list = loadHistory().filter(e => e.id !== id);
-            writeHistory(list);
+            if (!writeHistory(list)) { showToast('That entry couldn’t be deleted: the phone refused the change. Try again.'); return; }
             renderHistoryList();
             if (closeDetail) closeWindow('historydetail');
             showToast('Entry deleted');
@@ -6167,6 +6295,7 @@
         function buildPdfSnapshot(type) {
             const meta = CALC_META[type];
             if (!meta) return null;
+            if (meta.calc && !meta.calc()) return null;   // worked out again from the form as it is now (it said what is missing)
             const snap = meta.collect();
             return {
                 label: meta.label,
@@ -6191,7 +6320,7 @@
 
         function generatePdf(entry) {
             if (!(window.jspdf && window.jspdf.jsPDF)) {
-                showToast('PDF engine still loading, try again in a moment');
+                showToast(HG_PDF_MISSING, 6000);
                 return;
             }
             const { jsPDF } = window.jspdf;
@@ -6322,11 +6451,14 @@
              that need a back-end (chat, Odoo, client portal).
            ========================================================= */
 
+        // Where to make room when this phone's storage is full. With the cloud, reports already safely in it can be
+        // taken off the phone (srFreeUpSpace); without it, only by removing things.
+        function hgFreeSpaceHint() { return window.HG_AUTH && window.HG_AUTH.configured ? 'To make room: Service Report → View Saved → Free up space.' : 'Remove some photos or old items.'; }
         const LS = {
             get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
             // Nothing is written while sign-out / a user or organisation switch is clearing this phone
             // (a late write, e.g. a cloud pull landing, would otherwise survive into the next session).
-            set: (k, v) => { if (window.__hgTenantFrozen) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { showToast('Storage full — could not save. Remove some photos or old items.'); return false; } },
+            set: (k, v) => { if (window.__hgTenantFrozen) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { showToast('Storage full — not saved. ' + hgFreeSpaceHint(), 6000); return false; } },
             // false = not saved (LS.set has said why): the caller must not say "Saved"
             push: (k, item, cap) => { const list = LS.get(k, []); list.unshift(item); return LS.set(k, cap ? list.slice(0, cap) : list); }
         };
@@ -6344,27 +6476,31 @@
            window.HG_CT.lastReading(). The old imperial rule-of-thumb evap calc was removed. */
 
         /* ---------- RO performance ---------- */
+        // Returns false (and says why) when the figures can't give a result. Save and PDF call it again first.
         function calcRO() {
-            const feed = +document.getElementById('ro_feed').value || 0;
-            const perm = +document.getElementById('ro_perm').value || 0;
-            const ft   = +document.getElementById('ro_feedTds').value || 0;
-            const pt   = +document.getElementById('ro_permTds').value || 0;
-            const temp = +document.getElementById('ro_temp').value || 25;
-            const rec  = feed > 0 ? (perm / feed) * 100 : 0;
-            const ptIn = document.getElementById('ro_permTds').value !== '';   // blank isn't 0: no rejection to give
-            const rej  = ft > 0 && ptIn ? (1 - pt / ft) * 100 : null;
-            const conc = Math.max(0, feed - perm);
+            const feed = hgCalcVal('ro_feed'), perm = hgCalcVal('ro_perm');
+            const ft   = hgCalcVal('ro_feedTds'), pt = hgCalcVal('ro_permTds');   // blank isn't 0: no rejection to give
+            const temp = hgCalcVal('ro_temp');                                     // blank: no normalised flow (0 °C is 0 °C)
+            const bad = m => { showToast(m); document.getElementById('ro_results').style.display = 'none'; return false; };
+            if (!(feed > 0)) return bad('Enter the feed flow');
+            if (perm === null || perm < 0) return bad('Enter the permeate flow');
+            if (perm > feed) return bad('The permeate flow can’t be more than the feed flow');
+            if ((ft !== null && ft < 0) || (pt !== null && pt < 0)) return bad('A TDS can’t be below 0');
+            if (temp !== null && !(temp >= 0 && temp <= 50)) return bad('Enter a feed temperature from 0 to 50 °C, or leave it blank');
+            const rec  = (perm / feed) * 100;
+            const rej  = ft > 0 && pt !== null ? (1 - pt / ft) * 100 : null;
+            const conc = feed - perm;
             // Concentrate TDS via mass balance:  Cf·Qf = Cp·Qp + Cc·Qc
-            const concTds = conc > 0 ? (ft * feed - pt * perm) / conc : 0;
+            const concTds = conc > 0 && ft > 0 && pt !== null ? (ft * feed - pt * perm) / conc : null;
             // Temperature-correction factor (FilmTec): TCF = 1.03^(25-T)
-            const tcf   = Math.pow(1.03, 25 - temp);
-            const norm  = perm * tcf;
+            const norm  = temp === null ? null : perm * Math.pow(1.03, 25 - temp);
             document.getElementById('ro_rec').textContent     = rec.toFixed(1);
             document.getElementById('ro_rej').textContent     = rej === null ? '—' : rej.toFixed(2);
             document.getElementById('ro_conc').textContent    = conc.toFixed(2);
-            document.getElementById('ro_concTds').textContent = ptIn && ft > 0 ? concTds.toFixed(0) : '—';
-            document.getElementById('ro_norm').textContent    = norm.toFixed(2);
+            document.getElementById('ro_concTds').textContent = concTds === null ? '—' : concTds.toFixed(0);
+            document.getElementById('ro_norm').textContent    = norm === null ? '—' : norm.toFixed(2);
             document.getElementById('ro_results').style.display = 'block';
+            return true;
         }
 
         /* ---------- Converters ---------- */
@@ -6436,15 +6572,22 @@
         }
 
         /* ---------- Removal / compliance ---------- */
+        // Returns false (and says why) when there is nothing to work out. Save and PDF call it again first.
         function calcRemoval() {
             // A field left blank is "not measured", never 0
             const val = id => { const t = document.getElementById(id).value.trim(); return t === '' || !isFinite(+t) || +t < 0 ? null : +t; };
             const eff = (i, o) => { const a = val(i), b = val(o); return a > 0 && b !== null ? (((a - b) / a) * 100).toFixed(1) + ' %' : '—'; };
-            document.getElementById('rm_bodEff').textContent = eff('rm_bodIn', 'rm_bodOut');
-            document.getElementById('rm_codEff').textContent = eff('rm_codIn', 'rm_codOut');
-            document.getElementById('rm_tssEff').textContent = eff('rm_tssIn', 'rm_tssOut');
-            // Compliance
+            const effs = [eff('rm_bodIn', 'rm_bodOut'), eff('rm_codIn', 'rm_codOut'), eff('rm_tssIn', 'rm_tssOut')];
             const std = document.getElementById('rm_std').value;
+            if (effs.every(e => e === '—') && std === 'none') {
+                showToast('Enter an influent and an effluent figure, or choose a standard to check');
+                document.getElementById('rm_results').style.display = 'none';
+                return false;
+            }
+            document.getElementById('rm_bodEff').textContent = effs[0];
+            document.getElementById('rm_codEff').textContent = effs[1];
+            document.getElementById('rm_tssEff').textContent = effs[2];
+            // Compliance
             const limits = {
                 ga_general: { COD: 75,  TSS: 25, pH: [5.5,9.5], label: 'SA GA (general)' },
                 ga_special: { COD: 30,  TSS: 10, pH: [5.5,7.5], label: 'SA GA (special)' }
@@ -6464,35 +6607,51 @@
             }
             document.getElementById('rm_comp').textContent = comp;
             document.getElementById('rm_results').style.display = 'block';
+            return true;
         }
 
         /* ---------- F:M / MLSS / SVI ---------- */
+        // Each result only from the figures it needs (a blank one is "not measured", never 0), and the comment only on
+        // results there are. Returns false (and says why) when there is none. Save and PDF call it again first.
         function calcFM() {
-            const num = id => +document.getElementById(id).value || 0;
-            const Q = num('fm_q'), S = num('fm_s'), V = num('fm_v'), M = num('fm_mlss'), SV = num('fm_sv');
-            const fm = (V > 0 && M > 0) ? (Q * S) / (V * M) : 0;
-            const load = V > 0 ? (Q * S) / 1000 / V : 0;
-            const svi = M > 0 ? (SV * 1000) / M : 0;
-            document.getElementById('fm_ratio').textContent = fm.toFixed(3);
-            document.getElementById('fm_load').textContent  = load.toFixed(3);
-            document.getElementById('fm_svi').textContent   = svi.toFixed(0);
-            let comment = '';
-            if (fm < 0.05) comment = 'Under-loaded (extended aeration)';
-            else if (fm < 0.15) comment = 'Extended aeration range';
-            else if (fm < 0.4)  comment = 'Conventional activated sludge';
-            else comment = 'High-rate (check oxygen)';
-            if (svi > 150) comment += ' · Bulking (SVI > 150)';
-            else if (svi < 80) comment += ' · Compact sludge';
-            document.getElementById('fm_int').textContent = comment;
+            const val = id => { const t = document.getElementById(id).value.trim(); return t === '' || !isFinite(+t) || +t < 0 ? null : +t; };
+            const Q = val('fm_q'), S = val('fm_s'), V = val('fm_v'), M = val('fm_mlss'), SV = val('fm_sv');
+            const bad = m => { showToast(m); document.getElementById('fm_results').style.display = 'none'; return false; };
+            const load = Q !== null && S !== null && V > 0 ? (Q * S) / 1000 / V : null;
+            const fm   = load !== null && M > 0 ? (Q * S) / (V * M) : null;
+            const svi  = SV !== null && M > 0 ? (SV * 1000) / M : null;
+            if (load === null && svi === null) return bad('Enter Q, S₀, V and the MLSS for the F:M ratio, or the settled volume and the MLSS for the SVI');
+            if (SV !== null && SV > 1000) return bad('The settled sludge volume can’t be more than 1000 mL/L');
+            document.getElementById('fm_ratio').textContent = fm === null ? '—' : fm.toFixed(3);
+            document.getElementById('fm_load').textContent  = load === null ? '—' : load.toFixed(3);
+            document.getElementById('fm_svi').textContent   = svi === null ? '—' : svi.toFixed(0);
+            const comment = [];
+            if (fm !== null) {
+                if (fm < 0.05) comment.push('Under-loaded (extended aeration)');
+                else if (fm < 0.15) comment.push('Extended aeration range');
+                else if (fm < 0.4)  comment.push('Conventional activated sludge');
+                else comment.push('High-rate (check oxygen)');
+            }
+            if (svi !== null) {
+                if (svi > 150) comment.push('Bulking (SVI > 150)');
+                else if (svi < 80) comment.push('Compact sludge');
+            }
+            document.getElementById('fm_int').textContent = comment.join(' · ') || '—';
             document.getElementById('fm_results').style.display = 'block';
+            return true;
         }
 
         /* ---------- Sludge age / SRT ---------- */
+        // Returns false (and says why) when the figures can't give a result. Save and PDF call it again first.
         function calcSRT() {
-            const num = id => +document.getElementById(id).value || 0;
-            const V = num('srt_v'), X = num('srt_x'), Qw = num('srt_qw'), Xw = num('srt_xw'), Qe = num('srt_qe'), Xe = num('srt_xe');
+            const val = id => { const t = document.getElementById(id).value.trim(); return t === '' || !isFinite(+t) || +t < 0 ? null : +t; };
+            const V = val('srt_v'), X = val('srt_x'), Qw = val('srt_qw'), Xw = val('srt_xw'), Qe = val('srt_qe'), Xe = val('srt_xe');
+            const bad = m => { showToast(m); document.getElementById('srt_results').style.display = 'none'; return false; };
+            if (!(V > 0) || !(X > 0)) return bad('Enter the aeration volume and the MLSS');
+            if (Qw === null || Xw === null || Qe === null || Xe === null) return bad('Enter the wasted and the effluent flows and solids (0 where there are none)');
             const denom = (Qw * Xw) + (Qe * Xe);
-            const srt = denom > 0 ? (V * X) / denom : 0;
+            if (!(denom > 0)) return bad('On these figures no solids leave the tank: enter the wasted sludge flow and its solids');
+            const srt = (V * X) / denom;
             document.getElementById('srt_out').textContent = srt.toFixed(1);
             let msg = '';
             if (srt < 3) msg = 'Young sludge — BOD removal only';
@@ -6501,6 +6660,7 @@
             else msg = 'Extended aeration / bio-P';
             document.getElementById('srt_int').textContent = msg;
             document.getElementById('srt_results').style.display = 'block';
+            return true;
         }
 
         /* ---------- Polymer jar-test log ---------- */
@@ -6563,6 +6723,7 @@
         // writes regardless — this is the on-screen half of "view but not edit".
         function applySrReadOnly(ro) {
             sr_readOnly = !!ro; srEnsureRoStyle();
+            srFullNote(false); _srUnkept = null;   // (called as each report is put in the form: the last one's "storage full" note goes with it)
             const form = document.getElementById('sr_form'); if (!form) return;
             form.classList.toggle('sr-ro', sr_readOnly);
             let banner = document.getElementById('sr_ro_banner');
@@ -6600,9 +6761,23 @@
             if (r.tech) LS.set('hadron_sr_lasttech', r.tech);
             srRememberProducts(r.dosing); srRememberInstruments(r.instruments);
             const saved = srLocalSave(r);
-            showToast(saved ? 'Report submitted & locked' : (window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : '⚠ Device storage full — submitted to cloud; keeping a recovery draft.'));
             srCloudPushReport(r);
-            if (saved) srClearDraft();   // keep the recovery draft if the device save failed
+            if (!saved) {
+                // Not kept on this phone (storage full, or signing out): the sending can still fail, so the form stays open
+                // with the report in it and the recovery draft stays. The message says where it is, as Save's does.
+                if (window.__hgTenantFrozen) { showToast('Signing out — this report wasn’t saved on this phone.'); return; }
+                // It is submitted (and on its way to the cloud as submitted), so it can't be changed now: the form shows it
+                // read-only. It is kept on this phone once there is room (Free up space, or the note's Keep on this phone):
+                // this same report, so this phone's copy and the cloud's stay the same. (Saved again from an open form, it
+                // would differ, and the cloud refuses a change to a submitted report.)
+                applySrReadOnly(true);
+                _srUnkept = r;
+                srFullNote(true, true);
+                showToast(srFullMsg(r.id, true), 9000);
+                return;
+            }
+            showToast('Report submitted & locked');
+            srClearDraft();
             listServiceReports();
         }
         let sr_sigCtx = null, sr_drawing = false, sr_sigHasStrokes = false, sr_signedAt = null;
@@ -6803,7 +6978,7 @@
                 site = { id: uid(), customerId: custId, name: siteName, samplePoints: points, equipment: [], status: 'active', createdAt: new Date().toISOString() };
                 list.push(site);
             }
-            LS.set('hadron_sites', list);
+            if (!LS.set('hadron_sites', list)) return;   // not kept on this phone (LS.set has said why): not "saved", and not sent
             hgSitesPush(site);
             // Re-point the dropdown at the now-registered site without disturbing the
             // open report (preserve the contact line; hide the manual field).
@@ -7082,7 +7257,9 @@
                 // columns (0020), not payload fields: those unpack every report's whole payload, photos included, on each load.
                 const COLS = 'id, site, customer_name, technician, report_date, status, updated_at';
                 const sel = (cols) => sb.from('service_reports').select(cols).order('report_date', { ascending: false });
-                let res = await sel(COLS + ', report_no, amends_id, deleted_at');
+                // + saved_at, each cloud copy's save time (migration 0028), for "newer on cloud"
+                let res = await sel(COLS + ', report_no, amends_id, deleted_at, saved_at');
+                if (res.error && res.status === 400) res = await sel(COLS + ', report_no, amends_id, deleted_at');   // before migration 0028
                 if (res.error && res.status === 400) res = await sel(COLS);   // refused: before migration 0020 (no such columns)
                 const { data, error } = res;
                 if (!error && Array.isArray(data)) {
@@ -7115,6 +7292,83 @@
         }
         // A change saved on this phone is still waiting in the sync queue (not in the cloud yet).
         function srPendingHere(id) { try { return !!(window.HG_DB && window.HG_DB._pendingKeys && window.HG_DB._pendingKeys().has('service_reports:' + id)); } catch (_) { return false; } }
+        // Every report with a change still waiting to be sent, as 'service_reports:<id>' (one read of the queue, for a list)
+        function srPendingSet() { try { return (window.HG_DB && window.HG_DB._pendingKeys && window.HG_DB._pendingKeys()) || new Set(); } catch (_) { return new Set(); } }
+
+        // ── Free up space ──
+        // Photos fill a phone's storage. This takes this phone's copies of SUBMITTED reports off it once the cloud is
+        // known to hold each exactly as saved here (same save time, submitted, not removed); they still open, export and
+        // share from the cloud with a connection. Never touched: drafts, a report with a change still waiting to be sent
+        // or one the server refused, one the cloud can't confirm, an amendment or a report that has one (offline, their
+        // numbering counts this phone's reports), and the latest submitted report of each site (a new visit copies its
+        // tests and carries its open actions and dip-slides forward from it, and its closing stock opens the next PDF).
+        // Nothing is removed without a "yes" to a message saying how many and what stays.
+        let _srFreeing = false;
+        async function srFreeUpSpace() {
+            if (_srFreeing) return;
+            const cloud = !!(window.HG_AUTH && window.HG_AUTH.configured);
+            if (!cloud) { showToast('Remove some photos or old reports to make room.', 5000); return; }
+            if (!hgSignedIn() || !window.HG_SUPA || !window.HG_DB || typeof window.HG_DB._pendingKeys !== 'function' || window.__hgOfflineSession || navigator.onLine === false) {
+                showToast('Free up space needs a connection: the cloud has to confirm it has each report first. Try again when you’re online.', 6000);
+                return;
+            }
+            _srFreeing = true;
+            try {
+                const local = LS.get('hadron_sr', []).filter(r => r && r.id);
+                const submitted = local.filter(r => r.status === 'submitted');
+                if (!submitted.length) { showToast('Nothing to take off this phone: it has no submitted reports. Drafts stay until they’re submitted.', 6000); return; }
+                const t = r => new Date(r.date || r.savedAt || 0).getTime() || 0;
+                const latest = new Map();   // site id → its latest submitted report
+                submitted.forEach(r => { if (!r.siteId) return; const had = latest.get(r.siteId); if (!had || t(r) > t(had) || (t(r) === t(had) && String(r.savedAt || '') > String(had.savedAt || ''))) latest.set(r.siteId, r); });
+                const amended = new Set(local.filter(r => r.amends && typeof r.amends === 'object' && r.amends.id != null).map(r => String(r.amends.id)));
+                const refused = new Set();
+                try { (JSON.parse(localStorage.getItem('hg_sync_deadletter_v1') || '[]') || []).forEach(d => { if (d && d.table === 'service_reports' && d.id != null) refused.add(String(d.id)); }); } catch (_) {}
+                const pending = srPendingSet();
+                const cand = submitted.filter(r => r.savedAt && !pending.has('service_reports:' + r.id) && !(refused.has(String(r.id)) && !r._srReconciled)
+                    && !(r.amends && typeof r.amends === 'object') && !amended.has(String(r.id)) && !(r.siteId && latest.get(r.siteId) === r));
+                if (!cand.length) { showToast('Nothing can be taken off this phone yet: its submitted reports are each site’s latest, or still on their way to the cloud.', 7000); return; }
+                // The cloud's own copy of each: submitted, not removed, and saved at the same moment as this phone's
+                showToast('Checking with the cloud…', 15000);
+                const confirmed = new Map();
+                for (let i = 0; i < cand.length; i += 50) {
+                    const ids = cand.slice(i, i + 50).map(r => r.id);
+                    const sel = cols => window.HG_SUPA.from('service_reports').select(cols).in('id', ids);
+                    let res = await sel('id, status, deleted_at, saved_at:payload->>savedAt');
+                    if (res.error && res.status === 400) res = await sel('id, status, saved_at:payload->>savedAt');   // before migration 0020 (no deleted_at)
+                    if (res.error || !Array.isArray(res.data)) { hideToastIf('Checking with the cloud…'); showToast('Couldn’t check with the cloud, so nothing was taken off this phone. Try again later.', 6000); return; }
+                    res.data.forEach(x => { if (x && x.id != null) confirmed.set(String(x.id), x); });
+                }
+                hideToastIf('Checking with the cloud…');
+                const sure = cand.filter(r => { const x = confirmed.get(String(r.id)); return x && x.status === 'submitted' && !x.deleted_at && x.saved_at === r.savedAt; });
+                if (!sure.length) { showToast('Nothing can be taken off this phone yet: the cloud doesn’t yet have these reports as they are here.', 7000); return; }
+                const size = sure.reduce((n, r) => { try { return n + JSON.stringify(r).length; } catch (_) { return n; } }, 0);
+                const mb = Math.max(0.1, Math.round(size / 1e5) / 10);
+                const n = sure.length, one = n === 1;
+                if (!confirm('Free up space on this phone?\n\n' +
+                    'This takes this phone’s copies of ' + (one ? '1 submitted report' : n + ' submitted reports') + ' off it (about ' + mb + ' MB). ' +
+                    'The cloud has ' + (one ? 'it' : 'each of them') + ' exactly as saved here: ' + (one ? 'it still opens' : 'they still open') + ' from the cloud when you have a connection.\n\n' +
+                    'Staying on this phone: drafts, anything still waiting to be sent, and the latest submitted report of each site.\n\n' +
+                    'Offline, past readings and trends show only the reports still on this phone.')) return;
+                // Taken off only as they are now: one saved again, or with a change queued, meanwhile stays
+                const ids = new Map(sure.map(r => [r.id, r.savedAt]));
+                const pendingNow = srPendingSet();
+                const now = LS.get('hadron_sr', []);
+                const keep = now.filter(r => !(r && ids.has(r.id) && r.status === 'submitted' && r.savedAt === ids.get(r.id) && !pendingNow.has('service_reports:' + r.id)));
+                const gone = now.length - keep.length;
+                if (!gone) { showToast('Nothing was taken off: those reports changed meanwhile.'); return; }
+                if (!LS.set('hadron_sr', keep)) return;   // (LS.set has said why)
+                // the report on screen can be kept again: a submitted one that wasn't, or the draft of the one being written
+                const formOpen = document.getElementById('sr_form') && document.getElementById('sr_form').style.display !== 'none';
+                const keptUnkept = formOpen && srKeepUnkept(true);
+                if (!keptUnkept && _srDirty) srAutosaveDraft();
+                showToast('Done: ' + (gone === 1 ? '1 report' : gone + ' reports') + ' taken off this phone (about ' + mb + ' MB). ' + (gone === 1 ? 'It stays' : 'They stay') + ' in the cloud.' +
+                    (keptUnkept ? ' The submitted report on screen is now kept on this phone.' : formOpen && !sr_readOnly ? ' Now save the report.' : ''), 7000);
+                const listEl = document.getElementById('sr_list');
+                if (listEl && listEl.style.display !== 'none') srCloudList().then(() => srRenderReportList(srMergedReports()));
+            } catch (e) {
+                showToast('Couldn’t free up space: ' + ((e && e.message) || 'something went wrong') + '. Nothing was taken off this phone.', 6000);
+            } finally { _srFreeing = false; }
+        }
         // Submitted in the cloud (on another phone) and not on this one: a status, no clocks compared. Not for an owner
         // whose own later change is still queued here ("Carry on with my changes" saved offline: sending it unlocks the
         // report); an operator's queued change to it will be refused (0012), so for them the submitted copy stands.
@@ -7123,13 +7377,20 @@
             return !!(r && meta && meta.status === 'submitted' && (r.status || 'draft') !== 'submitted');
         }
         // The cloud's copy of a report is the one to show, edit or export instead of this phone's: it was submitted (on
-        // another phone) and this one wasn't (a status, no clocks compared), or, as before, its update time is later than
-        // this phone's save time, unless a change made here is still waiting to be sent.
+        // another phone) and this one wasn't (a status, no clocks compared), or it is a later save (srCloudLater).
         function srCloudFresher(r, meta) {
             if (!r || !meta) return false;
-            if (srCloudSubmittedElsewhere(r, meta)) return true;
-            if (srPendingHere(r.id)) return false;   // a change made here hasn't reached the cloud: this copy is the newest
-            return !!(meta.updated_at && r.savedAt && new Date(meta.updated_at) > new Date(r.savedAt));
+            return srCloudSubmittedElsewhere(r, meta) || srCloudLater(r, meta);
+        }
+        // Another device saved this report after this phone did. With migration 0028 the list has each cloud copy's save
+        // time (saved_at, the payload's savedAt): a different one, with nothing from here still waiting to be sent, is a
+        // save that reached the cloud after this phone's. (Not by updated_at: the server stamps that when a save arrives,
+        // so this phone's own synced reports all looked newer on the cloud.) Before 0028, the update time, as before.
+        function srCloudLater(r, meta, pending) {   // pending: srPendingSet(), when a list has read it already
+            if (!r || !meta || !r.savedAt) return false;
+            if (pending ? pending.has('service_reports:' + r.id) : srPendingHere(r.id)) return false;   // a change made here hasn't reached the cloud: this copy is the newest
+            if (Object.prototype.hasOwnProperty.call(meta, 'saved_at')) return !!meta.saved_at && meta.saved_at !== r.savedAt;
+            return !!(meta.updated_at && new Date(meta.updated_at) > new Date(r.savedAt));
         }
         function srMergedReports() {
             const byId = Object.create(null);   // by report id, with no inherited names: a crafted "__proto__" id stays listed
@@ -7161,17 +7422,29 @@
             // Object.prototype has ("toString", "constructor": any member can write a report row) can't break the list
             const amendedBy = new Map();
             list.forEach(x => { const a = x && x.amends; if (a && typeof a === 'object' && a.id) { const k = String(a.id); amendedBy.set(k, (amendedBy.get(k) || []).concat(String(x.reportNo || 'an amendment'))); } });
-            el.innerHTML = !list.length ? '<p style="color:#888;">No saved reports yet.</p>' :
+            // "☁ synced" only when nothing saved here is still waiting to be sent: the cloud may hold an older copy
+            const pending = srPendingSet();
+            const cloudById = new Map(srCloudMeta.filter(m => m && m.id != null).map(m => [String(m.id), m]));   // for "newer on cloud"
+            // How much this phone's reports take, and the way to make room (with the cloud: srFreeUpSpace)
+            let space = '';
+            try {
+                const raw = localStorage.getItem('hadron_sr') || '';
+                if (!_srLocalOnly && raw.length > 2 && list.some(r => r && r._local && r.status === 'submitted'))
+                    space = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:var(--muted);">' +
+                        '<span>Reports kept on this phone: about ' + Math.max(0.1, Math.round(raw.length / 1e5) / 10) + ' MB</span>' +
+                        '<button type="button" class="pdf-calc-btn" onclick="srFreeUpSpace()">Free up space</button></div>';
+            } catch (_) {}
+            el.innerHTML = !list.length ? '<p style="color:#888;">No saved reports yet.</p>' : space +
                 list.map(r => {
                     // Operators may edit their OWN draft (saved on this device, not yet submitted) —
                     // mirrors migration 0012's operator_draft_update policy; RLS is the real backstop.
                     // A submitted report can't be changed by anyone (migration 0020): View, and an amendment corrects it.
                     const canEdit = r.status !== 'submitted' && (canManage || ((_srRole === 'operator' || (!_srRole && !_srLocalOnly)) && r._local));
                     // Another device holds a newer version of a report we also have locally.
-                    const cloudNewer = r._local && (r._cloudSubmitted || (r._cloudUpdatedAt && r.savedAt && new Date(r._cloudUpdatedAt) > new Date(r.savedAt)));
+                    const cloudNewer = r._local && (r._cloudSubmitted || srCloudLater(r, cloudById.get(String(r.id)), pending));
                     return `<div style="border:1px solid #eee;border-radius:6px;padding:10px;margin-bottom:8px;">
                     <strong>${esc(r.site)}</strong> · ${esc(String(r.date || '').replace('T', ' '))}
-                    ${r._cloud ? '<span title="Synced to cloud" style="color:#157b3a;font-size:12px;">☁ synced</span>' : '<span title="On this device only — not yet synced" style="color:#b5852a;font-size:12px;">• local only</span>'}${r.status === 'submitted' ? ' <span title="Submitted — locked to technicians" style="color:#1a3d9e;font-size:12px;">🔒 submitted</span>' : ''}${cloudNewer ? ' <span title="A newer version exists on another device — opening will load it" style="color:#b5852a;font-size:12px;">⟳ newer on cloud</span>' : ''}<br>
+                    ${r._local && pending.has('service_reports:' + r.id) ? '<span title="Saved on this device; the latest change is still waiting to be sent to the cloud" style="color:#b5852a;font-size:12px;">⟳ waiting to send</span>' : r._cloud ? '<span title="Synced to cloud" style="color:#157b3a;font-size:12px;">☁ synced</span>' : '<span title="On this device only — not yet synced" style="color:#b5852a;font-size:12px;">• local only</span>'}${r.status === 'submitted' ? ' <span title="Submitted — locked to technicians" style="color:#1a3d9e;font-size:12px;">🔒 submitted</span>' : ''}${cloudNewer ? ' <span title="A newer version exists on another device — opening will load it" style="color:#b5852a;font-size:12px;">⟳ newer on cloud</span>' : ''}<br>
                     ${r.amends && r.amends.reportNo ? '<div style="font-size:12px;color:var(--warn-ink);font-weight:600;">✎ Amends ' + esc(r.amends.reportNo) + '</div>' : ''}${amendedBy.has(String(r.id)) ? '<div style="font-size:12px;color:var(--muted);">Amended by ' + esc(amendedBy.get(String(r.id)).join(', ')) + '</div>' : ''}
                     <small>${r.tech ? 'Tech: ' + esc(r.tech) : ''}${srSummary(r) ? (r.tech ? ' · ' : '') + esc(srSummary(r)) : ''}</small>
                     <div style="margin-top:6px;">
@@ -7203,18 +7476,28 @@
         // timezone offset (2h in SAST). Shift by the offset so the prefilled visit time is correct.
         function srLocalDtValue() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
         const SR_MAX_PHOTOS = 8;   // cap per report — base64 photos are the main localStorage pressure
+        // A photo taken or picked, ready to keep: read, then scaled down to at most max px on its longer side as a JPEG
+        // (full-size photos fill a phone's storage fast). null when it can't be used: unreadable, or a format this browser
+        // can't show (e.g. HEIC), which would otherwise be kept full-size and never display. Every photo goes through it.
+        const HG_PHOTO_BAD = 'That photo can’t be used. Take a new photo, or choose a JPG or PNG.';
+        async function hgPhotoData(file, max, q) {
+            const full = await new Promise(res => { try { const rd = new FileReader(); rd.onload = e => res(e.target.result); rd.onerror = () => res(null); rd.readAsDataURL(file); } catch (_) { res(null); } });
+            const small = full ? await srThumb(full, max, q) : null;
+            return small && small !== full && srSafeImg(small) ? small : null;   // srThumb gives the original back when it can't decode it
+        }
         async function addServicePhoto(ev) {
             const files = [...ev.target.files]; ev.target.value = '';
             const forReport = sr_reportId;
+            let bad = 0;
             for (const f of files) {
                 if (sr_photos.length >= SR_MAX_PHOTOS) { showToast('Max ' + SR_MAX_PHOTOS + ' photos per report'); break; }
-                const full = await new Promise(r => { const rd = new FileReader(); rd.onload = e => r(e.target.result); rd.readAsDataURL(f); });
-                // Downscale for storage — full-res photos overflow localStorage fast.
-                const small = await srThumb(full, 1000, 0.7);
+                const small = await hgPhotoData(f, 1000, 0.7);
                 if (sr_reportId !== forReport) return;   // another report is open by now
+                if (!small) { bad++; continue; }
                 sr_photos.push({ src: small, ts: new Date().toISOString(), caption: '', pointName: '' });
                 renderSrPhotos();
             }
+            if (bad) showToast(bad === 1 ? HG_PHOTO_BAD : bad + ' of the photos can’t be used. Take new photos, or choose JPGs or PNGs.', 5000);
             srQueueAutosave();
         }
         // Only render a data:image/ URL. Shared reports + incidents can carry a
@@ -7359,9 +7642,12 @@
         // Auto PASS/FAIL vs the SANS limit. null = no numeric spec, or no value yet.
         function srEvalPass(t) {
             if (t.value === '' || t.value == null || isNaN(parseFloat(t.value))) return null;
-            if (t.specMin == null && t.specMax == null) return null;
+            // A minimum of 0 is no limit, as the lab judges it (lims.js): a reading can't be below it, so "≥ 0" alone isn't
+            // a pass, and a reading a little under 0 (an instrument's zero) doesn't fail.
+            const min = t.specMin == null || Number(t.specMin) === 0 ? null : t.specMin;
+            if (min == null && t.specMax == null) return null;
             const v = parseFloat(t.value);
-            if (t.specMin != null && v < t.specMin) return false;
+            if (min != null && v < min) return false;
             if (t.specMax != null && v > t.specMax) return false;
             return true;
         }
@@ -7744,13 +8030,16 @@
         async function srOcrCapture(ev) {
             const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
             if (!f || !sr_ocrTarget) return;
-            const dataUrl = await new Promise(r => { const rd = new FileReader(); rd.onload = e => r(e.target.result); rd.readAsDataURL(f); });
+            // (full size here: the number is read off a crop of it. Only a small copy is kept, in srCropRead.)
+            const dataUrl = await new Promise(r => { try { const rd = new FileReader(); rd.onload = e => r(e.target.result); rd.onerror = () => r(null); rd.readAsDataURL(f); } catch (_) { r(null); } });
+            if (!dataUrl) { showToast(HG_PHOTO_BAD); return; }
             srShowCrop(dataUrl);
         }
         function srShowCrop(dataUrl) {
             const ov = document.getElementById('sr_crop_overlay'); ov.style.display = 'flex';
             hgArmBack();   // Back cancels the crop first (see the Back button guard)
             const img = new Image();
+            img.onerror = () => { srCropCancel(); showToast(HG_PHOTO_BAD); };   // e.g. HEIC: nothing to frame
             img.onload = () => {
                 sr_cropImg = img;
                 const stage = document.getElementById('sr_crop_stage');
@@ -7818,7 +8107,8 @@
             const proc = cv.toDataURL('image/png');
             const full = sr_cropImg.src;
             srCropCancel();
-            t.photo = await srThumb(full); srRenderPoints();   // keep the full photo as evidence
+            const kept = await srThumb(full);   // a small copy (640 px) as evidence: never the full-size photo
+            t.photo = kept !== full && srSafeImg(kept) ? kept : ''; srRenderPoints();
             showToast('Reading…');
             try {
                 const w = await srGetWorker();
@@ -8145,12 +8435,53 @@
                 if (!srDraftHasContent(r)) { localStorage.removeItem(SR_DRAFT_KEY); return; }
                 r._draftAt = _srEditedAt || new Date().toISOString();
                 localStorage.setItem(SR_DRAFT_KEY, JSON.stringify(r));
-            } catch (_) { /* quota / serialise failure — best-effort, never block the form */ }
+                srFullNote(false);   // kept on the phone (again)
+            } catch (e) {
+                // Storage full: said once, in the form. Anything else (serialising): best-effort, never block the form.
+                if (srIsQuotaError(e)) srFullNote(true);
+            }
+        }
+        // ── This phone's storage is full ──
+        // Said once, in the form, while the report in it can't be kept on this phone (its draft, or a Save): a note at the
+        // top of the form with the way to make room, and one toast the first time; not again at every keystroke. The note
+        // goes once the report is kept, or another report is put in the form.
+        let _srUnkept = null;   // a report submitted while this phone's storage was full: not kept on the phone yet
+        function srIsQuotaError(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
+        function srFullNote(show, quiet) {
+            let b = document.getElementById('sr_full_note');
+            if (!show) { if (b) b.remove(); return; }
+            const form = document.getElementById('sr_form');
+            if (!form || (b && b.dataset.report === String(sr_reportId))) return;   // already said for this report
+            if (!b) {
+                b = document.createElement('div'); b.id = 'sr_full_note'; b.setAttribute('role', 'alert');
+                b.style.cssText = 'background:rgba(245,166,35,.12);color:var(--text);border:1px solid var(--warning,#F5A623);border-radius:10px;padding:11px 13px;margin-bottom:14px;font-size:13px;font-weight:500;';
+                form.insertBefore(b, form.firstChild);
+            }
+            b.dataset.report = String(sr_reportId);
+            const cloud = !!(window.HG_AUTH && window.HG_AUTH.configured);
+            const free = cloud ? 'Free up space takes this phone’s copies of reports already safely in the cloud off it (it needs a connection).' : 'Remove some photos or old reports to make room.';
+            const freeBtn = cloud ? '<button type="button" class="pdf-calc-btn" onclick="srFreeUpSpace()">Free up space</button>' : '';
+            b.innerHTML = _srUnkept && _srUnkept.id === sr_reportId
+                ? '⚠ <b>This phone’s storage is full.</b> This submitted report isn’t kept on it: until the cloud has it, it is only in the open app. ' + free + ' Once there’s room, tap Keep on this phone.' +
+                  '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">' + freeBtn + '<button type="button" class="pdf-calc-btn" onclick="srKeepUnkept()">Keep on this phone</button></div>'
+                : '⚠ <b>This phone’s storage is full.</b> This report can’t be kept on it, so if the app closes, changes not yet sent to the cloud are lost. ' + free +
+                  (freeBtn ? '<div style="margin-top:8px;">' + freeBtn + '</div>' : '');
+            if (!quiet) showToast('⚠ This phone’s storage is full: this report isn’t being kept on it. See the note at the top of the form.', 6000);
+        }
+        // The submitted report on screen, kept on this phone now that there is room (the note's button, and Free up space).
+        // False when it still doesn't fit (LS.set has said so) or another report is in the form.
+        function srKeepUnkept(quiet) {
+            const r = _srUnkept;
+            if (!r || r.id !== sr_reportId) return false;
+            if (!srLocalSave(r)) return false;
+            _srUnkept = null; srClearDraft();   // kept: the recovery draft and the note go
+            if (!quiet) showToast('Done: the submitted report is kept on this phone.');
+            return true;
         }
         function srQueueAutosave() { _srDirty = true; _srEditedAt = new Date().toISOString(); if (_srDraftTimer) clearTimeout(_srDraftTimer); _srDraftTimer = setTimeout(srAutosaveDraft, 1200); }
         function srFlushDraft() { if (_srDraftTimer) { clearTimeout(_srDraftTimer); _srDraftTimer = null; srAutosaveDraft(); } }
         // Saved (or thrown away): nothing unsaved is left, and an autosave still waiting mustn't bring the draft back.
-        function srClearDraft() { _srDirty = false; if (_srDraftTimer) { clearTimeout(_srDraftTimer); _srDraftTimer = null; } try { localStorage.removeItem(SR_DRAFT_KEY); } catch (_) {} }
+        function srClearDraft() { _srDirty = false; if (_srDraftTimer) { clearTimeout(_srDraftTimer); _srDraftTimer = null; } try { localStorage.removeItem(SR_DRAFT_KEY); } catch (_) {} srFullNote(false); }
         function srEnsureAutosaveWired() {
             if (_srAutosaveWired) return; _srAutosaveWired = true;
             const form = document.getElementById('sr_form');
@@ -8451,9 +8782,11 @@
         };
 
         // This phone's storage is full: say where the report is, no more than is known (it is still on its way, or it isn't).
-        function srFullMsg(id) {
+        function srFullMsg(id, submitted) {
             const can = hgSignedIn() && navigator.onLine !== false;
-            return can ? '⚠ This phone’s storage is full: the report isn’t saved on it. Sending it to the cloud — keep the app open until the top bar says Synced, and free some space.'
+            if (submitted) return can ? '⚠ This phone’s storage is full: the submitted report isn’t kept on it. It’s on its way to the cloud: keep the app open until the top bar says Synced. To keep it on this phone too, make room (see the note at the top of the form).'
+                                      : '⚠ NOT KEPT: this phone’s storage is full and there is no connection. The submitted report is only in the open app: keep it open, make room, then tap Keep on this phone (in the note at the top of the form).';
+            return can ? '⚠ This phone’s storage is full: the report isn’t saved on it. Sending it to the cloud — keep the app open until the top bar says Synced, and make room (see the note at the top of the form).'
                        : '⚠ NOT SAVED: this phone’s storage is full and there is no connection. Keep this screen open, free some space, then save again.';
         }
         function saveServiceReport() {
@@ -8466,7 +8799,8 @@
             const saved = srLocalSave(r);
             srCloudPushReport(r);   // best-effort cloud sync (queues if offline / not signed in)
             if (saved) { showToast('Report saved'); srClearDraft(); }   // persisted — drop the recovery draft
-            else showToast(window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : srFullMsg(r.id));
+            else if (window.__hgTenantFrozen) showToast('Signing out — this report wasn’t saved on this phone.');
+            else { srFullNote(true, true); showToast(srFullMsg(r.id), 9000); }
             const pf = srPreflight(r); if (pf.warns.length) setTimeout(() => showToast('⚠ Check: ' + pf.warns[0]), 900);   // non-blocking heads-up
         }
         function deleteSR(id) {
@@ -8498,7 +8832,8 @@
             const saved = srLocalSave(r);   // best-effort local save (upsert by id)
             srCloudPushReport(r);
             if (saved) srClearDraft();   // report is now persisted — drop the recovery draft (no stale resume prompt)
-            else showToast(window.__hgTenantFrozen ? 'Signing out — this report wasn’t saved on this phone.' : srFullMsg(r.id));
+            else if (window.__hgTenantFrozen) showToast('Signing out — this report wasn’t saved on this phone.');
+            else { srFullNote(true, true); showToast(srFullMsg(r.id), 9000); }
             generateSrPdf(r, share);
         }
         function shareServiceReportPdf() { exportServiceReportPdf(true); }
@@ -8566,6 +8901,8 @@
                 .replace(/\u2212/g, '-').replace(/\u2192/g, '->').replace(/\u0394/g, 'Delta ').replace(/[\u03BC]/g, '\u00B5').replace(/[\u2009\u202F]/g, ' ')
                 .replace(/[\u2705\u274C\u26A0\u2139\uFE0F]\s?/g, '');
         }
+        // The PDF maker (jsPDF) comes with the app and works offline: when it isn't there, its file didn't load
+        const HG_PDF_MISSING = 'Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.';
         function hgPdfPlainText(doc) {
             const raw = doc.text.bind(doc);
             doc.text = function (t) { const a = Array.prototype.slice.call(arguments); a[0] = Array.isArray(t) ? t.map(hgPdfPlain) : hgPdfPlain(t); return raw.apply(null, a); };
@@ -8574,7 +8911,7 @@
             return doc;
         }
         async function generateSrPdf(r, share) {
-            if (!window.jspdf) { showToast('PDF lib still loading'); return; }
+            if (!(window.jspdf && window.jspdf.jsPDF)) { showToast(HG_PDF_MISSING, 6000); return; }
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ unit: 'pt', format: 'a4' });
             hgPdfPlainText(doc);
@@ -8596,7 +8933,30 @@
                 doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.text((r.status === 'submitted' ? 'FINAL' : 'DRAFT') + (r.amends ? ' · AMENDMENT' : ''), PAGE_W - 36, 50, { align: 'right' });
             }
             doc.setTextColor(0,0,0); let y = 110; let anyCustom = false, anyCustomSans = false, anyEdited = false;
-            const row = (k, v) => { if (v == null || v === '') return; doc.setFont('helvetica','bold'); doc.text(k, 36, y); doc.setFont('helvetica','normal'); doc.text(String(v), 200, y); y += 16; if (y > PAGE_H - 80) { doc.addPage(); y = 60; }};
+            const row = (k, v) => { if (v == null || v === '') return;
+                const l = [].concat(doc.splitTextToSize(String(v), PAGE_W - 236));   // a long value wraps (it ran off the page)
+                if (y + (l.length - 1) * 12 > PAGE_H - 80) { doc.addPage(); y = 60; }
+                doc.setFont('helvetica','bold'); doc.text(k, 36, y); doc.setFont('helvetica','normal'); doc.text(l, 200, y, { lineHeightFactor: 12 / doc.getFontSize() });
+                y += 16 + (l.length - 1) * 12; if (y > PAGE_H - 80) { doc.addPage(); y = 60; }};
+            // One table row: each cell wraps within its column, so nothing is cut off; the row is as tall as its tallest
+            // cell and starts on the next page if it wouldn't fit. cells: [x, width, text, font, colour]; fs: font size;
+            // lh: line spacing; pitch: the height of a one-line row. The last column may run to 30 pt from the edge.
+            // Returns the y the row was written at.
+            const cellRow = (cells, fs, lh, pitch) => {
+                doc.setFontSize(fs);
+                const lines = cells.map(([x, w, txt, font]) => { doc.setFont('helvetica', font || 'normal'); return txt == null || txt === '' ? [] : [].concat(doc.splitTextToSize(String(txt), w)); });
+                const n = Math.max(1, ...lines.map(l => l.length));
+                if (y + (n - 1) * lh > PAGE_H - 80) { doc.addPage(); y = 60; }
+                cells.forEach(([x, w, txt, font, colour], i) => {
+                    if (!lines[i].length) return;
+                    doc.setFont('helvetica', font || 'normal'); if (colour) doc.setTextColor.apply(doc, colour);
+                    doc.text(lines[i], x, y, { lineHeightFactor: lh / fs });
+                    if (colour) doc.setTextColor(0, 0, 0);
+                });
+                doc.setFont('helvetica', 'normal');
+                const at = y; y += (n - 1) * lh + pitch;
+                return at;
+            };
             doc.setFontSize(14); doc.setFont('helvetica','bold'); doc.text('Site Details', 36, y); y += 18; doc.setFontSize(10);
             row('Date / time:', srIsoToLocalDt(r.date).replace('T', ' ') || r.date); row('Technician:', r.tech); row('Contact:', r.contact); row('GPS:', r.gps); row('Next service due:', r.nextDue);
             if (r.amends) {   // an amendment: the report it corrects, and why
@@ -8648,10 +9008,8 @@
                 _fails.forEach(f => {
                     if (y > PAGE_H - 80) { doc.addPage(); y = 60; }
                     const t = f.t, lt = (t.specMin != null && t.specMax != null) ? (t.specMin + '–' + t.specMax) : (t.specMax != null ? '≤ ' + t.specMax : (t.specMin != null ? '≥ ' + t.specMin : ''));
-                    doc.text(String(f.point || '(unnamed)').slice(0, 24), 36, y);
-                    doc.text(String(t.name || '').slice(0, 26), 180, y);
-                    doc.setTextColor(192,57,43); doc.setFont('helvetica','bold'); doc.text(String(t.value) + ' ' + (t.unit || ''), 340, y); doc.setTextColor(0,0,0); doc.setFont('helvetica','normal');
-                    doc.text(lt + (f.op ? '  operating' : ''), 430, y); y += 14;
+                    cellRow([[36, 138, String(f.point || '(unnamed)')], [180, 154, String(t.name || '')],
+                             [340, 84, String(t.value) + ' ' + (t.unit || ''), 'bold', [192,57,43]], [430, PAGE_W - 30 - 430, lt + (f.op ? '  operating' : '')]], 9, 11, 14);
                 });
                 y += 8;
             }
@@ -8666,21 +9024,20 @@
                     if ((t.value == null || t.value === '') && was == null) return;
                     if (y > PAGE_H - 90) { doc.addPage(); y = 60; }
                     doc.setFontSize(10); doc.setFont('helvetica','normal');
-                    doc.text(String(t.name || '').slice(0,44), 36, y);
                     const shown = (t.value == null || t.value === '') ? '—' : String(t.value);
-                    doc.setFont('helvetica','bold'); doc.text(shown, 250, y); doc.setFont('helvetica','normal');
-                    if (was != null) {
-                        anyEdited = true; pdfPen(250 + doc.getTextWidth(shown) + 5, y);
-                        doc.setFontSize(7.5); doc.setTextColor(150,110,30); doc.text('was ' + was, 250, y + 9); doc.setTextColor(0,0,0); doc.setFontSize(10);
-                    }
-                    doc.text(String(t.unit || ''), 320, y);
                     if (t.custom) { anyCustom = true; if (t.sans241) anyCustomSans = true; }   // own limit on a SANS 241 parameter, or an operating one
                     const lt0 = (t.specMin != null && t.specMax != null) ? (t.specMin + '–' + t.specMax) : (t.specMax != null ? '≤ ' + t.specMax : (t.specMin != null ? '≥ ' + t.specMin : ''));
                     const lt = lt0 ? lt0 + (t.custom ? '*' : '') : '';
-                    if (t.pass === false) { doc.setTextColor(192,57,43); doc.setFont('helvetica','bold'); doc.text((lt ? lt + '  ' : '') + 'FAIL', 400, y); doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); }
-                    else if (t.pass === true) { doc.setTextColor(21,123,58); doc.setFont('helvetica','bold'); doc.text((lt ? lt + '  ' : '') + 'PASS', 400, y); doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); }
-                    else if (lt) { doc.text(lt, 400, y); }
-                    y += was != null ? 24 : 15;
+                    const verdict = t.pass === false ? [(lt ? lt + '  ' : '') + 'FAIL', 'bold', [192,57,43]] : t.pass === true ? [(lt ? lt + '  ' : '') + 'PASS', 'bold', [21,123,58]] : [lt];
+                    // (wrapped, as each cell of the tables below: a long name or result was cut off, or ran into the next column)
+                    doc.setFont('helvetica','bold'); const resL = [].concat(doc.splitTextToSize(shown, 64)); doc.setFont('helvetica','normal');
+                    const at = cellRow([[36, 208, String(t.name || '')], [250, 64, shown, 'bold'], [320, 74, String(t.unit || '')], [400, PAGE_W - 30 - 400].concat(verdict)], 10, 12, 15);
+                    if (was != null) {   // ✎ after the result's last line, and the old result under it
+                        const lastY = at + (resL.length - 1) * 12;
+                        anyEdited = true; doc.setFont('helvetica','bold'); pdfPen(250 + doc.getTextWidth(resL[resL.length - 1]) + 5, lastY); doc.setFont('helvetica','normal');
+                        doc.setFontSize(7.5); doc.setTextColor(150,110,30); doc.text('was ' + was, 250, lastY + 9); doc.setTextColor(0,0,0); doc.setFontSize(10);
+                        y = Math.max(y, lastY + 24);
+                    }
                 });
             };
             const srPtsWithData = (r.points || []).filter(p => p.tests && p.tests.some(t => (t.value != null && t.value !== '') || srWasOf(t) != null));
@@ -8721,8 +9078,9 @@
             }
             if (anyCustom) { if (y > PAGE_H - 80) { doc.addPage(); y = 60; } doc.setFontSize(8); doc.setFont('helvetica','italic'); doc.setTextColor.apply(doc, SOFT); doc.text(anyCustomSans ? '* Own limit — differs from the SANS 241 value.' : '* Own limit (an operating limit for this site).', 36, y); doc.setTextColor(0,0,0); doc.setFont('helvetica','normal'); y += 14; }
             y += 8; doc.setFontSize(14); doc.setFont('helvetica','bold'); doc.text('Observations', 36, y); y += 18; doc.setFontSize(10);
-            const writeBlock = txt => { if (!txt) return; const lines = [].concat(doc.splitTextToSize(String(txt), PAGE_W - 72));
-                lines.forEach(l => { if (y > PAGE_H - 70) { doc.addPage(); y = 60; } doc.text(l, 36, y); y += 12; });   // line by line: a long text goes on to the next page
+            // line by line: a long text goes on to the next page (instead of running off this one)
+            const writeLines = (txt, x, w, pitch) => { [].concat(doc.splitTextToSize(String(txt), w)).forEach(l => { if (y > PAGE_H - 70) { doc.addPage(); y = 60; } doc.text(l, x, y); y += pitch || 12; }); };
+            const writeBlock = txt => { if (!txt) return; writeLines(txt, 36, PAGE_W - 72);
                 y += 6; if (y > PAGE_H - 120) { doc.addPage(); y = 60; } };
             writeBlock(r.obs); doc.setFont('helvetica','bold'); doc.text('Actions taken:', 36, y); y += 14; doc.setFont('helvetica','normal'); writeBlock(r.act);
             // Chemicals dosed — structured table (+ optional notes)
@@ -8735,14 +9093,12 @@
                 const _prevDose = (srPrevReportForSite(r.siteId, r.date, r.id) || {}).dosing || [];   // predecessor's closing stock = this visit's opening
                 r.dosing.forEach(d => {
                     if (y > PAGE_H - 80) { doc.addPage(); y = 60; }
-                    doc.text(String(d.product || '').slice(0, 30), 36, y);
-                    doc.text(String(d.dose || '').slice(0, 18), 210, y);
-                    doc.text(d.qty ? (String(d.qty) + ' ' + (d.unit || '')) : '', 320, y);
-                    doc.text(String(d.batch || '').slice(0, 12), 410, y);
                     const _open = srClosingStockOf(_prevDose, d.product);
                     let _stockCell = String(d.stock || '');
-                    if (_open != null) _stockCell = (_stockCell || '—') + ' (was ' + String(_open).slice(0, 6) + ')';
-                    doc.text(_stockCell.slice(0, 14), 480, y); y += 13;   // 14 keeps 'closing (was N)' inside the A4 right margin from x=480
+                    if (_open != null) _stockCell = (_stockCell || '—') + ' (was ' + String(_open) + ')';
+                    // each cell wraps in its column (a batch number was cut at 12 characters)
+                    cellRow([[36, 168, String(d.product || '')], [210, 104, String(d.dose || '')], [320, 84, d.qty ? (String(d.qty) + ' ' + (d.unit || '')) : ''],
+                             [410, 64, String(d.batch || '')], [480, PAGE_W - 30 - 480, _stockCell]], 9, 11, 13);
                 });
                 y += 8;
             }
@@ -8757,12 +9113,14 @@
                 r.micro.forEach(x => {
                     if (y > PAGE_H - 80) { doc.addPage(); y = 60; }
                     const pend = x.status !== 'read';
-                    doc.text(srMicroTypeLabel(x.type).slice(0, 26), 36, y);
-                    doc.text(String(x.location || '').slice(0, 20), 200, y);
-                    if (pend) { doc.setTextColor.apply(doc, SOFT); doc.text(('awaiting' + (x.setAt ? ' (set ' + srShortDate(x.setAt) + ')' : '')).slice(0, 26), 320, y); doc.setTextColor(0, 0, 0); }
-                    else doc.text('read', 320, y);
-                    doc.text(String(x.result || (pend ? '—' : '')).slice(0, 18), 470, y); y += 13;
-                    if (x.lot) { doc.setFontSize(8); doc.setTextColor.apply(doc, SOFT); doc.text('Lot ' + String(x.lot).slice(0, 60), 46, y - 3); doc.setTextColor(0, 0, 0); doc.setFontSize(9); y += 9; }
+                    cellRow([[36, 158, srMicroTypeLabel(x.type)], [200, 114, String(x.location || '')],
+                             pend ? [320, 144, 'awaiting' + (x.setAt ? ' (set ' + srShortDate(x.setAt) + ')' : ''), 'normal', SOFT] : [320, 144, 'read'],
+                             [470, PAGE_W - 30 - 470, String(x.result || (pend ? '—' : ''))]], 9, 11, 13);
+                    if (x.lot) {
+                        doc.setFontSize(8); doc.setTextColor.apply(doc, SOFT); y -= 3;   // just under its row, as before
+                        writeLines('Lot ' + String(x.lot), 46, PAGE_W - 82);
+                        doc.setTextColor(0, 0, 0); doc.setFontSize(9);
+                    }
                 });
                 y += 8;
             }
@@ -8775,11 +9133,9 @@
                 doc.setDrawColor(210, 210, 210); doc.line(36, y, PAGE_W - 36, y); y += 12; doc.setTextColor(0, 0, 0); doc.setFont('helvetica','normal'); doc.setFontSize(9);
                 r.instruments.forEach(c => {
                     if (y > PAGE_H - 80) { doc.addPage(); y = 60; }
-                    doc.text(String(c.instrument || '').slice(0, 26), 36, y);
-                    doc.text(String(c.serial || '').slice(0, 18), 210, y);
-                    doc.text(c.calDate ? srShortDate(c.calDate) : '—', 330, y);
-                    doc.text(String(c.standard || '').slice(0, 14), 410, y);
-                    doc.text(String(c.result || '').slice(0, 16), 500, y); y += 13;   // 16 = full 'Out of tolerance'; fits A4 width from x=500
+                    // (the last column runs to 30 pt from the edge: 'Out of tolerance' still fits on one line)
+                    cellRow([[36, 168, String(c.instrument || '')], [210, 114, String(c.serial || '')], [330, 74, c.calDate ? srShortDate(c.calDate) : '—'],
+                             [410, 84, String(c.standard || '')], [500, PAGE_W - 30 - 500, String(c.result || '')]], 9, 11, 13);
                 });
                 y += 8;
             }
@@ -8789,7 +9145,7 @@
                 doc.setFontSize(14); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0); doc.text('Recommendations & Follow-up', 36, y); y += 16;
                 const PRIO = { low:'Low', med:'Medium', high:'High', crit:'Critical' }, RST = { open:'Open', progress:'In progress', done:'Done' };
                 r.recs.forEach(x => {
-                    if (y > PAGE_H - 70) { doc.addPage(); y = 60; }
+                    if (y > PAGE_H - 84) { doc.addPage(); y = 60; }   // the tag and the first line of its text together
                     const overdue = x.due && x.status !== 'done' && (new Date(x.due + 'T23:59:59').getTime() < Date.now());
                     doc.setFontSize(9); doc.setFont('helvetica','bold');
                     if (x.status === 'done') doc.setTextColor(21, 123, 58);
@@ -8802,8 +9158,7 @@
                     if (x.carried && x.raisedAt) tag += '  · open since ' + srShortDate(x.raisedAt);
                     doc.text(tag, 36, y); y += 12;
                     doc.setTextColor(0, 0, 0); doc.setFont('helvetica','normal'); doc.setFontSize(10);
-                    const lines = doc.splitTextToSize(String(x.text || ''), PAGE_W - 80);
-                    doc.text(lines, 44, y); y += lines.length * 12 + 8;
+                    writeLines(String(x.text || ''), 44, PAGE_W - 80); y += 8;   // line by line: a long one goes on to the next page
                 });
                 y += 4;
             }
@@ -8858,11 +9213,11 @@
                 doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.setTextColor(30, 38, 45); doc.text('Methods & basis of assessment', 36, y); y += 13;
                 doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor.apply(doc, SOFT);
                 const _mStmt = 'On-site results in this report are indicative field measurements taken with portable instruments. Where a SANS 241 limit applies, results are assessed against SANS 241:2015 (South African National Standard for Drinking Water).' + (_opJudged.length ? ' Cooling-tower, boiler and other system readings are not drinking water: where they have a limit, it is an operating limit, shown separately.' : '') + (anyCustomSans ? ' Values marked * use a site-specific limit set by The Hadron Group, not the SANS 241 value.' : '') + ' Formal confirmation of SANS 241 compliance requires sampling and analysis by a laboratory accredited to ISO/IEC 17025; field results are not a substitute for accredited laboratory analysis.';
-                const _mS = doc.splitTextToSize(_mStmt, PAGE_W - 72); doc.text(_mS, 36, y); y += _mS.length * 10 + 5;
+                writeLines(_mStmt, 36, PAGE_W - 72, 10); y += 5;
                 if (_mList.length) {
                     if (y > PAGE_H - 90) { doc.addPage(); y = 60; doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor.apply(doc, SOFT); }
                     doc.setFont('helvetica','bold'); doc.text('Applicable laboratory reference methods for these determinands (not performed on-site):', 36, y); y += 10; doc.setFont('helvetica','normal');
-                    const _mM = doc.splitTextToSize(_mList.join('   ·   '), PAGE_W - 72); doc.text(_mM, 36, y); y += _mM.length * 10 + 3;
+                    writeLines(_mList.join('   ·   '), 36, PAGE_W - 72, 10); y += 3;   // line by line: a long list of methods ran off the page
                 }
                 if (y > PAGE_H - 60) { doc.addPage(); y = 60; }
                 doc.setFontSize(8); doc.setFont('helvetica','italic'); doc.setTextColor.apply(doc, SOFT);
@@ -8895,6 +9250,18 @@
            Site / Asset register
            ========================================================= */
         // ── Modal helpers (shared by Site / Asset add flows) ──
+        // Points each label at its field, in a form built after load (hgA11y names the page's fields at load,
+        // before these forms exist): a label and the one field beside it
+        let _hgFieldN = 0;
+        function hgNameFields(root) {
+            if (!root) return;
+            root.querySelectorAll('label:not([for])').forEach(lab => {
+                const fields = lab.parentElement ? lab.parentElement.querySelectorAll('input:not([type=hidden]),select,textarea') : [];
+                if (fields.length !== 1 || lab.contains(fields[0])) return;
+                if (!fields[0].id) fields[0].id = 'hgmf_' + (++_hgFieldN);
+                lab.htmlFor = fields[0].id;
+            });
+        }
         function hgModalOpen(html) {
             // Tear down any existing modal first.
             hgModalClose();
@@ -8902,6 +9269,13 @@
             ov.className = 'hg-modal-overlay';
             ov.id = 'hgModalOverlay';
             ov.innerHTML = html;
+            // a dialog to a screen reader, named by its heading, with the page behind it out of reach
+            const card = ov.querySelector('.hg-modal-card'), head = ov.querySelector('.hg-modal-head h3');
+            if (card) {
+                card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+                if (head) { head.id = 'hgModalTitle'; card.setAttribute('aria-labelledby', 'hgModalTitle'); }
+            }
+            hgNameFields(ov);
             ov.addEventListener('click', (e) => { if (e.target === ov) hgModalClose(); });
             document.body.appendChild(ov);
             hgArmBack();   // Back closes this form first (see the Back button guard)
@@ -8938,7 +9312,7 @@
             if (!list) return;
             const tmp = document.createElement('div');
             tmp.innerHTML = hgAssetRowHtml(__hgAssetIdx);
-            list.appendChild(tmp.firstElementChild);
+            hgNameFields(list.appendChild(tmp.firstElementChild));
         }
         function hgRemoveAssetRow(idx) {
             const row = document.querySelector(`.hg-modal-asset-row[data-asset-idx="${idx}"]`);
@@ -9064,7 +9438,9 @@
             };
             const list = LS.get('hadron_sites', []);
             list.push(site);
-            LS.set('hadron_sites', list);
+            // Not kept on this phone (LS.set has said why): not "added", not sent (a retry would make a second site), and
+            // the form stays open with what was typed
+            if (!LS.set('hadron_sites', list)) return;
             hgSitesPush(site);
             hgModalClose();
             renderSites();
@@ -9319,7 +9695,7 @@
             const newAssets = hgCollectAssetRows();
             if (!newAssets.length) { showToast('No assets to add'); return; }
             site.equipment = (site.equipment || []).concat(newAssets);
-            LS.set('hadron_sites', list);
+            if (!LS.set('hadron_sites', list)) return;   // not kept (LS.set has said why): the form stays open with the rows
             hgSitesPush(site);
             hgModalClose();
             renderSites();
@@ -9334,6 +9710,61 @@
             renderSites();
         }
 
+        /* Stock, PM and calibration entries (kept on this phone only): Edit puts an entry back in its form, and Save
+           then changes that entry instead of adding another; Remove takes one off, after asking. (Entries couldn't be
+           changed or removed at all, so a meter calibrated again, or a stock count, meant a second entry.) */
+        const HG_ENTRY_FORMS = {
+            hadron_cons: { btn: 'cons_save', name: e => e.item, render: () => renderConsumables(),
+                fields: { site: 'cons_site', item: 'cons_item', stock: 'cons_stock', reorder: 'cons_reorder', unit: 'cons_unit' } },
+            hadron_pm: { btn: 'pm_save', name: e => e.task, render: () => renderPMs(),
+                fields: { site: 'pm_site', task: 'pm_task', freq: 'pm_freq', next: 'pm_next' } },
+            hadron_cal: { btn: 'cal_save', name: e => e.meter, render: () => renderCals(),
+                fields: { meter: 'cal_meter', last: 'cal_last', int: 'cal_int' } }
+        };
+        const _hgEditing = {};   // list key → the id of the entry being changed
+        function hgEntryButtons(key, id) {
+            return `<div style="margin-top:6px;display:flex;gap:6px;"><button type="button" class="hg-btn ghost" style="padding:4px 10px;font-size:12px;" onclick="hgEntryEdit('${key}','${escJs(id)}')">✎ Edit</button>` +
+                `<button type="button" class="hg-btn warn" style="padding:4px 10px;font-size:12px;" onclick="hgEntryRemove('${key}','${escJs(id)}')">🗑 Remove</button></div>`;
+        }
+        function hgEntryMode(key) {   // the Save button, and a note while an entry is being changed
+            const f = HG_ENTRY_FORMS[key], btn = document.getElementById(f.btn); if (!btn) return;
+            const id = _hgEditing[key], e = id && LS.get(key, []).find(x => x.id === id);
+            if (id && !e) delete _hgEditing[key];   // removed meanwhile: Save adds it again as a new entry
+            btn.textContent = e ? '💾 Save changes' : '💾 Save';
+            let note = document.getElementById(f.btn + '_note');
+            if (!e) { if (note) note.remove(); return; }
+            if (!note) { note = document.createElement('p'); note.id = f.btn + '_note'; note.style.cssText = 'margin:6px 0 0;font-size:13px;color:var(--muted);'; btn.insertAdjacentElement('afterend', note); }
+            note.innerHTML = 'Changing “' + esc(f.name(e) || 'this entry') + '”. <a href="#" onclick="event.preventDefault(); hgEntryCancel(\'' + key + '\')">Cancel</a>';
+        }
+        function hgEntryEdit(key, id) {
+            const f = HG_ENTRY_FORMS[key], e = LS.get(key, []).find(x => x.id === id); if (!e) return;
+            Object.keys(f.fields).forEach(k => { const el = document.getElementById(f.fields[k]); if (el) el.value = e[k] == null ? '' : e[k]; });
+            _hgEditing[key] = id; hgEntryMode(key);
+            const btn = document.getElementById(f.btn), form = btn && btn.closest ? btn.closest('.calc-form') : null;
+            if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        function hgEntryCancel(key) { delete _hgEditing[key]; hgEntryMode(key); }
+        // Saves the form's entry: in place of the one being changed, or as a new one. False when the phone refused it.
+        function hgEntryStore(key, e) {
+            const id = _hgEditing[key], list = LS.get(key, []), i = id ? list.findIndex(x => x.id === id) : -1;
+            if (i < 0) {   // a new entry (or the one being changed was removed meanwhile: added again)
+                if (!LS.push(key, e)) return false;
+                if (id) { delete _hgEditing[key]; hgEntryMode(key); }
+                return true;
+            }
+            list[i] = Object.assign({}, list[i], e, { id: list[i].id });
+            if (!LS.set(key, list)) return false;
+            delete _hgEditing[key]; hgEntryMode(key);
+            return true;
+        }
+        function hgEntryRemove(key, id) {
+            const f = HG_ENTRY_FORMS[key], list = LS.get(key, []), e = list.find(x => x.id === id); if (!e) return;
+            if (!confirm('Remove “' + (f.name(e) || 'this entry') + '” from the list?')) return;
+            if (!LS.set(key, list.filter(x => x.id !== id))) return;
+            if (_hgEditing[key] === id) hgEntryCancel(key);
+            f.render();
+        }
+
         /* Consumables */
         function saveConsumable() {
             const e = {
@@ -9345,7 +9776,7 @@
                 unit: document.getElementById('cons_unit').value
             };
             if (!e.item.trim()) { showToast('Enter the item first'); return; }
-            if (!LS.push('hadron_cons', e)) return;
+            if (!hgEntryStore('hadron_cons', e)) return;
             showToast('Saved');
             ['cons_site','cons_item','cons_stock','cons_reorder'].forEach(i => document.getElementById(i).value = '');
             renderConsumables();
@@ -9357,7 +9788,9 @@
                     return `<div style="border:1px solid ${low ? '#e53935' : '#eee'};border-radius:6px;padding:10px;margin-bottom:8px;">
                         <strong>${esc(c.item)}</strong> ${low ? '<span style="color:#e53935;"> ⚠ reorder</span>' : ''}<br>
                         <small>${esc(c.site)} · ${c.stock} ${esc(c.unit)} (reorder @ ${c.reorder})</small>
+                        ${hgEntryButtons('hadron_cons', c.id)}
                     </div>`; }).join('');
+            hgEntryMode('hadron_cons');
         }
 
         /* QR scanner */
@@ -9494,7 +9927,7 @@
                 freq: +document.getElementById('pm_freq').value,
                 next: document.getElementById('pm_next').value };
             if (!e.task.trim() || !e.next) { showToast('Enter the task and the next visit date first'); return; }
-            if (LS.push('hadron_pm', e)) { showToast('Saved'); renderPMs(); }
+            if (hgEntryStore('hadron_pm', e)) { showToast('Saved'); renderPMs(); }
         }
         function renderPMs() {
             const list = LS.get('hadron_pm', []);
@@ -9504,7 +9937,9 @@
                     return `<div style="border:1px solid #eee;border-radius:6px;padding:10px;margin-bottom:8px;">
                         <strong>${esc(p.task)}</strong> — ${esc(p.site)}<br>
                         <small style="color:${col};">${hgDaysWords(days)} · ${esc(p.next)}</small>
+                        ${hgEntryButtons('hadron_pm', p.id)}
                     </div>`; }).join('');
+            hgEntryMode('hadron_pm');
         }
 
         /* =========================================================
@@ -9512,19 +9947,31 @@
            ========================================================= */
         function saveSDS() {
             const e = { id: uid(), prod: document.getElementById('sds_prod').value, url: document.getElementById('sds_url').value };
+            e.prod = e.prod.trim(); e.url = e.url.trim();
             if (!e.prod || !e.url) { showToast('Enter the product and the link'); return; }
-            if (!/^https?:\/\//i.test(e.url.trim())) { showToast('The link must start with https://'); return; }
-            e.url = e.url.trim();
+            // https only: an http:// page can be changed on its way to the phone, and an SDS has to be the real one
+            if (/^http:\/\//i.test(e.url)) { showToast('That link starts with http://, which isn’t secure. Use the https:// link.', 6000); return; }
+            if (hgSdsUrl(e.url) !== 'https') { showToast('Enter the whole link, starting with https://'); return; }
             if (!LS.push('hadron_sds', e)) return;
             document.getElementById('sds_prod').value = ''; document.getElementById('sds_url').value = '';
             renderSDS();
         }
+        // 'https', 'http' (saved before http:// was refused), or '' for anything that isn't a web link
+        function hgSdsUrl(u) { try { const p = new URL(String(u || '')).protocol; return p === 'https:' ? 'https' : p === 'http:' ? 'http' : ''; } catch (_) { return ''; } }
         function renderSDS() {
             const list = LS.get('hadron_sds', []);
             document.getElementById('sds_list').innerHTML = list.length === 0 ? '<p style="color:#888;">No SDS files yet.</p>' :
-                list.map(s => `<div style="padding:10px;border:1px solid #eee;border-radius:6px;margin-bottom:6px;"><strong>${esc(s.prod)}</strong><br><a href="${esc(s.url)}" target="_blank" rel="noopener">📄 Open</a> · <a href="#" onclick="event.preventDefault(); deleteSDS('${s.id}')">🗑</a></div>`).join('');
+                list.map(s => { const kind = hgSdsUrl(s.url);
+                    const open = kind ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">📄 Open</a>` : '<span style="color:#888;">not a web link</span>';
+                    const warn = kind === 'http' ? '<br><small style="color:#b45309;">⚠ This link isn’t secure (http://). Remove it and add the https:// link.</small>' : '';
+                    return `<div style="padding:10px;border:1px solid #eee;border-radius:6px;margin-bottom:6px;"><strong>${esc(s.prod)}</strong><br>${open} · <a href="#" aria-label="Remove" title="Remove" onclick="event.preventDefault(); deleteSDS('${escJs(s.id)}')">🗑</a>${warn}</div>`; }).join('');
         }
-        function deleteSDS(id) { LS.set('hadron_sds', LS.get('hadron_sds', []).filter(s => s.id !== id)); renderSDS(); }
+        function deleteSDS(id) {
+            const list = LS.get('hadron_sds', []), s = list.find(x => x.id === id);
+            if (!s || !confirm('Remove the SDS link for ' + (s.prod || 'this product') + '?')) return;   // one tap used to remove it
+            if (!LS.set('hadron_sds', list.filter(x => x.id !== id))) return;
+            renderSDS();
+        }
 
         const SPILL = {
             acid: { title: 'Acid (HCl / H₂SO₄)', body:
@@ -9587,7 +10034,7 @@
             const missing = [['eq', 'the equipment'], ['iso', 'the isolation point'], ['by', 'who locked it out']].filter(x => !e[x[0]].trim()).map(x => x[1]);
             if (missing.length) { showToast('Enter ' + missing.join(', ') + ' first'); return; }
             if (!e.on) e.on = srLocalDtValue();   // not filled in: now
-            if (!LS.push('hadron_loto', e)) { alert('This lockout was NOT recorded: the phone’s storage is full. Write it in the paper log, or free some space and try again.'); return; }
+            if (!LS.push('hadron_loto', e)) { alert('This lockout was NOT recorded: the phone’s storage is full. Write it in the paper log, or make room and try again. ' + hgFreeSpaceHint()); return; }
             ['lo_eq', 'lo_iso', 'lo_tag', 'lo_on'].forEach(i => document.getElementById(i).value = '');
             renderLOTO(); showToast('LOTO recorded');
         }
@@ -9626,12 +10073,11 @@
             const job = ++inc_photoJob;
             inc_photoPending = true;
             try {
-                const full = await new Promise(res => { const rd = new FileReader(); rd.onload = e => res(e.target.result); rd.onerror = () => res(null); rd.readAsDataURL(f); });
-                const small = full ? await srThumb(full, 1000, 0.7) : null;
+                const small = await hgPhotoData(f, 1000, 0.7);
                 if (job !== inc_photoJob) return;   // superseded
-                if (!small || small === full) {     // unreadable, or a format this browser can't decode (e.g. HEIC)
+                if (!small) {     // unreadable, or a format this browser can't decode (e.g. HEIC)
                     ev.target.value = '';
-                    showToast('That photo can’t be used. Take a new photo, or choose a JPG or PNG.');
+                    showToast(HG_PHOTO_BAD);
                     return;
                 }
                 inc_photoData = small;
@@ -9685,7 +10131,7 @@
                     sent = !(res && res.error);
                 } catch (_) {} finally { inc_cloudBusy = false; }
                 if (sent) { showToast('Incident sent to the cloud. It isn’t kept on this phone: storage is full.'); incResetForm(); return; }
-                showToast('Couldn’t send it either. Free some space on this phone, then submit again.');
+                showToast('Couldn’t send it either. Make room on this phone, then submit again. ' + hgFreeSpaceHint(), 7000);
                 return;
             }
             // Offline: LS.set has already said storage is full, and the form keeps what was typed.
@@ -9861,7 +10307,7 @@
             const body = encodeURIComponent('Please quote the following:\n\n' +
                 QUOTE.map(q => '• ' + q.qty + ' × ' + q.name + ' (' + q.sku + ')').join('\n') +
                 '\n\n— generated from Hadron Customer Interface');
-            window.location.href = 'mailto:info@hadrongrp.com?subject=Quote request&body=' + body;
+            window.location.href = 'mailto:sales@hadrongrp.com?subject=Quote request&body=' + body;   // the sales address, as the app's other sales contacts
         }
 
         /* =========================================================
@@ -10049,7 +10495,7 @@
             const e = { id: uid(), meter: document.getElementById('cal_meter').value,
                 last: document.getElementById('cal_last').value, int: +document.getElementById('cal_int').value };
             if (!e.last || !(e.int > 0)) { showToast('Enter the last calibration date and the interval in days'); return; }
-            if (LS.push('hadron_cal', e)) { renderCals(); showToast('Saved'); }
+            if (hgEntryStore('hadron_cal', e)) { renderCals(); showToast('Saved'); }
         }
         function renderCals() {
             const list = LS.get('hadron_cal', []);
@@ -10058,7 +10504,9 @@
                     const col = days < 0 ? '#e53935' : (days < 7 ? '#c59d2b' : '#2a9d3f');
                     return `<div style="border:1px solid #eee;border-radius:6px;padding:10px;margin-bottom:6px;">
                         <strong>${esc(c.meter)}</strong><br><small>Last ${esc(c.last)} · every ${c.int}d · <span style="color:${col};">${hgDaysWords(days)}</span></small>
+                        ${hgEntryButtons('hadron_cal', c.id)}
                     </div>`; }).join('');
+            hgEntryMode('hadron_cal');
         }
     </script>
 </body>

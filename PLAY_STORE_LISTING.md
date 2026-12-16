@@ -42,7 +42,7 @@ The calculators and the Hadron Academy work without an account. With a free acco
 
 — LEARN —
 
-• Hadron Academy: courses on drinking water, disinfection, sewage, effluent, cooling water, boilers, reverse osmosis, plant operation and water chemistry. Some courses end with a quiz. Print a certificate when you finish a course.
+• Hadron Academy: courses on drinking water, disinfection, sewage, effluent, cooling water, boilers, reverse osmosis, plant operation and water chemistry. Every course ends with a knowledge check. Print a certificate when you finish a course.
 
 — FIELD WORK —
 

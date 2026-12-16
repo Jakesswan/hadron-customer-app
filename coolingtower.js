@@ -365,6 +365,9 @@
     is(wb6({ MU_meas: 20, BD_meas: 2 }).conflicts.indexOf('flows_vs_e') >= 0, 'MU − BD far from the evaporation is a conflict');
     // Test 7 — dosing: strength as a fraction in the core, as % in the form
     approx((dosing({ dosePpm: 100, controlFlow: 7.74, active: 0.2, sg: 1.2 }) || {}).Lday, 77.4, 0.1, 'product feed at 20 % active');
+    // 100 ppm held in the tower water is fed on the total blowdown: a fifth of the same ppm on the make-up at 5 cycles
+    approx((dosing({ dosePpm: 100, controlFlow: t1.BD, active: 0.2, sg: 1.2 }) || {}).Lday, 15.47, 0.5, 'tower-water basis feeds on the total blowdown');
+    approx(t1.MU / t1.BD, 5, 0.5, 'make-up basis is the cycles factor stronger');
     is(dosing({ dosePpm: 100, controlFlow: 7.74, active: 20, sg: 1.2 }) === null, 'active above 1 refused by the core');
     is(dosingErrors(100, 0.2, 1.2).length === 1 && dosingErrors(100, 120, 1.2).length === 1 && !dosingErrors(100, 20, 1.2).length, 'active content: 0.2 and 120 refused, 20 accepted');
     out.forEach(function (l) { (l.indexOf('FAIL') === 0 ? console.error : console.log)('[CT self-test] ' + l); });
@@ -525,7 +528,9 @@
     h += sec('ct_sec_dose', 'Chemical dosing', false, 'teal',
       '<div class="ct-grid">' +
       fg('ct_dose_ppm', 'Dose (ppm as active)', null, 'e.g. 100') +
-      '<div class="ct-fg"><label>Control stream</label><select id="ct_dose_stream"><option value="mu">Make-up</option><option value="bd">Blowdown</option></select></div>' +
+      // The dose to hold in the tower water comes first: it is what a product's dose usually means, and fed on the make-up
+      // the same ppm ends up about "cycles" times stronger in the tower.
+      '<div class="ct-fg"><label>Dose basis</label><select id="ct_dose_stream"><option value="bd">In the tower water (fed on total blowdown)</option><option value="mu">On the make-up (concentrates × cycles)</option></select></div>' +
       fg('ct_dose_act', 'Product active content (%)', null, 'e.g. 20 (neat = 100)') +
       fg('ct_dose_sg', 'Product SG', null, 'e.g. 1.2') +
       '</div><div id="ct_dose_out" class="ct-res"></div>' +
@@ -656,7 +661,6 @@
     wbOut += '<div class="ct-flag info">💡 Make-up falls steeply as cycles rise from 1 to ~6, then only marginally above 6. The floor on make-up is the evaporation rate — MU can never be less than E.</div>';
     setHtml('ct_wb_out', wbOut);
     if (isN(wb.MU)) summaryParts.unshift('CR ' + (isN(wb.CR) ? wb.CR.toFixed(1) : '—') + ' · MU ' + dsp(wb.MU, 'flow', 2) + ' ' + U('flow') + ' · BD ' + dsp(wb.BD, 'flow', 2));
-    [['Recirculation R', wb.R, 'flow'], ['ΔT', wb.dT, 'tempDelta'], ['Volume', wb.V, 'vol']].forEach(function (p) { if (isN(p[1])) inputsRec.push({ label: p[0], value: dsp(p[1], p[2], 2) + ' ' + U(p[2]) }); });
     if (isN(wb.MU)) resultsRec.push({ label: 'Make-up', value: dsp(wb.MU, 'flow', 2) + ' ' + U('flow') });
     if (isN(wb.BD)) resultsRec.push({ label: 'Blowdown (total)', value: dsp(wb.BD, 'flow', 2) + ' ' + U('flow') });
     if (wb.conflicts.length) { resultsRec.push({ label: 'Input conflict', value: wb.conflicts.map(function (c) { return conflictText(c, wb, wbIn); }).join(' ') }); summaryParts.unshift('⚠ Input conflict in the water balance'); }
@@ -667,7 +671,8 @@
     var idxOut = '';
     if (idx) {
       idxOut += row('Saturation pH (pHs)', idx.pHs, null, 2, 'none', fx('pHs = (9.3 + A + B) − (C + D)', 'std Langelier (NOT from Nalco)', 'A=(log₁₀TDS−1)/10, B=−13.12·log₁₀T(K)+34.55, C=log₁₀Ca−0.4, D=log₁₀alk'));
-      idxOut += row('LSI', idx.lsi, null, 2, idx.lsi > 0 ? 'watch' : 'ok', fx('LSI = pH − pHs', '15.3', 'LSI>0 scaling; ≤0 non-scaling'));
+      // A negative LSI is corrosive, not fine: only the balanced band is green (the same bands as the Water index tool).
+      idxOut += row('LSI', idx.lsi, null, 2, Math.abs(idx.lsi) < 0.5 ? 'ok' : 'watch', fx('LSI = pH − pHs', '15.3', 'LSI ≥ +0.5 scale-forming; −0.5 to +0.5 balanced; ≤ −0.5 corrosive'));
       idxOut += row('RSI', idx.rsi, null, 2, idx.rsi > 6 ? 'act' : 'watch', fx('RSI = 2·pHs − pH', '15.4', 'RSI>6.0 corrosive; <6.0 scaling'));
       resultsRec.push({ label: 'LSI', value: idx.lsi.toFixed(2) }, { label: 'RSI', value: idx.rsi.toFixed(2) });
       summaryParts.push('LSI ' + idx.lsi.toFixed(2) + ' / RSI ' + idx.rsi.toFixed(2));
@@ -689,8 +694,11 @@
     setHtml('ct_max_out', maxOut);
 
     /* ---- E dosing ---- */
-    var stream = (document.getElementById('ct_dose_stream') || {}).value;
-    var ctrl = stream === 'bd' ? wb.BD : wb.MU;
+    // The product leaves the tower only with the water it loses as liquid: the total blowdown (drift and leakage included),
+    // which is the make-up ÷ cycles. So the feed that holds a concentration in the tower water is that concentration on
+    // the total blowdown; the same ppm fed on the make-up concentrates to about ppm × cycles.
+    var onMU = (document.getElementById('ct_dose_stream') || {}).value === 'mu';
+    var ctrl = onMU ? wb.MU : wb.BD;
     var dosePpm = readF('ct_dose_ppm'), actPct = readF('ct_dose_act'), doseSg = readF('ct_dose_sg');
     var doseErr = dosingErrors(dosePpm, actPct, doseSg);
     if (!doseErr.length && wb.blocked && isN(dosePpm)) doseErr.push('Sort out the input conflict in the water balance first: the dose depends on that flow.');
@@ -699,11 +707,16 @@
     if (doseErr.length) {
       doseOut = doseErr.map(function (m) { return '<div class="ct-flag red">🔴 ' + esc(m) + '</div>'; }).join('');
     } else if (dose) {
-      doseOut += row('Product feed', dose.Lday, 'Lday', 2, 'ok', fx('L/day = dose_ppm × flow_L/day / (1e6 × active × SG), active = % ÷ 100', 'standard feed (not Nalco)', 'control = ' + (stream === 'bd' ? 'blowdown' : 'make-up') + ' ' + dsp(ctrl, 'flow', 2) + ' ' + U('flow')));
+      var ppmTxt = String(Math.round(dosePpm * 100) / 100), basisTxt = onMU ? 'on the make-up' : 'in the tower water';
+      var flowTxt = (onMU ? 'make-up ' : 'total blowdown ') + dsp(ctrl, 'flow', 2) + ' ' + U('flow');
+      doseOut += row('Product feed <span class="ct-note" style="display:inline;">(' + ppmTxt + ' ppm ' + basisTxt + ')</span>', dose.Lday, 'Lday', 2, 'ok', fx('L/day = dose_ppm × flow_L/day / (1e6 × active × SG), active = % ÷ 100', 'standard feed (not Nalco)', 'flow = ' + flowTxt));
       doseOut += row('Product feed', dose.mlMin, null, 1, 'ok', '') .replace('</span></div>', ' mL/min</span></div>');
+      doseOut += '<div class="ct-flag info">' + (onMU
+        ? 'Fed on the make-up, ' + flowTxt.replace('make-up ', '') + '. The product concentrates with the water' + (isN(wb.CR) && wb.CR > 1 ? ': at ' + wb.CR.toFixed(1) + ' cycles the tower water holds about <b>' + String(Math.round(dosePpm * wb.CR * 10) / 10) + ' ppm</b>' : '') + '. If the dose is the one to hold in the tower water, change the basis.'
+        : 'Fed on the total blowdown, ' + flowTxt.replace('total blowdown ', '') + ' (make-up ÷ cycles): it holds ' + ppmTxt + ' ppm in the tower water.') + '</div>';
       doseOut += '<div class="ct-flag info">HTI beside this: ' + (isN(wb.HTI) ? '<b>' + wb.HTI.toFixed(0) + ' h</b> — a long holding time means a slug dose persists far longer.' : 'enter system volume + blowdown for the holding time.') + '</div>';
-      resultsRec.push({ label: 'Product feed', value: dose.Lday.toFixed(2) + ' L/day' });
-    } else doseOut = '<p class="ct-note">Enter dose (ppm), product active content (%) and SG. Needs a make-up or blowdown flow from the water balance.</p>';
+      resultsRec.push({ label: 'Product feed', value: dose.Lday.toFixed(2) + ' L/day (' + ppmTxt + ' ppm ' + basisTxt + ')' });
+    } else doseOut = '<p class="ct-note">Enter dose (ppm), product active content (%) and SG. Needs the total blowdown (or, on the make-up basis, the make-up flow) from the water balance.</p>';
     setHtml('ct_dose_out', doseOut);
 
     /* ---- F health ---- */
@@ -718,6 +731,27 @@
     if (drifts === 'bad') hOut += '<div class="ct-flag amber">⚠ Damaged drift eliminators: drift (not evaporated vapour) is the aerosol that can carry <i>Legionella</i> — repair is a direct health control.</div>';
     hOut += '<div class="ct-flag info">This tool flags risk; it does not certify safety. <i>Legionella</i> control depends on drift-eliminator condition, biocide programme and regular sampling.</div>';
     setHtml('ct_health_out', hOut);
+
+    /* ---- what was entered, as the form shows it, for the saved record and the PDF (a field only when it has a value) ---- */
+    var typed = function (id) { var el = document.getElementById(id); return el && el.value != null ? String(el.value).trim() : ''; };
+    var put = function (label, id, unit) { var v = typed(id); if (v !== '') inputsRec.push({ label: label, value: v + (unit ? ' ' + unit : '') }); };
+    var pair = function (label, a, b, unit) { var x = typed(a), y = typed(b); if (x !== '' || y !== '') inputsRec.push({ label: label, value: (x || '—') + ' / ' + (y || '—') + (unit ? ' ' + unit : '') }); };
+    ION_SPECIES.forEach(function (sp) { pair(sp[1] + ': make-up / recirc', 'ct_ion_' + sp[0] + '_m', 'ct_ion_' + sp[0] + '_r', sp[0] === 'cond' ? COND_UNIT : U('conc')); });
+    put('Recirculation rate', 'ct_R', U('flow')); put('Hot return T₁', 'ct_T1', U('tempAbs')); put('Cold basin T₂', 'ct_T2', U('tempAbs'));
+    put('Wet-bulb', 'ct_wb', U('tempAbs')); put('ΔT', 'ct_dT', U('tempDelta')); put('System volume', 'ct_V', U('vol'));
+    put('Target cycles (CR)', 'ct_targetCR', ''); put('Leakage loss L', 'ct_L', U('flow'));
+    put('Measured make-up', 'ct_MU', U('flow')); put('Measured blowdown (total)', 'ct_BD', U('flow'));
+    pair('Tracer (' + ((TRACERS.filter(function (t) { return t[0] === trSel; })[0] || [, 'conductivity'])[1]) + '): make-up / recirc', 'ct_trM', 'ct_trR', trSel === 'cond' ? COND_UNIT : U('conc'));
+    put('pH', 'ct_idx_ph', ''); put('Temperature', 'ct_idx_t', U('tempAbs')); put('TDS', 'ct_idx_tds', U('conc'));
+    put('Calcium (as CaCO₃)', 'ct_idx_ca', U('conc')); put('M-alkalinity (as CaCO₃)', 'ct_idx_alk', U('conc'));
+    [['ca', 'Ca (as CaCO₃)'], ['mg', 'Mg (as CaCO₃)'], ['cl', 'Cl'], ['so4', 'SO₄'], ['sio2', 'Silica (SiO₂)'], ['cond', 'Conductivity']].forEach(function (sp) {
+      pair(sp[1] + ': make-up / recirc limit', 'ct_lim_' + sp[0] + '_m', 'ct_lim_' + sp[0] + '_l', sp[0] === 'cond' ? COND_UNIT : U('conc'));
+    });
+    if (typed('ct_dose_ppm') !== '') { put('Dose (ppm as active)', 'ct_dose_ppm', ''); inputsRec.push({ label: 'Dose basis', value: onMU ? 'On the make-up' : 'In the tower water (fed on total blowdown)' }); }
+    put('Product active content', 'ct_dose_act', '%'); put('Product SG', 'ct_dose_sg', '');
+    put('Carbon-steel coupon', 'ct_cs', U('corr')); put('Copper-alloy coupon', 'ct_cu', U('corr'));
+    put('Free halogen (DPD, as Cl₂)', 'ct_dpdF', 'mg/L'); put('Total halogen (DPD, as Cl₂)', 'ct_dpdT', 'mg/L'); put('ORP', 'ct_orp', 'mV');
+    if (drifts === 'bad') inputsRec.push({ label: 'Drift eliminators', value: 'Damaged / fouled' });
 
     LAST = { summary: summaryParts.join('  ·  ') || 'No inputs yet', inputs: inputsRec, results: resultsRec };
   }

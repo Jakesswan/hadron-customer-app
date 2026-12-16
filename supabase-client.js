@@ -62,15 +62,30 @@
   // the NEXT user's session (cross-tenant leak). auth-ui sets window.__hgSuppressQueuePersist before
   // wiping (the reload clears it); a running flush also stops sending at its next op.
   // True = stored on this phone. False = storage is full: the queue lives on in memory and the user is told (auth-ui).
+  // Then the copy stored before is out of date (it may hold changes sent since, which the next start would send again over
+  // newer data), so it goes, and its room may take the whole queue after all. If not, the small changes are kept on the
+  // phone (storedPart: their qids), and a big one (a report with photos) only in memory; if not even those, none.
+  const SMALL_OP = 60000;
+  let storedPart = null;
   function saveQueue(q)  {
     if (window.__hgSuppressQueuePersist) return false;
-    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q || [])); memQueue = null; return true; }
+    const all = q || [];
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(all)); memQueue = null; storedPart = null; return true; }
     catch (e) {
       console.warn('[HG_SYNC] queue persist failed (storage full?)', e);
-      memQueue = (q || []).slice();
+      memQueue = all.slice(); storedPart = new Set();
+      try { localStorage.removeItem(QUEUE_KEY); } catch (_) {}
+      try { localStorage.setItem(QUEUE_KEY, JSON.stringify(all)); memQueue = null; storedPart = null; return true; } catch (_) {}
+      try {
+        const small = all.filter(function (o) { try { return JSON.stringify(o).length <= SMALL_OP; } catch (_) { return false; } });
+        if (small.length) { localStorage.setItem(QUEUE_KEY, JSON.stringify(small)); storedPart = new Set(small.map(function (o) { return o.qid; })); }
+      } catch (_) { try { localStorage.removeItem(QUEUE_KEY); } catch (_) {} storedPart = new Set(); }
       return false;
     }
   }
+  // The queue as it is now, when only memory holds all of it (storage full); null when the stored copy is the queue.
+  // Sign-out and a user switch keep this one for the user, not the part on the phone.
+  function liveQueue() { return memQueue ? memQueue.slice() : null; }
   function loadDead()    { try { return JSON.parse(localStorage.getItem(DEAD_KEY) || '[]'); } catch { return []; } }
   function saveDead(d)   {
     if (window.__hgSuppressQueuePersist) return;
@@ -90,7 +105,7 @@
     op.qid = op.qid || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
     q.push(op);
     latest.set(key, op.qid);
-    const stored = saveQueue(q);
+    const stored = saveQueue(q) || !!(storedPart && storedPart.has(op.qid));   // this change is on the phone, if not all of them
     try { document.dispatchEvent(new CustomEvent('hg:sync:queued')); } catch (_) {}   // the top-bar sync chip counts it
     return stored;
   }
@@ -116,6 +131,9 @@
     tail.then(() => { if (lanes.get(key) === tail) lanes.delete(key); });
     return run;
   }
+  // Every send under way (a change sent at once, or the queue's), for sign-out to wait on before it sets the queue aside:
+  // a change still uploading would otherwise be kept as unsent and sent again at the next sign-in, maybe over newer data.
+  function settle() { return Promise.all(Array.from(lanes.values())).then(function () {}); }
   // A change the user made now: into the queue first (an app closed, or a connection that hangs, can't lose it), then
   // sent, then out of the queue. What fails stays there for the next flush. { data, sent }
   async function writeNow(sb, op) {
@@ -132,6 +150,7 @@
       if (error) {
         console.warn('[HG_DB]', op.table, op.kind + ' error — queued', error);
         if (!stored) sayUnsaved();
+        if (String(error.code || '') === '23503') flushSoon();   // its parent is still on its way: the queue sends it after
         return { data: null, sent: false };
       }
       markSent(op); unqueue(op);
@@ -165,6 +184,10 @@
     const code = String((err && err.code) || '');
     const s = Number(status || (err && (err.status || err.statusCode)) || 0);
     if (s === 401 || /^PGRST30[0-3]$/.test(code)) return false;
+    // A record whose parent isn't on the server yet (23503: a sample before its customer, a result before its sample) is
+    // tried again, not set aside: saving the parent again moves it behind its children in the queue, so it lands later
+    // in the same run, and the next run sends the child (it waits up to the usual number of tries).
+    if (code === '23503') return false;
     if (/^(42501|PGRST116|2[23][0-9A-Z]{3})$/.test(code)) return true;
     if (s >= 400 && s < 500 && s !== 408 && s !== 429) return true;
     return false;
@@ -172,10 +195,10 @@
 
   // Single-flight: the online event, sign-in and sign-out can all ask for a flush at once; they share
   // one run instead of sending the same ops twice and racing each other's final save.
-  let _flushRun = null;
+  let _flushRun = null, flushAgain = false;
   function flushQueue() {
     if (_flushRun) return _flushRun;
-    _flushRun = _flushOnce().finally(() => { _flushRun = null; });
+    _flushRun = _flushOnce().finally(() => { _flushRun = null; if (flushAgain) { flushAgain = false; flushSoon(); } });
     return _flushRun;
   }
   let flushTimer = 0;
@@ -235,7 +258,7 @@
     if (!snapshot.length) return;
     const done = new Set();       // tokens sent or set aside
     const retry = new Map();      // token -> op with bumped attempts (transient failure, try again later)
-    let deadened = 0;
+    let deadened = 0, sentSome = false, waitsForParent = false;
     const deadItems = [];   // refused for good in this run: told to the user (auth-ui); lims-sync drops a lab result 0021 refused
     const opRowId = (op) => (op && op.row && op.row.id != null) ? String(op.row.id) : (op && op.id != null ? String(op.id) : '');
     // Persist progress after EVERY op, merged with the live queue. Ops enqueued while this run is
@@ -277,7 +300,8 @@
       } catch (thrown) {
         error = thrown;                                    // network / transport failure → transient
       }
-      if (!error) { markSent(op); done.add(t); persist(); continue; }   // success → drop from the queue
+      if (!error) { markSent(op); done.add(t); sentSome = true; persist(); continue; }   // success → drop from the queue
+      if (String(error.code || '') === '23503') waitsForParent = true;
       const http = Number(status || error.status || error.statusCode || 0);
       if (!isPermanentError(error, status) && (!http || http === 401)) { persist(); break; }   // no connection, or signed out: nothing is counted, all of it waits
       op.attempts = (op.attempts || 0) + 1;
@@ -309,6 +333,8 @@
       persist();
     }
     const remaining = persist();
+    // A record waited for its parent and something got through (the parent, most likely): one more run soon sends it.
+    if (waitsForParent && sentSome && remaining) flushAgain = true;
     if (deadened) console.warn('[HG_SYNC] ' + deadened + ' op(s) could not sync and were set aside (localStorage.' + DEAD_KEY + ')');
     document.dispatchEvent(new CustomEvent('hg:sync:flushed', { detail: { remaining, dead: loadDead().length, deadNew: deadened, deadItems } }));
   }
@@ -587,6 +613,8 @@
       _queueLen: queueLen,
       _deadLen: deadLen,
       _pendingKeys: pendingKeys,
+      _liveQueue: liveQueue,
+      _settle: settle,
       _flush: flushQueue
     };
 

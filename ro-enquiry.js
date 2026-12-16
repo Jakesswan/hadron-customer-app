@@ -57,6 +57,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function isN(v) { return typeof v === 'number' && isFinite(v); }
   // A typed number: '2,5' and '2.5' are both 2.5, '1 200' and '1,200' are 1200; anything that isn't a number is null.
+  // ('1,200' could also be 1.2: the form refuses that one comma with three digits after it, see ambiguousComma.)
   function num(v) {
     if (v == null) return null;
     if (typeof v === 'number') return isFinite(v) ? v : null;
@@ -226,10 +227,10 @@
   // The raw-water analysis. s = short label (summary), lim = SANS 241 hint (drinking water only).
   var AN_GROUPS = [['gen', 'General'], ['hard', 'Hardness & scaling'], ['salt', 'Salts & nutrients'], ['metal', 'Metals'], ['org', 'Organics, oxidants & bacteria']];
   var AN = [
-    { id: 'an_ph', g: 'gen', label: 'pH', s: 'pH', max: 14 },
+    { id: 'an_ph', g: 'gen', label: 'pH', s: 'pH', max: 14, lim: '5 to 9.7 (operational)' },
     { id: 'an_ec', g: 'gen', label: 'Conductivity (EC)', s: 'EC', units: 'ec', lim: '≤ 170 mS/m' },
     { id: 'an_tds', g: 'gen', label: 'Total dissolved solids (TDS)', s: 'TDS', unit: 'mg/L', lim: '≤ 1 200' },
-    { id: 'an_turb', g: 'gen', label: 'Turbidity', s: 'Turbidity', unit: 'NTU', lim: '≤ 1 (operational)' },
+    { id: 'an_turb', g: 'gen', label: 'Turbidity', s: 'Turbidity', unit: 'NTU', lim: '≤ 1 (operational), ≤ 5 (aesthetic)' },
     { id: 'an_sdi', g: 'gen', label: 'SDI (silt density index)', s: 'SDI', unit: '' },
     { id: 'an_th', g: 'hard', label: 'Total hardness', s: 'Hardness', unit: 'mg/L as CaCO₃' },
     { id: 'an_ca', g: 'hard', label: 'Calcium (Ca)', s: 'Ca', unit: 'mg/L' },
@@ -237,7 +238,7 @@
     { id: 'an_alk', g: 'hard', label: 'Total alkalinity', s: 'Alkalinity', unit: 'mg/L as CaCO₃' },
     { id: 'an_so4', g: 'hard', label: 'Sulphate (SO₄)', s: 'SO₄', unit: 'mg/L', lim: '≤ 500 (health), ≤ 250 (aesthetic)' },
     { id: 'an_sio2', g: 'hard', label: 'Silica (SiO₂)', s: 'SiO₂', unit: 'mg/L' },
-    { id: 'an_ba', g: 'hard', label: 'Barium (Ba)', s: 'Ba', unit: 'mg/L' },
+    { id: 'an_ba', g: 'hard', label: 'Barium (Ba)', s: 'Ba', unit: 'mg/L', lim: '≤ 0.7' },
     { id: 'an_sr', g: 'hard', label: 'Strontium (Sr)', s: 'Sr', unit: 'mg/L' },
     { id: 'an_f', g: 'hard', label: 'Fluoride (F)', s: 'F', unit: 'mg/L', lim: '≤ 1.5' },
     { id: 'an_na', g: 'salt', label: 'Sodium (Na)', s: 'Na', unit: 'mg/L', lim: '≤ 200' },
@@ -249,7 +250,7 @@
     { id: 'an_mn', g: 'metal', label: 'Manganese (Mn)', s: 'Mn', unit: 'mg/L', lim: '≤ 0.4 (health), ≤ 0.1 (aesthetic)' },
     { id: 'an_al', g: 'metal', label: 'Aluminium (Al)', s: 'Al', unit: 'mg/L', lim: '≤ 0.3' },
     { id: 'an_as', g: 'metal', label: 'Arsenic (As)', s: 'As', unit: 'µg/L', lim: '≤ 10 µg/L' },
-    { id: 'an_b', g: 'metal', label: 'Boron (B)', s: 'B', unit: 'mg/L' },
+    { id: 'an_b', g: 'metal', label: 'Boron (B)', s: 'B', unit: 'mg/L', lim: '≤ 2.4' },
     { id: 'an_toc', g: 'org', label: 'TOC', s: 'TOC', unit: 'mg/L' },
     { id: 'an_cod', g: 'org', label: 'COD', s: 'COD', unit: 'mg/L' },
     { id: 'an_cl2', g: 'org', label: 'Free chlorine', s: 'Free Cl₂', unit: 'mg/L' },
@@ -427,11 +428,14 @@
     var r = tds / ec; return { r: r, ok: r >= 0.55 && r <= 0.70 };
   }
 
-  // SANS 241-1:2015 limits, raw water (for a drinking-water plant): [field, label, limit, second (aesthetic) limit, unit, kind]
+  // SANS 241-1:2015 limits, raw water (for a drinking-water plant): [field, label, limit, second (stricter) limit, unit, kind,
+  // the second limit's kind (aesthetic unless given)]. pH has a range, 5 to 9.7 (operational): sansCheck tests it apart.
   var SANS241 = [
     ['an_no3', 'Nitrate', 11, null, 'mg/L as N', 'health'],
     ['an_f', 'Fluoride', 1.5, null, 'mg/L', 'health'],
     ['an_as', 'Arsenic', 10, null, 'µg/L', 'health'],
+    ['an_ba', 'Barium', 0.7, null, 'mg/L', 'health'],
+    ['an_b', 'Boron', 2.4, null, 'mg/L', 'health'],
     ['an_so4', 'Sulphate', 500, 250, 'mg/L', 'health'],
     ['an_fe', 'Iron', 2, 0.3, 'mg/L', 'health'],
     ['an_mn', 'Manganese', 0.4, 0.1, 'mg/L', 'health'],
@@ -441,7 +445,7 @@
     ['an_na', 'Sodium', 200, null, 'mg/L', 'aesthetic'],
     ['an_cl', 'Chloride', 300, null, 'mg/L', 'aesthetic'],
     ['an_nh3', 'Ammonia', 1.5, null, 'mg/L as N', 'aesthetic'],
-    ['an_turb', 'Turbidity', 5, null, 'NTU', 'aesthetic'],
+    ['an_turb', 'Turbidity', 5, 1, 'NTU', 'aesthetic', 'operational'],
     ['an_al', 'Aluminium', 0.3, null, 'mg/L', 'operational']
   ];
   function sansCheck(a) {
@@ -450,8 +454,10 @@
       var v = s[0] === 'an_no3' ? conv(a.an_no3, 'no3') : s[0] === 'an_ec' ? (function () { var e = conv(a.an_ec, 'ec'); return isN(e) ? e / 10 : null; })() : pos(a[s[0]]);
       if (!isN(v)) return;
       if (v > s[2]) out.push({ label: s[1], v: v, lim: s[2], unit: s[4], kind: s[5] });
-      else if (s[3] != null && v > s[3]) out.push({ label: s[1], v: v, lim: s[3], unit: s[4], kind: 'aesthetic' });
+      else if (s[3] != null && v > s[3]) out.push({ label: s[1], v: v, lim: s[3], unit: s[4], kind: s[6] || 'aesthetic' });
     });
+    var ph = pos(a.an_ph);
+    if (isN(ph) && (ph < 5 || ph > 9.7)) out.push({ label: 'pH', v: ph, lim: ph < 5 ? 5 : 9.7, unit: '', kind: 'operational', below: ph < 5 });
     return out;
   }
 
@@ -677,6 +683,15 @@
     ap(y2.eng && y2.eng.elements === 3, 'borehole 2.5 m³/h → 3 × 8040 (got ' + (y2.eng && y2.eng.elements) + ')');
     // 10) number entry: decimal comma and thousands
     ap(num('2,5') === 2.5 && num('1,200') === 1200 && num('1 200') === 1200 && num('0,025') === 0.025 && num('abc') === null, 'numbers: 2,5 · 1,200 · 1 200 · 0,025 · abc');
+    // ... but the form doesn't guess at one comma with three digits after it: 1025 or 1.025?
+    ap(/1025 or 1\.025/.test(numErr('1,025', {}) || '') && !numErr('1,234,567', {}) && !numErr('1,234.5', {}) && !numErr('1 025', {}) && !numErr('0,025', {}) && !numErr('1,02', {}) && !numErr('1.025', {}),
+      'typed 1,025 is asked about; 1,234,567 · 1,234.5 · 1 025 · 0,025 · 1,02 · 1.025 are not');
+    // SANS 241: barium and boron (chronic health), pH 5 to 9.7 (operational), turbidity 1 (operational) and 5 (aesthetic)
+    var sn = function (a) { return sansCheck(a).map(function (x) { return x.label + ':' + x.kind + ':' + x.lim + (x.below ? ':below' : ''); }).join(','); };
+    ap(sn({ an_ba: '0.8', an_b: '2.5' }) === 'Barium:health:0.7,Boron:health:2.4' && sn({ an_ba: '0.7', an_b: '2.4' }) === '', 'SANS 241 barium above 0.7, boron above 2.4');
+    ap(sn({ an_ph: '4.5' }) === 'pH:operational:5:below' && sn({ an_ph: '10' }) === 'pH:operational:9.7' && sn({ an_ph: '5' }) === '' && sn({ an_ph: '9.7' }) === '', 'SANS 241 pH outside 5 to 9.7');
+    ap(sn({ an_turb: '3' }) === 'Turbidity:operational:1' && sn({ an_turb: '6' }) === 'Turbidity:aesthetic:5' && sn({ an_turb: '1' }) === '', 'SANS 241 turbidity: above 1 operational, above 5 aesthetic');
+    ap(sansLine(sansCheck({ an_ph: '4.5' })[0]) === 'pH 4.5 — below the operational limit of 5', 'pH line reads "below"');
     // 11) a branch turned away from doesn't count: u_other only when "Something else"
     var eff = effective({ u_app: 'home', u_other: 'left behind', t_country: 'South Africa' });
     ap(!('u_other' in eff) && eff.u_app === 'home', 'hidden answers are dropped');
@@ -1122,7 +1137,7 @@
     var t = '≈ ' + fmt(sig2(r.tds), 0) + ' mg/L TDS';
     return r.tdsBasis === 'measured' ? t + ', from your analysis' : r.tdsBasis === 'ec' ? t + ', from the conductivity' : t + ' assumed — no analysis yet';
   }
-  function sansLine(s) { return s.label + ' ' + fmt(s.v, s.v < 10 ? 2 : 0) + ' ' + s.unit + ' — above the ' + s.kind + ' limit of ' + fmt(s.lim, 2) + (s.label === 'E. coli' ? ' (none allowed)' : ''); }
+  function sansLine(s) { return s.label + ' ' + fmt(s.v, s.v < 10 ? 2 : 0) + (s.unit ? ' ' + s.unit : '') + ' — ' + (s.below ? 'below' : 'above') + ' the ' + s.kind + ' limit of ' + fmt(s.lim, 2) + (s.label === 'E. coli' ? ' (none allowed)' : ''); }
 
   function assessHtml(r, staff) {
     var h = '';
@@ -1137,7 +1152,7 @@
     }
     if (r.pre.length) h += '<h4 class="rq-h4">Likely pre-treatment</h4>' + r.pre.map(flagHtml).join('');
     if (r.post.length) h += '<h4 class="rq-h4">After the RO</h4>' + r.post.map(flagHtml).join('');
-    if (r.sans.length) h += '<h4 class="rq-h4">Above SANS 241 drinking-water limits (raw water)</h4><ul class="rq-sans">' + r.sans.map(function (s) { return '<li>' + esc(sansLine(s)) + '</li>'; }).join('') + '</ul><p class="rq-hint">The RO and post-treatment have to bring these within the limits; the design confirms it.</p>';
+    if (r.sans.length) h += '<h4 class="rq-h4">Outside SANS 241 drinking-water limits (raw water)</h4><ul class="rq-sans">' + r.sans.map(function (s) { return '<li>' + esc(sansLine(s)) + '</li>'; }).join('') + '</ul><p class="rq-hint">The RO and post-treatment have to bring these within the limits; the design confirms it.</p>';
     if (r.checks.length) h += '<h4 class="rq-h4">Things to check</h4>' + r.checks.map(flagHtml).join('');
     if (staff && r.eng) h += engHtml(r);
     h += '<p class="rq-disc">Indicative only, from the answers given. Hadron’s engineers confirm the design with a full projection before quoting.</p>';
@@ -1294,8 +1309,9 @@
   }
   function doneHtml() {
     var d = S.done || {};
-    return '<div class="rq-wrap rq-done"><div class="rq-done-ic" aria-hidden="true">✓</div><h2 class="rq-step-title" id="rq_step_title" tabindex="-1">' + (d.queued ? 'Saved — it sends when you’re online' : 'Enquiry sent') + '</h2>' +
-      (d.ref ? '<p class="rq-ref">Reference <b>' + esc(d.ref) + '</b></p>' : '<p class="rq-hint" style="margin:4px 0 16px">' + (d.queued ? 'The connection isn’t there right now, so the enquiry waits in the app and goes as soon as it is. Its reference appears under Your enquiries then.' : '') + '</p>') +
+    // retry: online, but the send didn't get through straight away (slow, or cut off): the app goes on sending it.
+    return '<div class="rq-wrap rq-done"><div class="rq-done-ic" aria-hidden="true">✓</div><h2 class="rq-step-title" id="rq_step_title" tabindex="-1">' + (d.queued ? (d.retry ? 'Saved — still sending' : 'Saved — it sends when you’re online') : 'Enquiry sent') + '</h2>' +
+      (d.ref ? '<p class="rq-ref">Reference <b>' + esc(d.ref) + '</b></p>' : '<p class="rq-hint" style="margin:4px 0 16px">' + (d.queued ? (d.retry ? 'The connection is slow or broke off, so the app keeps the enquiry and goes on sending it. Its reference appears under Your enquiries once Hadron has it.' : 'The connection isn’t there right now, so the enquiry waits in the app and goes as soon as it is. Its reference appears under Your enquiries then.') : '') + '</p>') +
       '<section class="rq-card"><h3 class="rq-h3">What happens next</h3><ol class="rq-next"><li>A Hadron water specialist reviews the answers' + (d.analysis ? ' and the analysis' : '') + '.</li><li>We contact ' + (isStaff() ? 'the client' : 'you') + ' to confirm the details' + (d.test ? ' and arrange the water test' : '') + '.</li><li>' + (isStaff() ? 'The client receives' : 'You receive') + ' a proposal with the system design and the price.</li></ol></section>' +
       '<div class="rq-row"><button type="button" class="rq-btn primary" data-act="open" data-id="' + esc(d.id) + '">View the enquiry</button><button type="button" class="rq-btn ghost" data-act="copy-rec" data-id="' + esc(d.id) + '">Copy as text</button><button type="button" class="rq-btn ghost" data-act="home">Done</button></div></div>';
   }
@@ -1523,8 +1539,16 @@
     saveNow(); render(); scrollTop(); focusTitle();
   }
   function reqMsg(f) { return f.type === 'choice' || f.type === 'select' ? 'Choose one.' : f.type === 'multi' ? 'Choose at least one.' : f.type === 'check' ? 'Tick the box to agree.' : (f.type === 'unitnum' || f.type === 'number') ? 'Enter a number.' : 'Fill this in.'; }
+  // "1,025" can be 1025 (a thousands comma) or 1.025 (a decimal comma), a thousandfold apart: the form asks rather than
+  // guess. (num() still reads it as 1025, so an enquiry sent before this reads as it did when it was sent.)
+  function ambiguousComma(v) {
+    var s = typeof v === 'string' ? v.trim().replace(/[\s  ]/g, '') : '';
+    var m = /^([+-]?[1-9]\d{0,2}),(\d{3})$/.exec(s);
+    return m ? m[1] + ',' + m[2] + ' could be ' + m[1] + m[2] + ' or ' + m[1] + '.' + m[2] + '. Type it without the comma, or with a decimal point.' : null;
+  }
   function numErr(v, f) {
     if (isEmptyVal(v)) return null;
+    var amb = ambiguousComma(v); if (amb) return amb;
     var n = num(v); if (n == null) return 'Enter a number.';
     var min = f.min != null ? f.min : 0;
     if (n < min) return min === 0 ? 'Enter a number of 0 or more.' : 'Enter at least ' + min + '.';
@@ -1742,26 +1766,49 @@
       app: { version: (function () { var v = document.querySelector('.v'); return v ? v.textContent.trim() : ''; })() } };
     return { id: d.id, payload: payload };
   }
-  async function queueRow(row) {
+  // Into the offline queue, without waiting on the network: HG_DB writes it there before it sends anything, so it is kept
+  // even if the app is closed now. HG_DB then sends it at once when it can, one request at a time per enquiry, and the
+  // queue sends it again until the server has it. later: the server's row (with its ref) if that first send gets through,
+  // else null.
+  function queueRow(row) {
     var api = window.HG_DB && window.HG_DB[TABLE];
     if (!api) return { ok: false, error: { message: 'Sending isn’t available in this version of the app' } };
-    var out = null;
-    try { out = await api.upsert(row); } catch (e) { out = null; }
-    if (out && out.ref) return { ok: true, ref: out.ref, status: out.status, createdAt: out.created_at };
-    if (isPending(row.id)) return { queued: true };
+    var later = Promise.resolve(null);
+    try { later = Promise.resolve(api.upsert(row)).then(function (out) { return out && out.ref ? out : null; }, function () { return null; }); } catch (e) {}
+    if (isPending(row.id)) return { queued: true, later: later };
     return { ok: false, error: { message: 'This phone’s storage is full, so the enquiry couldn’t be kept for sending' } };
   }
   async function sendRecord(rec) {
     var row = stampOrg({ id: rec.id, payload: rec.payload }), sb = window.HG_SUPA;
     if (!sb || navigator.onLine === false || window.__hgOfflineSession) return queueRow(row);
-    var res;
+    // The server gets SEND_TIMEOUT_MS to answer. A send still going then is stopped before the queue takes the enquiry,
+    // so two uploads of it never run at once, and the button doesn't wait on the queue's own (longer) try.
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null, q = null, res = null;
     try {
-      res = await Promise.race([sb.from(TABLE).upsert(row).select('id, ref, status, created_at').maybeSingle(), wait(SEND_TIMEOUT_MS, { timeout: true })]);
-    } catch (e) { return queueRow(row); }
-    if (res && res.timeout) return queueRow(row);
-    if (res && !res.error && res.data) return { ok: true, ref: res.data.ref, status: res.data.status, createdAt: res.data.created_at };
-    if (res && res.error && isPermanent(res)) return { ok: false, error: Object.assign({ status: res.status }, res.error) };
-    return queueRow(row);
+      q = sb.from(TABLE).upsert(row).select('id, ref, status, created_at').maybeSingle();
+      if (ctrl && typeof q.abortSignal === 'function') q = q.abortSignal(ctrl.signal); else ctrl = null;
+      q = Promise.resolve(q);   // one request: a query builder sends again each time it is awaited
+      res = await Promise.race([q, wait(SEND_TIMEOUT_MS, { timeout: true })]);
+    } catch (e) { res = null; }
+    if (res && res.timeout && !ctrl) {   // this browser can't stop it: the queue takes it only once it has failed
+      return { queued: true, retry: true, later: q.then(function (r) { return r && !r.error && r.data ? r.data : null; }, function () { return null; })
+        .then(function (d) { return d || queueRow(row).later || null; }) };
+    }
+    if (res && res.timeout) ctrl.abort();
+    else if (res && !res.error && res.data) return { ok: true, ref: res.data.ref, status: res.data.status, createdAt: res.data.created_at };
+    else if (res && res.error && isPermanent(res)) return { ok: false, error: Object.assign({ status: res.status }, res.error) };
+    return Object.assign(queueRow(row), { retry: true });   // timed out, or a failure that may pass: the queue sends it
+  }
+  // The queue's send of an enquiry got through while the app is open: the list, and the screen that said it was still
+  // sending, show its reference now rather than at the next refresh.
+  function sentMeanwhile(id, out) {
+    var l = getList(), hit = false;
+    l.forEach(function (x, k) { if (x.id === id && x.queued) { l[k] = Object.assign({}, x, { ref: out.ref, status: out.status || x.status, createdAt: out.created_at || x.createdAt, queued: false, failed: false }); hit = true; } });
+    if (!hit) return;
+    saveList(l);
+    var ob = getOutbox(); if (ob[id]) { delete ob[id]; setOutbox(ob); }
+    if (S.view === 'done' && S.done && S.done.id === id) { S.done = Object.assign({}, S.done, { ref: out.ref, queued: false, retry: false }); render(); }
+    else if (S.view === 'home') render();
   }
   async function submit() {
     if (S.busy || !S.draft) return;
@@ -1786,9 +1833,10 @@
       list.unshift({ id: rec.id, ref: res.ref || null, status: res.status || 'submitted', createdAt: res.createdAt || rec.payload.submittedAt, updatedAt: nowIso(), summary: rec.payload.summary,
         queued: !!res.queued, mine: true, payload: cachePayload(rec.payload) });
       saveList(list);
-      S.done = { id: rec.id, ref: res.ref || null, queued: !!res.queued, analysis: rec.payload.answers.a_have === 'yes', test: rec.payload.answers.a_have === 'test' };
+      S.done = { id: rec.id, ref: res.ref || null, queued: !!res.queued, retry: !!(res.queued && res.retry), analysis: rec.payload.answers.a_have === 'yes', test: rec.payload.answers.a_have === 'test' };
       lsDel(DRAFT_KEY); lsDel(FILES_KEY); S.draft = null; S.files = {};
       S.view = 'done'; render(); scrollTop(); focusTitle();
+      if (res.queued && res.later) res.later.then(function (out) { if (out && out.ref) sentMeanwhile(rec.id, out); });
     } else { render(); errorSheet(res.error); }
   }
 
@@ -1817,7 +1865,7 @@
       L.push('', '_' + g[0] + '_');
       g[1].forEach(function (f) { L.push('• ' + f.t + (f.d ? ' — ' + f.d : '')); });
     });
-    if (r.sans.length) { L.push('', '_Above SANS 241 limits (raw water)_'); r.sans.forEach(function (s) { L.push('• ' + sansLine(s)); }); }
+    if (r.sans.length) { L.push('', '_Outside SANS 241 limits (raw water)_'); r.sans.forEach(function (s) { L.push('• ' + sansLine(s)); }); }
     L.push('', 'Indicative only — Hadron confirms the design after reviewing the analysis.');
     return L.join('\n');
   }

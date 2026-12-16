@@ -31,12 +31,13 @@
   const timeOf = (v) => Date.parse(v || '') || 0;
   const sampleTime = (s) => timeOf(pay(s).received) || timeOf(s.created_at);
   const resultDate = (r) => { const p = pay(r); return p.authorised || p.entered || r.recorded_at || r.created_at; };
-  const statusOf = (row) => pay(row).status || row.status;
-  // "<0.001": the qualifier is kept apart from the number in the payload, and is part of value_text
+  // The status column's, which the server checks (and, from 0028, copies into the payload); the payload's for a row without one
+  const statusOf = (row) => row.status || pay(row).status;
+  // "<0.001", ">2000": the qualifier is kept apart from the number in the payload, and is part of value_text
   function valueOf(r) {
     const p = pay(r);
     if (p.value == null || p.value === '') return r.value_text || '—';
-    return (p.qualifier === '<' ? '<' : '') + p.value;
+    return (p.qualifier === '<' || p.qualifier === '>' ? p.qualifier : '') + p.value;
   }
   function testNameOf(r) {
     const p = pay(r), id = p.testId || r.test_code;

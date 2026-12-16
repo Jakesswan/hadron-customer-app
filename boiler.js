@@ -52,14 +52,15 @@
   var S = loadSettings();
 
   // Nalco Table 11.5 — control limits for PHOSPHATE-RESIDUAL programs vs drum pressure.
-  // psigLo/psigHi gauge; TDS/PO4/SiO2/N2H4 mg/L; pH range. <600 psig uses soft-feedwater limits.
+  // psigLo/psigHi gauge; TDS/PO4/SiO2/N2H4 mg/L; pH range. ≤600 psig uses soft-feedwater limits.
+  // The bands are psig classes; mpaLo/mpaHi are those psig edges in MPa to 3 decimals (600 psig = 4.137 MPa), for display.
   var TABLE_115 = [
-    { psigLo: 0, psigHi: 600, mpaLo: 0, mpaHi: 4.1, tds: null, po4: null, phLo: null, phHi: null, sio2: null, n2h4: null, note: 'use the same limits as for soft feedwaters' },
-    { psigLo: 601, psigHi: 750, mpaLo: 4.1, mpaHi: 5.2, tds: 970, po4: '20–40', phLo: 9.8, phHi: 10.2, sio2: 30, n2h4: '0.04–0.06' },
-    { psigLo: 751, psigHi: 900, mpaLo: 5.2, mpaHi: 6.2, tds: 750, po4: '15–25', phLo: 9.8, phHi: 10.2, sio2: 20, n2h4: '0.05–0.06' },
-    { psigLo: 901, psigHi: 1000, mpaLo: 6.2, mpaHi: 6.9, tds: 600, po4: '15–25', phLo: 9.4, phHi: 9.7, sio2: 8, n2h4: '0.04–0.06' },
-    { psigLo: 1001, psigHi: 1500, mpaLo: 6.9, mpaHi: 10.3, tds: 100, po4: '5–10', phLo: 9.4, phHi: 9.7, sio2: 2, n2h4: '0.04–0.06' },
-    { psigLo: 1501, psigHi: 2000, mpaLo: 10.3, mpaHi: 13.8, tds: 50, po4: '5–10', phLo: 9.4, phHi: 9.7, sio2: 1, n2h4: '0.04–0.06' }
+    { psigLo: 0, psigHi: 600, mpaLo: 0, mpaHi: 4.137, tds: null, po4: null, phLo: null, phHi: null, sio2: null, n2h4: null, note: 'use the same limits as for soft feedwaters' },
+    { psigLo: 601, psigHi: 750, mpaLo: 4.137, mpaHi: 5.171, tds: 970, po4: '20–40', phLo: 9.8, phHi: 10.2, sio2: 30, n2h4: '0.04–0.06' },
+    { psigLo: 751, psigHi: 900, mpaLo: 5.171, mpaHi: 6.205, tds: 750, po4: '15–25', phLo: 9.8, phHi: 10.2, sio2: 20, n2h4: '0.05–0.06' },
+    { psigLo: 901, psigHi: 1000, mpaLo: 6.205, mpaHi: 6.895, tds: 600, po4: '15–25', phLo: 9.4, phHi: 9.7, sio2: 8, n2h4: '0.04–0.06' },
+    { psigLo: 1001, psigHi: 1500, mpaLo: 6.895, mpaHi: 10.342, tds: 100, po4: '5–10', phLo: 9.4, phHi: 9.7, sio2: 2, n2h4: '0.04–0.06' },
+    { psigLo: 1501, psigHi: 2000, mpaLo: 10.342, mpaHi: 13.790, tds: 50, po4: '5–10', phLo: 9.4, phHi: 9.7, sio2: 1, n2h4: '0.04–0.06' }
   ];
   // Nalco Table 31.2 — typical combustion efficiency by fuel (%), estimation only.
   var FUELS = [['coal', 'Coal', 89], ['wood', 'Wood', 74], ['oil2', 'No. 2 Oil', 88], ['oil6', 'No. 6 Oil', 88], ['gas', 'Natural Gas', 85]];
@@ -146,6 +147,9 @@
     r.pctBD = isN(r.pctBD_flow) ? r.pctBD_flow : (isN(r.BD) && isN(r.FW) ? 100 * r.BD / r.FW : (isN(r.pctBD_chem) ? r.pctBD_chem : null));
     r.pctMU = isN(r.pctMU_flow) ? r.pctMU_flow : r.pctMU_chem;
     if (isN(r.pctBD) && !isN(r.COC)) { r.COC = 100 / r.pctBD; }        // 9.6
+    // At 1 cycle all the feedwater leaves as blowdown, and below 1 the boiler water is weaker than the feedwater: neither
+    // can happen in a steaming boiler, so the inputs behind it are wrong.
+    r.cocUnder = isN(r.COC) && r.COC <= 1;
 
     // Balance identities (informational)
     if (isN(MU) && isN(RC) && isN(DA)) r.FW_balance = MU + RC + DA - (Vv || 0);   // 9.8  FW = MU + RC + DA − V
@@ -169,9 +173,9 @@
     var limiting = sorted[0];
     var cap = cocCap(s), capped = limiting.coc > cap;
     var practicalMax = capped ? cap : limiting.coc;                                // Table 11.5 footnote: the cap holds whatever the species allow
-    var pctBD = 100 / practicalMax;                                                // %BD = 100/COC_max (9.6)
+    var pctBD = practicalMax > 1 ? 100 / practicalMax : null;                       // %BD = 100/COC_max (9.6); at COC ≤ 1 no blowdown holds it
     var opportunity = null;
-    if (sorted.length > 1 && !capped) {                                            // (at the cap, reducing a species gains nothing)
+    if (sorted.length > 1 && !capped && isN(pctBD)) {                              // (at the cap, reducing a species gains nothing)
       var next = sorted[1];
       var nextCapped = next.coc > cap, nextCoc = nextCapped ? cap : next.coc;
       var pctBD2 = 100 / nextCoc;
@@ -191,14 +195,17 @@
 
   // D. CONTROL LIMITS vs DRUM PRESSURE (Table 11.5). pressureMPa (gauge) → limit row, or { outside: 'negative' | 'above' }:
   // a pressure the table doesn't cover never borrows another band's limits.
+  // A pressure belongs to the first band whose top (in psig, converted exactly) it doesn't exceed, so 600 psig is in
+  // 0–600 and 601 in 601–750. The 0.0005 MPa allowance (the rounding of the shown 3-decimal edge) keeps a reading on a
+  // shown edge, 4.137 MPa typed or 600 psig, in the band it tops.
   function controlLimits(pressureMPa) {
     if (!isN(pressureMPa)) return null;
     if (pressureMPa < 0) return { outside: 'negative' };
+    for (var i = 0; i < TABLE_115.length; i++) { if (pressureMPa <= TABLE_115[i].psigHi / K.press + 0.0005) return TABLE_115[i]; }
     var top = TABLE_115[TABLE_115.length - 1];
-    if (pressureMPa > top.mpaHi + 1e-9) return { outside: 'above', mpaHi: top.mpaHi, psigHi: top.psigHi };
-    for (var i = 0; i < TABLE_115.length; i++) { if (pressureMPa >= TABLE_115[i].mpaLo && pressureMPa < TABLE_115[i].mpaHi) return TABLE_115[i]; }
-    return top;
+    return { outside: 'above', mpaHi: top.mpaHi, psigHi: top.psigHi };
   }
+  function mpaTxt(v) { return v ? v.toFixed(3) : '0'; }
   // A reading against a table range such as '20–40'
   function inRange(v, range) { var p = String(range).split('–').map(Number); return v >= p[0] - 1e-9 && v <= p[1] + 1e-9; }
 
@@ -247,9 +254,21 @@
     assert(mcCap.capped && mcCap.speciesMax === 175 && !mc.capped, '1b) cap reported only when it limits');
     ap(maxCycles([{ key: 'a', label: 'A', fw: 100, limit: 4000 }, { key: 'b', label: 'B', fw: 1, limit: 200 }], DEFAULTS).opportunity.nextCoc, 50, 0.1, '1b) opportunity stops at the cap');
 
+    // 1d) a feedwater already at its limit: no blowdown holds it, and no 100/0
+    var mc0 = maxCycles([{ key: 'sio2', label: 'Silica', fw: 1, limit: 0 }], DEFAULTS);
+    assert(mc0.practicalMax === 0 && mc0.pctBD === null && maxCycles([{ key: 'tds', label: 'TDS', fw: 400, limit: 300 }], DEFAULTS).pctBD === null, '1d) limit 0, or feedwater above the limit: no minimum blowdown');
+    assert(massBalance({ S: 10000, tdsFW: 300, tdsBD: 200 }, true, DEFAULTS).cocUnder === true && massBalance({ S: 10000, COCtarget: 20 }, true, DEFAULTS).cocUnder === false, '1d) COC below 1 is flagged');
+
     // 1c) Table 11.5 look-up
-    assert(controlLimits(6.5).tds === 600 && controlLimits(13.8).tds === 50 && controlLimits(1).tds === null, '1c) bands');
-    assert(controlLimits(13.9).outside === 'above' && controlLimits(-0.1).outside === 'negative', '1c) outside the table');
+    assert(controlLimits(6.5).tds === 600 && controlLimits(13.79).tds === 50 && controlLimits(1).tds === null, '1c) bands');
+    assert(controlLimits(13.8).outside === 'above' && controlLimits(13.9).outside === 'above' && controlLimits(-0.1).outside === 'negative', '1c) outside the table (13.8 MPa is 2001.5 psig)');
+    // a boiler on an edge: 600 psig is in 0–600, 601 psig in 601–750, typed in psig or as the shown MPa
+    var edgeOk = true;
+    TABLE_115.forEach(function (b, i) {
+      if (controlLimits(b.psigHi / K.press) !== b || controlLimits(b.mpaHi) !== b) edgeOk = false;
+      if (i + 1 < TABLE_115.length && controlLimits((b.psigHi + 1) / K.press) !== TABLE_115[i + 1]) edgeOk = false;
+    });
+    assert(edgeOk && controlLimits(4.1) === TABLE_115[0] && controlLimits(4.14) === TABLE_115[1], '1c) band edges (600 psig = 4.137 MPa, 4.1 MPa below it)');
     assert(inRange(20, '20–40') && !inRange(41, '20–40') && inRange(0.06, '0.04–0.06') && !inRange(0.03, '0.04–0.06'), '1c) PO4 and N2H4 ranges');
 
     // 2) internal consistency S=10000, COC=20
@@ -489,15 +508,15 @@
     if (mc) {
       mc.sorted.forEach(function (r) { mcOut += row('COC max — ' + r.label, r.coc, null, 1, r.label === mc.limiting ? 'act' : 'ok', ''); });
       var by = mc.capped ? 'the ' + mc.cap + '-cycle cap' : mc.limiting;
-      mcOut += '<div class="bo-flag info">Practical max COC = <b>' + mc.practicalMax.toFixed(1) + '</b>, limited by <b>' + esc(by) + '</b>' + (mc.capped ? ' (' + esc(mc.species) + ' alone would allow ' + mc.speciesMax.toFixed(1) + ')' : '') + ' → minimum blowdown <b>' + mc.pctBD.toFixed(2) + '% of feedwater</b>. <span class="bo-note" style="display:inline;">COC_max = boiler limit ÷ feedwater conc (Table 9.1); %BD = 100/COC (9.6).</span></div>';
+      mcOut += '<div class="bo-flag info">Practical max COC = <b>' + mc.practicalMax.toFixed(1) + '</b>, limited by <b>' + esc(by) + '</b>' + (mc.capped ? ' (' + esc(mc.species) + ' alone would allow ' + mc.speciesMax.toFixed(1) + ')' : '') + (isN(mc.pctBD) ? ' → minimum blowdown <b>' + mc.pctBD.toFixed(2) + '% of feedwater</b>' : '') + '. <span class="bo-note" style="display:inline;">COC_max = boiler limit ÷ feedwater conc (Table 9.1); %BD = 100/COC (9.6).</span></div>';
       if (mc.capped) mcOut += '<div class="bo-flag amber">⚠ Industrial boilers should not be operated above ' + mc.cap + ' cycles, whatever the species limits allow (Nalco Table 11.5 footnote).</div>';
       if (mc.practicalMax <= 1) mcOut += '<div class="bo-flag red">🔴 ' + esc(mc.limiting) + ' in the feedwater is already at or above its boiler limit: blowdown cannot hold it. Check the two values, or treat the feedwater.</div>';
       if (mc.opportunity && mc.opportunity.savingPct > 0.5) {
         var o = mc.opportunity;
         mcOut += '<div class="bo-flag amber">💡 Opportunity: reduce <b>' + esc(o.limiting) + '</b> in the makeup and <b>' + esc(o.next) + '</b> becomes limiting at COC ' + o.nextCoc.toFixed(1) + ' → %BD falls ' + o.pctBD.toFixed(2) + '% → ' + o.pctBD2.toFixed(2) + '% (a <b>' + o.savingPct.toFixed(0) + '% blowdown cut</b>). Less blowdown = fuel savings (larger with no blowdown heat recovery), plus lower makeup-water and sewer cost.</div>';
       }
-      res.push({ label: 'Practical max COC', value: mc.practicalMax.toFixed(1) + ' (' + (mc.capped ? 'limited by ' + by + '; ' + mc.species + ' alone ' + mc.speciesMax.toFixed(1) : mc.limiting) + ')' }, { label: 'Min blowdown', value: mc.pctBD.toFixed(2) + '%' });
-      sum.push('Max COC ' + mc.practicalMax.toFixed(1) + ' (' + by + ') · %BD ' + mc.pctBD.toFixed(2));
+      res.push({ label: 'Practical max COC', value: mc.practicalMax.toFixed(1) + ' (' + (mc.capped ? 'limited by ' + by + '; ' + mc.species + ' alone ' + mc.speciesMax.toFixed(1) : mc.limiting) + ')' }, { label: 'Min blowdown', value: isN(mc.pctBD) ? mc.pctBD.toFixed(2) + '%' : 'not possible: feedwater at or above the limit' });
+      sum.push('Max COC ' + mc.practicalMax.toFixed(1) + ' (' + by + ')' + (isN(mc.pctBD) ? ' · %BD ' + mc.pctBD.toFixed(2) : ' · blowdown cannot hold it'));
     } else mcOut = '<p class="bo-note">Enter a feedwater concentration and a boiler limit for at least one species.</p>';
     setHtml('bo_max_out', mcOut);
     // silica ratio
@@ -519,9 +538,10 @@
     if (mb.lowTds) mbOut += '<div class="bo-flag amber">⚠ Feedwater TDS is below ' + S.lowTdsFw + ' mg/L (demineralised makeup) — TDS-based blowdown does not apply. Use the tracer method in the high-purity section.</div>';
     // chemistry (gated)
     if (!gate && (isN(mbIn.tdsFW) || isN(mbIn.tdsBD))) mbOut += '<div class="bo-flag amber">⚠ Tick both sampling acknowledgements at the top to unlock the conductivity/TDS results.</div>';
-    mbOut += row('COC (cycles)' + (mb.cocBasis ? ' <span class="bo-note" style="display:inline;">(' + mb.cocBasis + ')</span>' : ''), mb.COC, null, 2, mb.cocOverCap ? 'act' : (isN(mb.COC) ? 'ok' : 'none'), fx('COC = 100/%BD; or BW conc ÷ FW conc', '9.6 / 9.7a', 'chemistry preferred; gated behind sampling acks'));
+    mbOut += row('COC (cycles)' + (mb.cocBasis ? ' <span class="bo-note" style="display:inline;">(' + mb.cocBasis + ')</span>' : ''), mb.COC, null, 2, (mb.cocOverCap || mb.cocUnder) ? 'act' : (isN(mb.COC) ? 'ok' : 'none'), fx('COC = 100/%BD; or BW conc ÷ FW conc', '9.6 / 9.7a', 'chemistry preferred; gated behind sampling acks'));
     if (mb.cocOverCap) mbOut += '<div class="bo-flag red">🔴 COC ' + mb.COC.toFixed(1) + ' exceeds ' + cocCap(S) + ' — industrial boilers should NOT be operated above ' + cocCap(S) + ' cycles regardless of TDS limits (Nalco Table 11.5 footnote).</div>';
-    mbOut += row('%BD (of feedwater)', mb.pctBD, null, 2, isN(mb.pctBD) ? 'ok' : 'none', fx('%BD = 100·BD/FW; or 100·TDS_FW/TDS_BD', '9.2 / 9.4', ''));
+    if (mb.cocUnder) mbOut += '<div class="bo-flag red">🔴 COC ' + mb.COC.toFixed(2) + ' is not possible in a steaming boiler: at 1 all the feedwater leaves as blowdown, and below 1 the boiler water would be weaker than the feedwater. Check the values it comes from' + (mb.cocBasis ? ' (' + esc(mb.cocBasis) + ')' : '') + '.</div>';
+    mbOut += row('%BD (of feedwater)', mb.pctBD, null, 2, isN(mb.pctBD) ? (mb.pctBD >= 100 ? 'act' : 'ok') : 'none', fx('%BD = 100·BD/FW; or 100·TDS_FW/TDS_BD', '9.2 / 9.4', ''));
     mbOut += row('%MU (of feedwater)', mb.pctMU, null, 2, isN(mb.pctMU) ? 'ok' : 'none', fx('%MU = 100·MU/FW; or 100·(TDS_FW−TDS_C)/(TDS_MU−TDS_C)', '9.3 / 9.5', ''));
     mbOut += row('Blowdown BD', mb.BD, 'flow', 1, isN(mb.BD) ? 'ok' : 'none', fx('BD = S/(COC − 1)', '9.7c', ''));
     mbOut += row('Feedwater FW', mb.FW, 'flow', 1, isN(mb.FW) ? 'ok' : 'none', fx('FW = S + BD  (=S·COC/(COC−1))', '9.7d / 9.7e', ''));
@@ -530,7 +550,7 @@
     if (isN(mb.FW_balance)) mbOut += row('FW (balance)', mb.FW_balance, 'flow', 1, 'ok', fx('FW = MU + RC + DA − V', '9.8', ''));
     if (isN(mb.S_balance)) mbOut += row('Steam (balance)', mb.S_balance, 'flow', 1, 'ok', fx('S = RC + NRC', '9.9', ''));
     setHtml('bo_mb_out', mbOut);
-    if (isN(mb.COC)) { sum.push('COC ' + mb.COC.toFixed(1) + (isN(mb.pctBD) ? ' · %BD ' + mb.pctBD.toFixed(2) : '')); if (isN(mb.BD)) res.push({ label: 'Blowdown', value: dsp(mb.BD, 'flow', 1) + ' ' + U('flow') }); }
+    if (isN(mb.COC)) { sum.push('COC ' + mb.COC.toFixed(1) + (mb.cocUnder ? ' (not possible: check the inputs)' : '') + (isN(mb.pctBD) ? ' · %BD ' + mb.pctBD.toFixed(2) : '')); if (isN(mb.BD)) res.push({ label: 'Blowdown', value: dsp(mb.BD, 'flow', 1) + ' ' + U('flow') }); }
     [['Steam S', mbIn.S, 'flow'], ['Feedwater FW', mbIn.FW, 'flow']].forEach(function (p) { if (isN(p[1])) inp.push({ label: p[0], value: dsp(p[1], p[2], 1) + ' ' + U(p[2]) }); });
 
     /* D — control limits */
@@ -541,10 +561,10 @@
     var entered = [['TDS', rTds], ['PO₄', rPo4], ['pH', rPh], ['SiO₂', rSi], ['N₂H₄', rHy]].filter(function (p) { return isN(p[1]); }).map(function (p) { return p[0]; });
     var notJudged = entered.length ? ' <b>Not judged: ' + entered.join(', ') + '.</b>' : '';
     if (cl && cl.outside === 'negative') clOut = '<div class="bo-flag red">🔴 Input error: drum pressure cannot be negative. Enter the gauge pressure in ' + U('press') + '.' + notJudged + '</div>';
-    else if (cl && cl.outside === 'above') clOut = '<div class="bo-flag red">🔴 ' + dsp(pMPa, 'press', UNITS === 'imperial' ? 0 : 1) + ' ' + U('press') + ' is outside the table, which stops at ' + (UNITS === 'imperial' ? cl.psigHi + ' psig' : cl.mpaHi + ' MPag') + '. It has no limits for this pressure: check the value and its unit, or use the boiler maker\'s limits.' + notJudged + '</div>';
+    else if (cl && cl.outside === 'above') clOut = '<div class="bo-flag red">🔴 ' + dsp(pMPa, 'press', UNITS === 'imperial' ? 0 : 1) + ' ' + U('press') + ' is outside the table, which stops at ' + (UNITS === 'imperial' ? cl.psigHi + ' psig' : mpaTxt(cl.mpaHi) + ' MPag') + '. It has no limits for this pressure: check the value and its unit, or use the boiler maker\'s limits.' + notJudged + '</div>';
     else if (cl) {
-      var band = (UNITS === 'imperial' ? (cl.psigLo + '–' + cl.psigHi + ' psig') : (cl.mpaLo + '–' + cl.mpaHi + ' MPag'));
-      if (cl.tds == null) clOut += '<div class="bo-flag amber">⚠ Below 600 psig (4.1 MPag) this table has no limits of its own: it says to ' + esc(cl.note) + ', which are not in this tool. Use the limits from the boiler maker or your treatment programme.' + notJudged + '</div>';
+      var band = (UNITS === 'imperial' ? (cl.psigLo + '–' + cl.psigHi + ' psig') : (mpaTxt(cl.mpaLo) + '–' + mpaTxt(cl.mpaHi) + ' MPag'));
+      if (cl.tds == null) clOut += '<div class="bo-flag amber">⚠ At 600 psig (4.137 MPag) and below, this table has no limits of its own: it says to ' + esc(cl.note) + ', which are not in this tool. Use the limits from the boiler maker or your treatment programme.' + notJudged + '</div>';
       else {
         clOut += '<div class="bo-flag info">Band <b>' + band + '</b> (phosphate-residual program): TDS ≤ ' + cl.tds + ' · PO₄ ' + cl.po4 + ' · pH ' + cl.phLo + '–' + cl.phHi + ' · SiO₂ ≤ ' + cl.sio2 + ' · N₂H₄ ' + cl.n2h4 + ' (mg/L).</div>';
         if (isN(rTds)) clOut += row('TDS reading vs ≤ ' + cl.tds, rTds, 'conc', 0, rTds <= cl.tds ? 'ok' : 'act', fx('limit ≤ ' + cl.tds + ' mg/L', 'Table 11.5', ''));

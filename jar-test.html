@@ -827,13 +827,9 @@ function runDiagnostics(jars, tgtTurb, phMin, phMax) {
     });
   }
 
-  // D3: Turbidity decreases then increases (charge reversal)
-  const turbSeq = sorted.map(j=>j.turb);
-  let foundReversal = false;
-  for (let i=1;i<turbSeq.length-1;i++) {
-    if (turbSeq[i] < turbSeq[i-1] && turbSeq[i] < turbSeq[i+1]) { foundReversal=true; break; }
-  }
-  if (foundReversal) {
+  // D3: Turbidity decreases then increases (charge reversal): the lowest turbidity lies inside the dose range
+  const trend = turbTrend(jars);
+  if (trend.where === 'inside') {
     msgs.push({
       code:'D-03',
       text:'Turbidity follows a U-shaped trend across the dose range: decreasing then increasing at higher doses. This is characteristic of coagulant overdosing and potential charge reversal — restabilisation of colloidal particles due to excessive positive charge imbalance. Recommendation: The optimal dose is near the turbidity minimum. Reduce the maximum tested dose and consider extending flocculation time at the optimum.'
@@ -844,9 +840,15 @@ function runDiagnostics(jars, tgtTurb, phMin, phMax) {
   const allTurbFail = jars.every(j=>j.turb > tgtTurb);
   const phGenOk = jars.filter(j=>j.ph>=phMin && j.ph<=phMax).length >= jars.length*0.7;
   if (allTurbFail && phGenOk) {
+    // More coagulant only helps while turbidity is still falling at the highest dose tested (as D-03 and the directive)
+    const minD = trend.minDose.toFixed(1);
     msgs.push({
       code:'D-04',
-      text:'All tested jars exceed the turbidity target despite pH remaining within acceptable bounds. This suggests the coagulant dose range tested is insufficient, or rapid mix energy input is inadequate. Recommendation: Extend the dose range upward by 30–50% and re-test. Verify G-value at the rapid mix stage; target ≥300 s⁻¹ for 30–60 seconds.'
+      text: trend.where === 'inside'
+        ? `All tested jars exceed the turbidity target despite pH remaining within acceptable bounds. Turbidity was lowest at ${minD} mg/L, inside the tested range, and rose at higher doses (see D-03), so a higher dose will not reach the target. Recommendation: Re-test with closer dose steps around ${minD} mg/L. If that still misses the target, look at the coagulation pH, another coagulant or a coagulant aid, and the rapid mix: target G ≥300 s⁻¹ for 30–60 seconds.`
+        : trend.where === 'bottom'
+        ? `All tested jars exceed the turbidity target despite pH remaining within acceptable bounds. Turbidity was lowest at the lowest dose tested (${minD} mg/L) and rose with dose, so the range tested may be too high. Recommendation: Re-test at lower doses. Verify G-value at the rapid mix stage; target ≥300 s⁻¹ for 30–60 seconds.`
+        : 'All tested jars exceed the turbidity target despite pH remaining within acceptable bounds. This suggests the coagulant dose range tested is insufficient, or rapid mix energy input is inadequate. Recommendation: Extend the dose range upward by 30–50% and re-test. Verify G-value at the rapid mix stage; target ≥300 s⁻¹ for 30–60 seconds.'
     });
   }
 
@@ -855,7 +857,7 @@ function runDiagnostics(jars, tgtTurb, phMin, phMax) {
   if (turbOkPhBorderHigh) {
     msgs.push({
       code:'D-05',
-      text:'One or more jars achieve turbidity compliance with final pH marginally above the upper bound. This indicates effective coagulation chemistry but an alkalinity surplus. Recommendation: A small reduction in coagulant dose or a low-volume acid trim may be sufficient to bring pH into the acceptable range without sacrificing turbidity removal.'
+      text:'One or more jars achieve turbidity compliance with final pH marginally above the upper bound. This indicates effective coagulation chemistry but an alkalinity surplus. Recommendation: A low-volume acid or CO₂ trim may be sufficient to bring pH into the acceptable range without sacrificing turbidity removal. A slightly higher coagulant dose also lowers pH (the coagulant consumes alkalinity), but confirm the higher dose still meets the turbidity target; a lower dose would raise pH further.'
     });
   }
 
@@ -872,6 +874,25 @@ function runDiagnostics(jars, tgtTurb, phMin, phMax) {
   }
 
   return msgs;
+}
+
+// Where the lowest final turbidity lies in the dose range: 'top' (still falling at the highest dose), 'inside' (falls,
+// then rises: D-03) or 'bottom' (lowest at the lowest dose, rising with dose). minDose: the dose that gave it (the lowest
+// such dose, if two tie). D-03, D-04 and the directive all go by this, so they can't advise opposite things.
+function turbTrend(jars) {
+  const s = [...jars].sort((a,b)=>a.coag-b.coag), t = s.map(j=>j.turb), min = Math.min(...t);
+  const where = t[0] > min && t[t.length-1] > min ? 'inside' : t[t.length-1] === min ? 'top' : 'bottom';
+  return { where, minDose: s[t.indexOf(min)].coag };
+}
+
+// The directive's first step when no jar met every constraint.
+function doseStep(jars, tgtTurb, phMin, phMax) {
+  const met = [...jars].filter(j=>j.turb <= tgtTurb).sort((a,b)=>a.coag-b.coag);
+  if (met.length) return `Do not extend the dose range: turbidity met the target at ${met.map(j=>j.coag.toFixed(1)).join(', ')} mg/L. Bring the final pH into ${phMin}–${phMax} at those doses and re-test.`;
+  const trend = turbTrend(jars), minD = trend.minDose.toFixed(1);
+  if (trend.where === 'inside') return `Do not extend the dose range upward: turbidity was lowest at ${minD} mg/L and rose at higher doses (D-03). Re-test with closer dose steps around ${minD} mg/L.`;
+  if (trend.where === 'bottom') return `Test lower coagulant doses: turbidity was lowest at the lowest dose tested (${minD} mg/L) and rose with dose.`;
+  return `Extend the coagulant dose range — test at doses ${(Math.max(...jars.map(j=>j.coag))*1.3).toFixed(0)} mg/L and above.`;
 }
 
 // ─── WHAT-IF ──────────────────────────────────────────────────────────────────
@@ -903,6 +924,10 @@ function whatIfMessage(jar, scored, tgtTurb, phMin, phMax, allJars) {
     if (lower.length) {
       return `A lower coagulant dose (${lower[lower.length-1].coag.toFixed(1)} mg/L) already met the turbidity target, so do not increase the dose from this jar: it may be overdosed.`;
     }
+    // (no jar met the target: the next step follows the turbidity trend, as D-03, D-04 and the directive do)
+    const trend = turbTrend(allJars);
+    if (trend.where === 'inside') return `Insufficient data for interpolation. Turbidity was lowest at ${trend.minDose.toFixed(1)} mg/L and rose at higher doses (D-03), so re-test with closer dose steps around that dose rather than higher.`;
+    if (trend.where === 'bottom') return `Insufficient data for interpolation. Turbidity rose with dose from the lowest dose tested, so test lower doses.`;
     return `Insufficient data for interpolation. Extending the dose range upward is recommended.`;
   }
 
@@ -1434,7 +1459,7 @@ COST CONTEXT — TWO OPTIONS IDENTIFIED:
 No tested jar condition meets all treatment constraints. The selected condition (${bestJ.name}) represents the best available result but does not achieve compliance.
 
 Required actions before full-scale implementation:
-  1. Extend the coagulant dose range — test at doses ${(Math.max(...jars.map(j=>j.coag))*1.3).toFixed(0)} mg/L and above.
+  1. ${doseStep(jars, tgtTurb, phMin, phMax)}
   2. ${diags.some(d=>d.code==='D-01') ? 'Apply alkalinity correction (lime or soda ash) before re-testing.' : 'Evaluate alternative coagulant chemistries (PACl, ferric sulphate).'}
   3. ${diags.some(d=>d.code==='D-02') ? 'Consider CO₂ or acid pre-dosing to control source water alkalinity.' : 'Verify rapid mix energy input (target G ≥ 300 s⁻¹).'}
   4. Re-evaluate target thresholds if source water quality cannot support current standards without additional pre-treatment.

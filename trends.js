@@ -178,15 +178,16 @@
   }
 
   function inSpec(r) {
+    const min = r.specMin === 0 ? null : r.specMin;   // a minimum of 0 is no limit, as the lab judges it (lims.js judge)
     if (r.under) {   // "<x", as the lab judges it: in when x is at or below the maximum ("<1" organism for 0), else it can't be said
-      if (r.specMin == null && r.specMax == null) return null;
-      if (r.specMin != null && r.specMin > 0) return r.value <= r.specMin ? false : null;
+      if (min == null && r.specMax == null) return null;
+      if (min != null && min > 0) return r.value <= min ? false : null;
       return r.specMax == null || r.value <= r.specMax || (r.micro && r.specMax === 0 && r.value <= 1) ? true : null;
     }
     if (typeof r.pass === 'boolean') return r.pass;
-    if (r.specMin != null && r.value < r.specMin) return false;
+    if (min == null && r.specMax == null) return null;         // no spec → not judged
+    if (min != null && r.value < min) return false;
     if (r.specMax != null && r.value > r.specMax) return false;
-    if (r.specMin == null && r.specMax == null) return null;         // no spec → not judged
     return true;
   }
 
@@ -524,7 +525,7 @@
   }
 
   window.hgTrendsExportPdf = async function () {
-    if (!(window.jspdf && window.jspdf.jsPDF)) { toast(navigator.onLine === false ? 'Making the PDF needs an internet connection: try again when you’re online' : 'PDF library still loading — try again'); return; }
+    if (!(window.jspdf && window.jspdf.jsPDF)) { toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.'); return; }   // (jsPDF is part of the app, offline too: missing, it didn't load)
     const ctx = currentContext();
     if (!ctx.rows.length) { toast('Nothing to export for this selection'); return; }
     const rows = ctx.rows;
@@ -550,7 +551,11 @@
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18);
     doc.text('Water-Quality Trend Report', 40, 30);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-    doc.text(P((window.HG_PROFILE && window.HG_PROFILE.organisations && window.HG_PROFILE.organisations.name) || 'The Hadron Group'), 40, 48);
+    // Whose readings these are: the account's company (as last known, on an offline start). Never "The Hadron Group" for want of
+    // a name: a customer's report would carry Hadron's.
+    let orgName = (window.HG_PROFILE && window.HG_PROFILE.organisations && window.HG_PROFILE.organisations.name) || '';
+    if (!orgName) { try { orgName = localStorage.getItem('hg-last-org-name') || ''; } catch (_) {} }
+    if (orgName) doc.text(P(orgName), 40, 48);
 
     let y = 90;
     doc.setTextColor(30, 38, 45); doc.setFontSize(11);

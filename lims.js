@@ -253,8 +253,7 @@
   window.limsCanManageClients = limsCanManageClients;
   // A lab result's next steps are the owner's too, by the same rule and the server's (0010: an operator may add rows, not change
   // them; 0021): sending one for review, reviewing, authorising, changing a saved one, moving a sample on. This goes by the
-  // account's app role, never by the LIMS user: every signed-in user is a LIMS "admin" (ensureCurrentUser), and "Switch user"
-  // only changes who signs.
+  // account's app role, never by the LIMS user: every signed-in user is a LIMS "admin" (ensureCurrentUser), and signs as themselves.
   const limsCanSignOff = limsCanManageClients;
   // Adding a result: an owner or an operator, not a viewer (0010). Unresolved role: as above.
   function limsCanAddResult() {
@@ -289,53 +288,73 @@
     if (min != null) return (pdf ? 'min ' : '≥ ') + min;
     return '—';
   }
-  // A result as it is written: "0.004", "<0.001".
-  const resText = (r) => (!r || r.value == null || r.value === '') ? '' : (r.qualifier === '<' ? '<' : '') + r.value;
-  // What an analyst typed: "0.004", "0,004", "<0.001" (or < chosen next to the field). { q, n } or { error }.
+  // A result as it is written: "0.004", "<0.001", ">2000".
+  const resText = (r) => (!r || r.value == null || r.value === '') ? '' : (r.qualifier === '<' || r.qualifier === '>' ? r.qualifier : '') + r.value;
+  // What an analyst typed: "0.004", "0,004", "<0.001", ">2000" (or < or > chosen next to the field). { q, n } or { error }.
   function parseResult(text, q) {
     let t = String(text == null ? '' : text).trim();
-    const m = /^(<|&lt;)\s*/.exec(t);
-    if (m) { q = '<'; t = t.slice(m[0].length); }
-    q = q === '<' ? '<' : '';
+    const m = /^(<|&lt;|>|&gt;)\s*/.exec(t);
+    if (m) { q = (m[1] === '<' || m[1] === '&lt;') ? '<' : '>'; t = t.slice(m[0].length); }
+    q = (q === '<' || q === '>') ? q : '';
     if (!t) return { error: 'Enter a value' };
     if (/^-?[1-9]\d{0,2},\d{3}$/.test(t)) return { error: 'Is ' + t + ' a thousand or a decimal? Write ' + t.replace(',', '') + ' or ' + t.replace(',', '.') };
     if (/^\d{1,3}( \d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/ /g, '');
     t = t.replace(',', '.');
     const n = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
-    if (!isFinite(n)) return { error: 'Enter a number, or < and a number (for example <0.001)' };
-    if (q && n <= 0) return { error: 'After < comes the reporting limit, above 0' };
+    if (!isFinite(n)) return { error: 'Enter a number, or < or > and a number (for example <0.001 or >2000)' };
+    if (q === '<' && n <= 0) return { error: 'After < comes the reporting limit, above 0' };
+    if (q === '>' && n < 0) return { error: 'After > comes the most the method can measure, 0 or more (for example >2000)' };
     return { q, n };
   }
   const isMicro = (t) => !!t && (/microb/i.test(t.category || '') || /\b(cfu|pfu|mpn|oocysts|cysts)\b/i.test(t.unit || ''));
-  // ok / fail / none (not judged). Each limit counts on its own. "<x" passes when the reporting limit x is at or below the
-  // maximum ("<1" organism for a maximum of 0); above it, it can't be judged.
+  // A test that starts at 0, a concentration or a count (its minimum is 0, or its working range starts at 0): a reading below 0 is
+  // the instrument's zero, not a value to report.
+  const startsAtZero = (t, snap) => (snap && snap.specMin === 0) || /^\s*0\s*[–—-]/.test(String((t && t.range) || ''));
+  // ok / fail / none (not judged). Each limit counts on its own, and a minimum of 0 is no limit: a concentration or a count can't be
+  // below it, so a reading a little under 0 (the instrument's zero) doesn't fail. "<x" passes when the reporting limit x is at or below
+  // the maximum ("<1" organism for a maximum of 0); above it, it can't be judged. ">x" (more than the method can count) fails when x
+  // is at or above the maximum, as the true value is above it; under the maximum it can't be judged. Without a maximum it passes a
+  // minimum that x is at or above.
   function judge(q, n, min, max, micro) {
+    if (min === 0) min = null;
     if ((min == null && max == null) || n == null) return 'none';
     if (q === '<') {
       if (min != null && min > 0 && n <= min) return 'fail';
       const maxOk = max == null || n <= max || (micro && max === 0 && n <= 1);
       return maxOk && (min == null || min <= 0) ? 'ok' : 'none';
     }
+    if (q === '>') {
+      if (max != null) return n >= max ? 'fail' : 'none';
+      return n >= min ? 'ok' : 'none';
+    }
     return (min != null && n < min) || (max != null && n > max) ? 'fail' : 'ok';
   }
-  // What a result was tested and judged by is kept on it: a later change to the catalogue leaves it as it was.
-  // An older result has none of it and takes the catalogue's (not its limits when the unit has changed since).
+  // Not SANS 241 determinands. SANS 241-1:2015 has E. coli (or faecal coliforms), total coliforms, the heterotrophic plate count,
+  // Cryptosporidium, Giardia and somatic coliphages; the Food & Beverage panel's other organisms had a SANS 241 class until v192
+  // (CATALOGUE_VERSION 4), and a result saved before then still carries it. Theirs is never a SANS 241 limit.
+  const NOT_SANS241 = ['t-entero', 't-tpc22', 't-pseudo', 't-yeast', 't-clostp', 't-legion', 't-salm'];
+  const sansOf = (testId, cls) => (cls && NOT_SANS241.indexOf(testId) < 0) ? cls : null;
+  // What a result was tested and judged by is kept on it: a later change to the catalogue leaves it as it was. So is whether the
+  // test was accredited (from v192). An older result has none of it: what is shown for it is the catalogue's now (not its limits
+  // when the unit has changed since), and a certificate says so.
   const hasSnap = (r) => !!r && 'specMin' in r;
   const snapOf = (t) => ({ testCode: t.code || '', testName: t.name || t.code || '', method: t.method || '', methodVer: t.methodVer || '', unit: t.unit || '',
-    specMin: limNum(t.specMin), specMax: limNum(t.specMax), sansClass: t.sans241 || null, micro: isMicro(t) });
+    specMin: limNum(t.specMin), specMax: limNum(t.specMax), sansClass: sansOf(t.id, t.sans241), micro: isMicro(t), accredited: !!t.accredited });
   function resInfo(r, t) {
-    if (hasSnap(r)) return { code: r.testCode || r.testId, name: r.testName || r.testId, method: r.method || '', unit: r.unit || '', min: limNum(r.specMin), max: limNum(r.specMax), sans: r.sansClass || null, micro: !!r.micro };
+    if (hasSnap(r)) return { code: r.testCode || r.testId, name: r.testName || r.testId, method: r.method || '', unit: r.unit || '', min: limNum(r.specMin), max: limNum(r.specMax), sans: sansOf(r.testId, r.sansClass), micro: !!r.micro,
+      acc: 'accredited' in r ? !!r.accredited : null };
     const c = t ? snapOf(t) : {};
     const same = !r || !r.unit || !c.unit || r.unit === c.unit;
     return { code: c.testCode || (r && r.testId) || '', name: c.testName || (r && (r.testName || r.testId)) || '', method: c.method || (r && r.method) || '', unit: (r && r.unit) || c.unit || '',
-      min: same && c.specMin != null ? c.specMin : null, max: same && c.specMax != null ? c.specMax : null, sans: same ? (c.sansClass || null) : null, micro: !!c.micro };
+      min: same && c.specMin != null ? c.specMin : null, max: same && c.specMax != null ? c.specMax : null, sans: same ? (c.sansClass || null) : null, micro: !!c.micro, acc: null };
   }
-  // (an older result's "ok" was given to a test with one limit or none too: judged again)
+  // A result as it was judged when it was saved, never judged again by the catalogue as it is now (its limits may have changed since).
+  // A result from before v189 kept no limits, and was given "ok" by a test with one limit or none too: that "ok" is a judgement only
+  // where the test has both.
   function flagOf(r, t) {
     if (hasSnap(r)) return r.flag || 'none';
     if (r.flag === 'fail') return 'fail';
-    const i = resInfo(r, t);
-    return judge(r.qualifier, limNum(r.value), i.min, i.max, i.micro);
+    return r.flag === 'ok' && t && limNum(t.specMin) != null && limNum(t.specMax) != null ? 'ok' : 'none';
   }
   function flagChip(r, t) {
     const f = flagOf(r, t), i = resInfo(r, t);
@@ -350,11 +369,29 @@
     const auth = mine.filter(r => r.status === 'authorised');
     return (auth.length ? auth : mine).sort((a, b) => resTime(b) - resTime(a))[0];
   }
-  // What a certificate would print, and what stands in its way: every requested test needs an authorised result.
-  function certCheck(s, results, testMap) {
+  // The QC behind a result: that of the newest worksheet for its test with its sample on it. A QC check failed, or one not done
+  // yet: the result isn't valid for a certificate (null: nothing in the way). A sample tested again goes on a new worksheet, whose QC
+  // then counts.
+  function qcProblem(r, worksheets) {
+    const w = (worksheets || []).filter(x => x && x.test === r.testId && Array.isArray(x.samples) && x.samples.includes(r.sampleId))
+      .sort((a, b) => (Date.parse(b.opened) || 0) - (Date.parse(a.opened) || 0))[0];
+    const qc = (w && Array.isArray(w.qc) ? w.qc : []).filter(q => q && typeof q === 'object');
+    const failed = qc.filter(q => q.status === 'fail'), open = qc.filter(q => q.status !== 'pass' && q.status !== 'fail');
+    const types = (list) => [...new Set(list.map(q => q.type || 'QC'))].join(', ');
+    if (failed.length) return { failed: true, code: w.code || w.id, what: types(failed) };
+    if (open.length) return { failed: false, code: w.code || w.id, what: types(open) };
+    return null;
+  }
+  // What a certificate would print, and what stands in its way: every requested test needs an authorised result, and its worksheet's
+  // QC passed (worksheets: the lab's worksheets).
+  function certCheck(s, results, testMap, worksheets) {
     const mine = results.filter(r => r.sampleId === s.id), asked = [...new Set(s.tests || [])];
     const rows = [], missing = [];
-    const add = (r) => rows.push({ r, i: resInfo(r, testMap[r.testId]), flag: flagOf(r, testMap[r.testId]) });
+    const add = (r) => {
+      const qc = qcProblem(r, worksheets);
+      if (qc) { missing.push((resInfo(r, testMap[r.testId]).name || String(r.testId)) + ' (QC ' + (qc.failed ? 'failed' : 'not finished') + ' on worksheet ' + qc.code + ')'); return; }
+      rows.push({ r, i: resInfo(r, testMap[r.testId]), flag: flagOf(r, testMap[r.testId]) });
+    };
     asked.forEach(tid => {
       const r = currentResult(mine, s.id, tid);
       if (r && r.status === 'authorised') { add(r); return; }
@@ -366,6 +403,26 @@
     [...new Set(mine.filter(r => r.status === 'authorised' && asked.indexOf(r.testId) < 0).map(r => r.testId))].forEach(tid => add(currentResult(mine, s.id, tid)));
     if (!asked.length && !rows.length) missing.push('no tests requested');
     return { rows, missing };
+  }
+  // A time later than prev (an ISO time, or none): now, or a millisecond after prev when this phone's clock is behind it. The server
+  // keeps a result or sample only from a copy at least as new as its own (0028: when it was entered, when it was reopened), so a
+  // phone whose clock is slow mustn't stamp its change older than the copy it changed.
+  const laterThan = (prev) => { const p = Date.parse(prev || ''); return new Date(Math.max(Date.now(), isFinite(p) ? p + 1 : 0)).toISOString(); };
+  // The certificates a sample has had. One is given out each time it is released, and a sample reopened after that gets a new one
+  // that replaces it (ISO/IEC 17025 7.8.8): numbered -R1, -R2… after the first, saying which certificate it replaces and why. Read
+  // from the custody log, where every release and reopen is written in order (so a sample released before v192 counts too).
+  function coaIssue(s) {
+    const base = String(s.barcode || s.id) + '-COA', noOf = (rev) => rev ? base + '-R' + rev : base;
+    let rev = 0, issued = null, replaces = null, reasons = [];
+    (Array.isArray(s.custody) ? s.custody : []).forEach(c => {
+      const ev = String((c && c.event) || '');
+      if (ev === 'COA Released') issued = c;
+      else if (/^Reopened: /.test(ev)) {
+        if (issued) { replaces = { no: noOf(rev), at: issued.ts }; rev++; issued = null; reasons = []; }
+        if (rev) reasons.push(ev.slice(10));
+      }
+    });
+    return { no: noOf(rev), rev, replaces, reasons };
   }
   const missingText = (list) => list.slice(0, 6).join(', ') + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '');
 
@@ -441,7 +498,8 @@
   // Bump this when the test catalogue / profile bundles change so existing
   // devices pick up the new reference data without wiping their samples,
   // clients, results or audit trail.
-  const CATALOGUE_VERSION = 3; // v3 = + Food & Beverage microbiology panel (faecal coliforms, enterococci, TPC 22°C, Pseudomonas, yeasts & moulds, C. perfringens, Legionella, Salmonella)
+  const CATALOGUE_VERSION = 4; // v3 = + Food & Beverage microbiology panel (faecal coliforms, enterococci, TPC 22°C, Pseudomonas, yeasts & moulds, C. perfringens, Legionella, Salmonella)
+                               // v4 = of those, only faecal coliforms keep a SANS 241 class (the others aren't SANS 241 determinands: NOT_SANS241)
 
   /* ---------- SANS 241:2015 Drinking-Water Reference Catalogue ----------
      Specs are the SANS 241 health / aesthetic / operational maximum allowable
@@ -460,13 +518,13 @@
     { id:'t-somph',  code:'SOMPH',  name:'Somatic Coliphages',           method:'ISO 10705-2',           methodVer:'v1.0', unit:'pfu/10mL',   lod:1,    loq:1,    range:'0–>1000',  tat:3, specMin:0, specMax:1,     category:'Microbiological', accredited:false, sans241:'Operational' },
     // ── Food & Beverage microbiology (indicator organisms + plate/hygiene counts) ──
     { id:'t-fcolif', code:'FC',     name:'Faecal Coliforms (Thermotolerant)',      method:'SANS 5221 / APHA 9222-D', methodVer:'v2.0', unit:'cfu/100mL',  lod:1,    loq:1,    range:'0–>2000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:true,  sans241:'Acute health' },
-    { id:'t-entero', code:'ENT',    name:'Intestinal Enterococci',                 method:'ISO 7899-2',            methodVer:'v1.0', unit:'cfu/100mL',  lod:1,    loq:1,    range:'0–>2000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:true,  sans241:'Operational' },
-    { id:'t-tpc22',  code:'TPC22',  name:'Total Plate Count (22 °C)',              method:'SANS 6222 / APHA 9215', methodVer:'v1.0', unit:'cfu/mL',     lod:1,    loq:1,    range:'0–>100000',      tat:3,  specMin:0, specMax:100,  category:'Microbiological', accredited:true,  sans241:'Operational' },
-    { id:'t-pseudo', code:'PSA',    name:'Pseudomonas aeruginosa',                 method:'ISO 16266',             methodVer:'v1.0', unit:'cfu/250mL',  lod:1,    loq:1,    range:'0–>1000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:false, sans241:'Operational' },
-    { id:'t-yeast',  code:'YM',     name:'Yeasts & Moulds',                        method:'ISO 21527',             methodVer:'v1.0', unit:'cfu/mL',     lod:1,    loq:1,    range:'0–>100000',      tat:5,  specMin:0, specMax:100,  category:'Microbiological', accredited:false, sans241:'Aesthetic' },
-    { id:'t-clostp', code:'CLP',    name:'Clostridium perfringens (incl. spores)', method:'ISO 14189',             methodVer:'v1.0', unit:'cfu/100mL',  lod:1,    loq:1,    range:'0–>1000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:false, sans241:'Operational' },
-    { id:'t-legion', code:'LEG',    name:'Legionella spp.',                        method:'ISO 11731',             methodVer:'v1.0', unit:'cfu/L',      lod:10,   loq:10,   range:'0–>100000',      tat:10, specMin:0, specMax:100,  category:'Microbiological', accredited:false, sans241:'Operational' },
-    { id:'t-salm',   code:'SALM',   name:'Salmonella spp. (per 1 L)',              method:'ISO 19250',             methodVer:'v1.0', unit:'per 1L',     lod:1,    loq:1,    range:'Absent/Present', tat:5,  specMin:0, specMax:0,    category:'Microbiological', accredited:false, sans241:'Acute health' },
+    { id:'t-entero', code:'ENT',    name:'Intestinal Enterococci',                 method:'ISO 7899-2',            methodVer:'v1.0', unit:'cfu/100mL',  lod:1,    loq:1,    range:'0–>2000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:true,  sans241:'' },
+    { id:'t-tpc22',  code:'TPC22',  name:'Total Plate Count (22 °C)',              method:'SANS 6222 / APHA 9215', methodVer:'v1.0', unit:'cfu/mL',     lod:1,    loq:1,    range:'0–>100000',      tat:3,  specMin:0, specMax:100,  category:'Microbiological', accredited:true,  sans241:'' },
+    { id:'t-pseudo', code:'PSA',    name:'Pseudomonas aeruginosa',                 method:'ISO 16266',             methodVer:'v1.0', unit:'cfu/250mL',  lod:1,    loq:1,    range:'0–>1000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:false, sans241:'' },
+    { id:'t-yeast',  code:'YM',     name:'Yeasts & Moulds',                        method:'ISO 21527',             methodVer:'v1.0', unit:'cfu/mL',     lod:1,    loq:1,    range:'0–>100000',      tat:5,  specMin:0, specMax:100,  category:'Microbiological', accredited:false, sans241:'' },
+    { id:'t-clostp', code:'CLP',    name:'Clostridium perfringens (incl. spores)', method:'ISO 14189',             methodVer:'v1.0', unit:'cfu/100mL',  lod:1,    loq:1,    range:'0–>1000',        tat:3,  specMin:0, specMax:0,    category:'Microbiological', accredited:false, sans241:'' },
+    { id:'t-legion', code:'LEG',    name:'Legionella spp.',                        method:'ISO 11731',             methodVer:'v1.0', unit:'cfu/L',      lod:10,   loq:10,   range:'0–>100000',      tat:10, specMin:0, specMax:100,  category:'Microbiological', accredited:false, sans241:'' },
+    { id:'t-salm',   code:'SALM',   name:'Salmonella spp. (per 1 L)',              method:'ISO 19250',             methodVer:'v1.0', unit:'per 1L',     lod:1,    loq:1,    range:'Absent/Present', tat:5,  specMin:0, specMax:0,    category:'Microbiological', accredited:false, sans241:'' },
 
     // ── Physical / Aesthetic ────────────────────────────────────────────
     { id:'t-ph',     code:'PH',     name:'pH',                           method:'SANS 5667 / APHA 4500-H+', methodVer:'v3.0', unit:'pH units',   lod:0.1,  loq:0.1,  range:'0–14',     tat:1, specMin:5.0, specMax:9.7,   category:'Physico-chemical', accredited:true,  sans241:'Operational' },
@@ -549,7 +607,8 @@
       // button -> loadCatalogue(). For tenants that already loaded it, keep it current.
       const cv = await DB.get('settings','catalogueVersion');
       if (cv && (cv.value || 1) < CATALOGUE_VERSION && limsCanSignOff()) {   // (an owner's: it rewrites tests that are on the server)
-        await SEED.refreshCatalogue();
+        // From v3 only the SANS 241 classes changed: just those, so the lab's own changes to its standard tests stay
+        if ((cv.value || 1) >= 3) await SEED.dropWrongSansClasses(); else await SEED.refreshCatalogue();
         await DB.put('settings', { id:'catalogueVersion', value:CATALOGUE_VERSION, ts: nowISO() });
         await DB.audit('CATALOGUE_REFRESH', 'system', 'tests+profiles', { from: cv.value }, { to: CATALOGUE_VERSION });
       }
@@ -634,6 +693,14 @@
       // organisation sees (migration 0019), and this used to wipe the lab's own tests and profiles too.
       for (const t of tests) await DB.put('tests', t);
       for (const p of profiles) await DB.put('profiles', p);
+    },
+
+    // v4: the Food & Beverage organisms that aren't SANS 241 determinands lose the SANS 241 class v3 gave them
+    async dropWrongSansClasses() {
+      for (const id of NOT_SANS241) {
+        const t = await DB.get('tests', id);
+        if (t && t.sans241) { t.sans241 = ''; await DB.put('tests', t); }
+      }
     },
 
     // Canonical reference arrays — kept in helper functions so refreshCatalogue
@@ -1152,7 +1219,7 @@
     const i = flow.indexOf(s.status);
     if (i < 0 || i >= flow.length-1) { toast('Already at end of flow', 'warn'); return; }
     if (flow[i+1] === 'authorised' || flow[i+1] === 'released') {
-      const { missing } = certCheck(s, await DB.all('results'), Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t])));
+      const { missing } = certCheck(s, await DB.all('results'), Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t])), await DB.all('worksheets'));
       if (missing.length) { toast('Not ' + flow[i+1] + ' yet. No authorised result for: ' + missingText(missing), 'warn', 9000); return; }
     }
     const before = { status: s.status };
@@ -1166,11 +1233,12 @@
   };
 
   // Something on an authorised or released sample is opened again: the sample goes back too, with who and why. `reopened` is a new
-  // time: the server lets an authorised record go back only with one (0024), so a late write from another phone can't.
+  // time: the server lets an authorised record go back only with one (0024), so a late write from another phone can't. Newer than
+  // the one it had, whatever this phone's clock says (laterThan).
   async function limsMoveSampleBack(s, reason) {
     if (!limsSampleClosed(s)) return false;
     const before = { status: s.status };
-    s.status = 'in-progress'; s.reopened = nowISO(); s.reopenedBy = S.currentUser.id; s.reopenReason = reason;
+    s.status = 'in-progress'; s.reopened = laterThan(s.reopened); s.reopenedBy = S.currentUser.id; s.reopenReason = reason;
     s.custody = s.custody || []; s.custody.push({ ts: nowISO(), event: 'Reopened: ' + reason, by: S.currentUser.id });
     await DB.put('samples', s);
     await DB.audit('REOPEN','sample',s.id,before,{status:s.status, reason});
@@ -1212,13 +1280,26 @@
     limsGo('results', { sampleId: id });
   };
 
+  // A new sample's number: the day, the time of day to a tenth of a second, and two random characters (none of I, L, O and U, which
+  // read as 1, 0 and V). Two phones give the same number only when they book a sample in within the same tenth of a second and draw
+  // the same two characters (1 in 1024). A random number up to 9999 could come out twice on a busy day, and the check on saving sees
+  // only the samples on this phone.
+  const SAMPLE_NO_CHARS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  function newSampleNo(d) {
+    d = d || new Date();
+    let t = (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) * 10 + Math.floor(d.getMilliseconds() / 100), out = '';
+    for (let i = 0; i < 4; i++) { out = SAMPLE_NO_CHARS[t % 32] + out; t = Math.floor(t / 32); }
+    for (let i = 0; i < 2; i++) out += SAMPLE_NO_CHARS[Math.floor(Math.random() * 32)];
+    return 'HAD-' + localDay(d).slice(2).replace(/-/g, '') + '-' + out;
+  }
+
   async function renderSampleForm(root) {
     const clients = await DB.all('clients');
     const profiles = await DB.all('profiles');
     const tests = await DB.all('tests');
     let users = (await DB.all('users')).filter(u => u.role === 'sampler' || u.role === 'analyst');
     if (!users.length) users = await DB.all('users');   // single-user tenant: include the signed-in admin
-    const defaultBarcode = 'HAD-' + localDay().slice(2).replace(/-/g,'') + '-' + Math.floor(Math.random()*9000+1000);
+    const defaultBarcode = newSampleNo();
 
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Samples',view:'samples'},{label:'New',view:'sample-new'}])}
@@ -1446,7 +1527,7 @@
       testName: t.name || t.code || '',
       analyst: S.currentUser.id,
       opened: nowISO(), closed: null, samples: take ? waiting.map(s => s.id) : [],
-      qc: [{type:'blank',expected:'<LOD',actual:null,status:'pending'}],
+      qc: [{id:uid('qc'),type:'blank',expected:'<LOD',actual:null,status:'pending'}],
       status:'open'
     };
     await DB.put('worksheets', w);
@@ -1514,8 +1595,8 @@
             <table class="lims-table compact"${edit?' style="min-width:0;"':''}>
               <thead><tr><th>Type</th><th>Expected</th>${edit?'<th>Found</th><th></th>':'<th>Actual</th><th>Status</th>'}</tr></thead>
               <tbody>${w.qc.map((q,i)=>`<tr><td>${esc(q.type)}</td><td>${esc(q.expected||q.rpd||q.recovery||'')}</td>${edit?`
-                <td><input id="limsQcA${i}" class="lims-search" aria-label="Value found for QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;" placeholder="Value" value="${esc(q.actual!=null?q.actual:'')}"><select id="limsQcS${i}" class="lims-search" aria-label="Outcome of QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;margin-top:6px;padding-left:8px;padding-right:2px;">${['pending','pass','fail'].map(v=>`<option value="${v}"${(q.status||'pending')===v?' selected':''}>${v}</option>`).join('')}</select></td>
-                <td style="padding-left:0;padding-right:0;"><button class="lims-btn ghost" aria-label="Remove QC ${i+1}" title="Remove" onclick="limsWorksheetQc('${escJs(w.id)}','remove',${i})">✕</button></td>`
+                <td><input id="limsQcA-${esc(qcKey(q,i))}" class="lims-search" aria-label="Value found for QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;" placeholder="Value" value="${esc(q.actual!=null?q.actual:'')}"><select id="limsQcS-${esc(qcKey(q,i))}" class="lims-search" aria-label="Outcome of QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;margin-top:6px;padding-left:8px;padding-right:2px;">${['pending','pass','fail'].map(v=>`<option value="${v}"${(q.status||'pending')===v?' selected':''}>${v}</option>`).join('')}</select></td>
+                <td style="padding-left:0;padding-right:0;"><button class="lims-btn ghost" aria-label="Remove QC ${i+1}" title="Remove" onclick="limsWorksheetQc('${escJs(w.id)}','remove','${escJs(qcKey(q,i))}')">✕</button></td>`
                 :`<td>${esc(q.actual!=null?q.actual:'')}</td><td>${chip(q.status, q.status==='pass'?'ok':(q.status==='fail'?'fail':'warn'))}</td>`}</tr>`).join('') || '<tr><td colspan="4">No QC on this worksheet</td></tr>'}</tbody>
             </table>
             ${edit?`${w.qc.length?`<button class="lims-btn primary" style="margin-top:10px;" onclick="limsWorksheetQc('${escJs(w.id)}','save')">Save QC results</button>`:''}
@@ -1543,14 +1624,19 @@
   };
 
   const LIMS_QC_TYPES = [['blank','Blank'],['duplicate','Duplicate'],['crm','CRM / check standard'],['spike','Spike']];
-  // The QC list with what is typed on the screen. Null: something on the screen is not right, and said why.
+  // A QC row's key on the screen: its id. A row from before v192 has none until the worksheet is next saved (which gives it one):
+  // its place in the list stands in until then.
+  const qcKey = (q, i) => (q && q.id != null && q.id !== '') ? String(q.id) : 'n' + i;
+  // The QC list with what is typed on the screen, each value matched to its row by the row's key: a row removed or added on another
+  // phone meanwhile mustn't move a value onto another row. Null: the screen doesn't show the list as it is saved, and said why.
   function limsQcTyped(w) {
-    const rows = (w.qc || []).map(q => Object.assign({}, q));
-    if (document.getElementById('limsQcA' + rows.length) || (rows.length && !document.getElementById('limsQcA' + (rows.length - 1)))) {
+    const rows = (w.qc || []).map(q => Object.assign({}, q)), keys = rows.map(qcKey);
+    const shown = [...document.querySelectorAll('[id^="limsQcA-"]')].map(e => String(e.id).slice(8));
+    if (keys.some(k => !document.getElementById('limsQcA-' + k)) || shown.some(k => keys.indexOf(k) < 0)) {
       toast('This worksheet was changed on another device. Check the QC list and try again', 'warn'); render(); return null;
     }
     for (let i = 0; i < rows.length; i++) {
-      const q = rows[i], typed = document.getElementById('limsQcA' + i).value.trim(), status = document.getElementById('limsQcS' + i).value;
+      const q = rows[i], typed = document.getElementById('limsQcA-' + keys[i]).value.trim(), status = document.getElementById('limsQcS-' + keys[i]).value;
       const was = q.actual != null ? String(q.actual) : '';
       if (!typed && status !== 'pending') { toast('Enter the value found for the ' + q.type + ' before you mark it ' + status, 'warn'); return null; }
       if (typed === was && status === (q.status || 'pending')) continue;
@@ -1568,14 +1654,15 @@
     if (action === 'add') {
       const expected = document.getElementById('limsQcExpected').value.trim();
       if (!expected) { toast('Enter the expected value or limit for this QC', 'warn'); return; }
-      rows.push({ type: document.getElementById('limsQcType').value, expected: expected, actual: null, status: 'pending' });
+      rows.push({ id: uid('qc'), type: document.getElementById('limsQcType').value, expected: expected, actual: null, status: 'pending' });
     }
-    if (action === 'remove') {
-      const q = rows[i];
+    if (action === 'remove') {   // (i: the row's key, qcKey)
+      const at = rows.findIndex((q, j) => qcKey(q, j) === String(i)), q = rows[at];
       if (!q || !confirm('Remove the ' + q.type + ' from this worksheet?' + (q.actual != null ? ' Its value (' + q.actual + ') stays in the audit trail.' : ''))) return;
-      rows.splice(i, 1);
+      rows.splice(at, 1);
     }
     if (JSON.stringify(rows) === JSON.stringify(before.qc)) { toast('Nothing to save: the QC results have not changed'); return; }
+    rows.forEach(q => { if (q.id == null || q.id === '') q.id = uid('qc'); });   // (found by its id from now on)
     w.qc = rows;
     await DB.put('worksheets', w);
     await DB.audit('UPDATE','worksheet',id,before,{qc:rows});
@@ -1591,8 +1678,9 @@
     if (!qc) return;
     const open = qc.filter(q => q.status !== 'pass' && q.status !== 'fail').length, failed = qc.filter(q => q.status === 'fail').length;
     if (open) { toast((open === 1 ? 'One QC result is' : open + ' QC results are') + ' still pending: enter the value and pass or fail before you close the worksheet', 'warn'); return; }
-    if (failed && !confirm((failed === 1 ? 'One QC check' : failed + ' QC checks') + ' failed on this worksheet. Its results may not be valid. Close it anyway?')) return;
+    if (failed && !confirm((failed === 1 ? 'One QC check' : failed + ' QC checks') + ' failed on this worksheet. Its results may not be valid, so they can’t be authorised: test the samples again on a new worksheet. Close it anyway?')) return;
     if (!qc.length && !confirm('There is no QC on this worksheet. Close it anyway?')) return;
+    qc.forEach(q => { if (q.id == null || q.id === '') q.id = uid('qc'); });
     w.qc = qc;
     w.status = 'closed'; w.closed = nowISO();
     await DB.put('worksheets', w);
@@ -1680,7 +1768,7 @@
       <div class="lims-card">
         <div class="lims-section-title">${owner?'Enter / update results':(canAdd&&!closed?'Enter results':'Results')}</div>
         ${note?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${note}</p>`:''}
-        ${canAdd&&(owner||!closed)?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">Nothing found? Choose &lt; and enter the reporting limit (or type &lt;0.001).${owner?' An authorised result is changed by reopening it in the list below.':''}</p>`:''}
+        ${canAdd&&(owner||!closed)?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">Nothing found? Choose &lt; and enter the reporting limit (or type &lt;0.001). Too many to count? Choose &gt; and enter the most the method can count (or type &gt;2000).${owner?' An authorised result is changed by reopening it in the list below.':''}</p>`:''}
         <table class="lims-table compact">
           <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Spec</th><th>Instrument</th><th>Action</th></tr></thead>
           <tbody>${sample.tests.map(tid => {
@@ -1691,7 +1779,7 @@
             const locked = !open || (r && r.status==='authorised');
             return `<tr data-tid="${esc(tid)}">
               <td><strong>${esc(i.code)}</strong> ${esc(i.name)}</td>
-              <td style="white-space:nowrap;"><select class="res-q" aria-label="Exactly, or less than" style="width:auto;" ${locked?'disabled':''}><option value="">=</option><option value="<"${r&&r.qualifier==='<'?' selected':''}>&lt;</option></select> <input class="res-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Value for ${esc(i.name)}" value="${r&&r.value!=null?esc(r.value):''}" style="width:110px;" ${locked?'disabled':''}></td>
+              <td style="white-space:nowrap;"><select class="res-q" aria-label="Exactly, less than, or more than" style="width:auto;" ${locked?'disabled':''}><option value="">=</option><option value="<"${r&&r.qualifier==='<'?' selected':''}>&lt;</option><option value=">"${r&&r.qualifier==='>'?' selected':''}>&gt;</option></select> <input class="res-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Value for ${esc(i.name)}" value="${r&&r.value!=null?esc(r.value):''}" style="width:110px;" ${locked?'disabled':''}></td>
               <td>${esc(i.unit)}</td>
               <td>${esc(specText(i.min, i.max))}</td>
               <td><input class="res-inst" value="${r?esc(r.instrumentId||''):''}" placeholder="instrument id" style="width:120px;" ${open?'':'disabled'}></td>
@@ -1722,16 +1810,23 @@
     if (!test && !r) { toast('This test is no longer in the catalogue, so a result can’t be judged or saved', 'warn', 5000); return; }
     // What it is tested and judged by goes on the result (a test deleted meanwhile: what the result has)
     const i = resInfo(r, test);
-    const snap = test ? snapOf(test) : { testCode: i.code, testName: i.name, method: i.method, unit: i.unit, specMin: i.min, specMax: i.max, sansClass: i.sans, micro: i.micro };
+    const snap = test ? snapOf(test) : Object.assign({ testCode: i.code, testName: i.name, method: i.method, unit: i.unit, specMin: i.min, specMax: i.max, sansClass: i.sans, micro: i.micro }, i.acc == null ? {} : { accredited: i.acc });
+    if (val < 0 && startsAtZero(test, snap)) { toast('A reading below 0 can’t be reported for ' + (snap.testName || 'this test') + ', which starts at 0. If nothing was found, choose < and enter the reporting limit.', 'warn', 7000); return; }
     const flag = judge(q, val, snap.specMin, snap.specMax, snap.micro);
     let before = null;
     if (!r) {
+      if (await limsServerHasResult(sampleId, testId)) {
+        toast('Another phone has already saved a result for this test, so this one wasn’t saved. This phone now shows that result: change it there if it needs changing.', 'warn', 8000);
+        render(); return;
+      }
       r = Object.assign({ id: uid('r'), sampleId, testId, value: val, qualifier: q, analyst: S.currentUser.id, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status: owner?'entered':'pending-review', instrumentId: inst, flag }, snap);   // (an operator can't Submit it afterwards: 0010)
     } else {
-      const same = resText(r) === resText({ value: val, qualifier: q }) && (r.instrumentId || null) === inst && Object.keys(snap).every(k => r[k] === snap[k]);
+      // (what the test is classed as, or whether it is accredited, doesn't make the same value a new one)
+      const same = resText(r) === resText({ value: val, qualifier: q }) && (r.instrumentId || null) === inst && Object.keys(snap).every(k => k === 'accredited' || k === 'sansClass' || r[k] === snap[k]);
       if (same) { toast('Nothing changed'); return; }
       before = { value: r.value, qualifier: r.qualifier || '', unit: r.unit, flag: r.flag, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null };
-      Object.assign(r, snap, { value: val, qualifier: q, instrumentId: inst, flag, entered: nowISO(), analyst: S.currentUser.id });
+      // (entered: newer than the copy it changes, laterThan; everything else on it, reopened too, stays)
+      Object.assign(r, snap, { value: val, qualifier: q, instrumentId: inst, flag, entered: laterThan(r.entered), analyst: S.currentUser.id });
       clearSignOff(r); r.status = 'entered';   // whoever reviewed it saw another value
     }
     // If sample is 'received', advance to in-progress (an owner's: the server refuses an operator's change to a sample). Before the
@@ -1739,13 +1834,37 @@
     if (owner && s.status === 'received') { s.status = 'in-progress'; s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'Testing started',by:S.currentUser.id}); await DB.put('samples',s); }
     await DB.put('results', r);
     await DB.audit('SAVE','result',r.id,before,{sampleId,testId,test:r.testName,value:val,qualifier:q,unit:r.unit,flag,status:r.status});
-    const unsent = navigator.onLine === false || !!window.__hgOfflineSession;   // (it waits in the queue)
+    render();
     const limited = r.specMin != null || r.specMax != null;
     const said = flag==='fail' ? '⚠ Out-of-spec' : flag==='ok' ? '✓ In spec' : !limited ? 'no limit to judge it by'
       : '⚠ not judged: "' + resText(r) + '" can’t be held against the limit ' + specText(r.specMin, r.specMax);
-    toast('Result saved · ' + said + (owner?'':(unsent?' · goes for review once you’re online':' · sent for review')), flag==='ok'||!limited?'info':'warn', flag==='none'&&limited?7000:3000);
-    render();
+    // An operator's result goes to an owner from the server: "sent for review" once the server has it (a few seconds at most), else
+    // it is saved here and goes when it can.
+    let sent = false;
+    if (!owner) {
+      const away = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? window.HG_LIMS_SYNC.whenSent('results', r.id) : null;
+      if (away) sent = await Promise.race([away, new Promise(res => setTimeout(() => res(false), 5000))]);
+    }
+    const unsent = navigator.onLine === false || !!window.__hgOfflineSession;   // (it waits in the queue)
+    toast('Result saved · ' + said + (owner ? '' : sent ? ' · sent for review' : unsent ? ' · goes for review once you’re online' : ' · goes for review once it reaches the server'), flag==='ok'||!limited?'info':'warn', flag==='none'&&limited?7000:3000);
   };
+
+  // A new result where the server already has one for the same test, saved on another phone and not here yet: the server takes it
+  // from an owner (0021 stops an operator's only), and the sample would have two results that count. Asked of the server when it
+  // can be (four seconds at most: else it can't be told). True: it has one, and this phone has been brought up to date.
+  async function limsServerHasResult(sampleId, testId) {
+    const api = window.HG_DB && window.HG_DB.sample_results, org = window.HG_PROFILE && window.HG_PROFILE.organisation_id;
+    if (!api || typeof api.listAll !== 'function' || !org || navigator.onLine === false || window.__hgOfflineSession) return false;
+    let rows = null, pending = new Set();
+    try { rows = await Promise.race([api.listAll({ organisation_id: org, sample_id: sampleId, test_code: testId }), new Promise(res => setTimeout(() => res(null), 4000))]); } catch (_) {}
+    try { pending = window.HG_DB._pendingKeys ? window.HG_DB._pendingKeys() : pending; } catch (_) {}
+    // (one this phone has a change for on its way up, a rejection, say, is this phone's to settle)
+    const live = (Array.isArray(rows) ? rows : []).filter(x => x && String(x.sample_id) === String(sampleId) && String(x.test_code) === String(testId) && !x.deleted_at
+      && (x.status || (x.payload && x.payload.status)) !== 'rejected' && !pending.has('sample_results:' + x.id));
+    if (!live.length) return false;
+    try { if (window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.pullAll === 'function') await window.HG_LIMS_SYNC.pullAll(['results']); } catch (_) {}
+    return true;
+  }
 
   function clearSignOff(r) {
     r.reviewer = null; r.reviewed = null; r.authoriser = null; r.authorised = null;
@@ -1766,17 +1885,18 @@
     return teamRoles || {};
   }
   // May the current user sign off this result (word: review / authorise)? Somebody else's: yes. Their own: only when nobody else
-  // can, and the result then says so. Somebody else = an active LIMS person with such a role who may change results: a signatory
-  // kept under Personnel ("Switch user"), or another account that is an owner. An account whose app role can't be asked now
-  // (every account is a LIMS admin) doesn't lock the lab out: the question says it.  false, 'other' or 'self'
+  // can, and the result then says so. The current user is whoever is signed in on this phone (ensureCurrentUser: nobody can sign as
+  // another person), so somebody else = another account that is an owner, active under Personnel with such a role. A person kept
+  // under Personnel without an account can't sign in, so can't sign off either. An account whose app role can't be asked now (every
+  // account is a LIMS admin) doesn't lock the lab out: the question says it.  false, 'other' or 'self'
   async function limsSignOffAs(r, roles, word) {
     if (!r.analyst || r.analyst !== S.currentUser.id) return 'other';
     const team = await limsTeamRoles(), known = Object.keys(team).length > 0;
-    const others = (await DB.all('users')).filter(u => u && u.id !== r.analyst && u.active !== false && roles.includes(u.role));
     const account = (u) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(u.id));
-    const able = others.filter(u => account(u) ? (team[u.id] === 'admin' || team[u.id] === 'customer_admin') : true);
+    const others = (await DB.all('users')).filter(u => u && u.id !== r.analyst && u.active !== false && roles.includes(u.role) && account(u));
+    const able = others.filter(u => team[u.id] === 'admin' || team[u.id] === 'customer_admin');
     if (able.length) { toast('You entered this result yourself: ' + able.slice(0, 3).map(u => u.name).join(' or ') + ' must ' + word + ' it', 'warn', 6000); return false; }
-    const unsure = !known && others.some(account);
+    const unsure = !known && others.length > 0;
     return confirm('You entered this result yourself. ' + (unsure ? 'If someone else in your lab can ' + word + ' it, let them.' : 'Nobody else in this lab can ' + word + ' it.') + '\n\n' + word.charAt(0).toUpperCase() + word.slice(1) + ' it yourself? The result will say so.') ? 'self' : false;
   }
 
@@ -1809,6 +1929,13 @@
     const r = await DB.get('results', id);
     if (!S.currentUser || (S.currentUser.role !== 'authoriser' && S.currentUser.role !== 'admin')) { toast('Authoriser role required','warn'); return; }
     if (!r || r.status !== 'reviewed') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
+    // A result whose worksheet QC failed may not be valid, and one whose QC isn't done yet can't be told: neither is authorised
+    const worksheets = await DB.all('worksheets'), qc = qcProblem(r, worksheets);
+    if (qc) {
+      toast(qc.failed ? 'QC failed on worksheet ' + qc.code + ' (' + qc.what + '), so this result can’t be authorised: it may not be valid. Reject it and test the sample again on a new worksheet.'
+        : 'The QC on worksheet ' + qc.code + ' isn’t finished (' + qc.what + ' still pending). Enter the QC results on the worksheet, then authorise this result.', 'warn', 9000);
+      return;
+    }
     const as = await limsSignOffAs(r, ['authoriser','admin'], 'authorise');
     if (!as) return;
     r.status = 'authorised'; r.authoriser = S.currentUser.id; r.authorised = nowISO();
@@ -1819,7 +1946,7 @@
     // If all results for sample are authorised, bump sample to authorised
     const s = await DB.get('samples', r.sampleId);
     const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
-    if (s && !limsSampleClosed(s) && !certCheck(s, await DB.all('results'), testMap).missing.length) {
+    if (s && !limsSampleClosed(s) && !certCheck(s, await DB.all('results'), testMap, worksheets).missing.length) {
       const before = { status: s.status };
       s.status = 'authorised';
       s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'Authorised',by:S.currentUser.id});
@@ -1840,7 +1967,7 @@
     const reason = limsAskReason(question + ' ' + name + ' ' + resText(r) + (limsSampleClosed(s) ? '? The sample goes back to "in progress" and a certificate already given out no longer stands. Reason:' : '? Reason:'));
     if (!reason) return;
     const before = { value: r.value, qualifier: r.qualifier || '', unit: r.unit, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null, authoriser: r.authoriser || null, authorised: r.authorised || null };
-    const at = nowISO();
+    const at = laterThan(r.reopened);   // (newer than its last reopen, whatever this phone's clock says)
     clearSignOff(r);
     r.status = to; r.reopened = at; r.reopenedBy = S.currentUser.id; r.reopenReason = reason;
     if (to === 'rejected') { r.rejected = at; r.rejectedBy = S.currentUser.id; r.rejectReason = reason; }
@@ -2072,7 +2199,7 @@
     const t = await DB.get('tests', S.params.testId);
     if (!t) { root.innerHTML = `<div class="lims-empty">Test not found</div>`; return; }
     const results = (await DB.all('results')).filter(r=>r.testId===t.id && r.status!=='rejected').sort((a,b)=>new Date(a.entered)-new Date(b.entered));
-    const under = results.filter(r=>r.qualifier==='<').length;
+    const under = results.filter(r=>r.qualifier==='<').length, over = results.filter(r=>r.qualifier==='>').length;
     const vals = results.map(r=>Number(r.value)).filter(x=>!isNaN(x));
     const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
     const sd = Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length);
@@ -2119,6 +2246,7 @@
           <div class="lims-field"><label>Spec max</label><div>${t.specMax!=null?esc(t.specMax):'—'}</div></div>
         </div>
         ${under?`<p style="color:var(--muted);font-size:12px;">${under} "&lt;" result${under===1?' is':'s are'} drawn at the reporting limit.</p>`:''}
+        ${over?`<p style="color:var(--muted);font-size:12px;">${over} "&gt;" result${over===1?' is':'s are'} drawn at the most the method can count.</p>`:''}
         <div class="lims-section-title" style="margin-top:14px;">Westgard rule violations</div>
         ${violations.length?`<ul>${violations.map(v=>`<li>Point #${v.i+1} (${v.v.toFixed(3)}): <strong>${esc(v.rule)}</strong></li>`).join('')}</ul>`:'<div style="color:#2a9d3f;">✅ No Westgard violations detected</div>'}
       </div>
@@ -2250,7 +2378,7 @@
             </select>
           </div>
         </div>
-        <p style="font-size:12px;color:#6b7684;margin-top:10px;">Roles control what this operator can do. <strong>Authoriser</strong> can sign off reports, <strong>Reviewer</strong> can approve results, <strong>Analyst</strong> enters data. Separation of duties is enforced for 21 CFR Part 11-style audit trails.</p>
+        <p style="font-size:12px;color:#6b7684;margin-top:10px;">The role says what this person does in the lab: an <strong>Authoriser</strong> signs off results, a <strong>Reviewer</strong> checks them, an <strong>Analyst</strong> enters them. A result is signed by whoever is signed in. An owner who entered it can review or authorise it only when no other owner with such a role can, and the result then says so.</p>
       </div>
       ${competencyEditor}
       <div class="lims-card">
@@ -2415,11 +2543,11 @@
   async function renderReports(root) {
     const samples = await DB.all('samples');
     const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
-    const bySample = {};
+    const bySample = {}, worksheets = await DB.all('worksheets');
     (await DB.all('results')).forEach(r => { (bySample[r.sampleId] = bySample[r.sampleId] || []).push(r); });
     const ready = (s) => {
       if (!limsSampleClosed(s)) return `<span style="color:#888;font-size:12px;">Not yet authorised</span>`;
-      const { missing } = certCheck(s, bySample[s.id] || [], testMap);
+      const { missing } = certCheck(s, bySample[s.id] || [], testMap, worksheets);
       return missing.length ? `<span style="color:var(--warn-ink,#9A6400);font-size:12px;">No certificate: no authorised result for ${esc(missingText(missing))}</span>`
         : `<button class="lims-btn primary" onclick="limsGenerateCOA('${escJs(s.id)}')">📄 Download PDF</button>`;
     };
@@ -2451,14 +2579,14 @@
     const s = await DB.get('samples', id);
     if (!s) { toast('Sample not found', 'warn'); return; }
     const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
-    const { rows, missing } = certCheck(s, await DB.all('results'), testMap);
+    const { rows, missing } = certCheck(s, await DB.all('results'), testMap, await DB.all('worksheets'));
     if (missing.length) { toast('No certificate: ' + (limsSampleClosed(s) ? 'this sample is marked ' + s.status + ', but there is ' : '') + 'no authorised result for ' + missingText(missing), 'warn', 9000); return; }
     if (!limsSampleClosed(s)) { toast('This sample isn’t authorised yet: move it on to authorised first', 'warn', 5000); return; }
     const client = s.clientId ? await DB.get('clients', s.clientId) : null;
     const users = await DB.all('users');
     const userMap = Object.fromEntries(users.map(u=>[u.id,u]));
 
-    if (!window.jspdf) { toast('PDF library loading…','warn'); return; }
+    if (!window.jspdf) { toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.', 'warn'); return; }   // (jsPDF is part of the app: missing, it didn't load)
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({unit:'mm', format:'a4'});
     const W = 210;
@@ -2472,11 +2600,12 @@
     if (lab.accLine) doc.text(lab.accLine, 10, 16);
     if (lab.contact) doc.text(lab.contact, 10, 20);
     doc.setTextColor(0,0,0);
-    // Title
+    // Title. A sample reopened after its certificate was given out gets a new one, which says it is amended and what it replaces.
+    const coa = coaIssue(s);
     doc.setFontSize(14); doc.setFont('helvetica','bold');
-    doc.text('CERTIFICATE OF ANALYSIS', 10, 32);
+    doc.text(coa.rev ? 'AMENDED CERTIFICATE OF ANALYSIS' : 'CERTIFICATE OF ANALYSIS', 10, 32);
     doc.setFontSize(10); doc.setFont('helvetica','normal');
-    doc.text('COA No: ' + s.barcode + '-COA', 10, 38);
+    doc.text('COA No: ' + coa.no, 10, 38);
     const signedAt = rows.map(x => Date.parse(x.r.authorised || '')).filter(n => isFinite(n));   // (the latest: not the moment of this download)
     doc.text('Authorised: ' + (signedAt.length ? fmtDate(new Date(Math.max.apply(null, signedAt)).toISOString()) : 'date not recorded'), 140, 38);
 
@@ -2500,6 +2629,11 @@
 
     // Results table
     let y = 88;
+    const wrap = (v, w) => [].concat(doc.splitTextToSize(str(v), w));
+    if (coa.rev) {
+      const amended = wrap('This certificate replaces COA No: ' + (coa.replaces ? coa.replaces.no + ', issued ' + fmtDate(coa.replaces.at) : '') + '. Reason for the amendment: ' + (coa.reasons.join('; ') || 'not recorded') + '.', W-20);
+      doc.setFontSize(9); doc.text(amended, 10, y - 2); y += amended.length * 4;
+    }
     doc.setFont('helvetica','bold'); doc.setFontSize(10);
     doc.text('Results', 10, y); y += 4;
     const BOTTOM = 276;   // above the footer
@@ -2514,13 +2648,16 @@
     // the next thing needs this much room: a new page when there isn't (the table's heading again on it)
     let pages = 1;
     const room = (need, table) => { if (y + need <= BOTTOM) return; doc.addPage(); pages++; y = 20; if (table) heading(); };
-    const wrap = (v, w) => [].concat(doc.splitTextToSize(str(v), w));
     heading();
-    // The header claims the accreditation for the laboratory, so a test that isn't marked as accredited says so itself
-    const unaccredited = (r) => !!lab.accredited && !(testMap[r.testId] && testMap[r.testId].accredited);
-    rows.forEach(({ r, i, flag }) => {
+    // The header claims the accreditation for the laboratory, so a test that wasn't accredited when it was done says so itself: as
+    // kept on the result. A result from before that was kept (v192) takes the catalogue's now, and so does one from before its limit
+    // was kept (v189): marked †, and the footnote says so.
+    const fromCatalogue = (x) => !hasSnap(x.r) || (!!lab.accredited && x.i.acc == null);
+    const unaccredited = (x) => !!lab.accredited && !(x.i.acc != null ? x.i.acc : (testMap[x.r.testId] && testMap[x.r.testId].accredited));
+    rows.forEach((x) => {
+      const { r, i, flag } = x;
       const limited = i.min != null || i.max != null;
-      const cells = [[12, wrap(i.name + (unaccredited(r) ? ' *' : ''), 44)], [58, wrap(i.method, 40)], [100, wrap(resText(r), 20)], [122, wrap(i.unit, 22)], [146, wrap(specText(i.min, i.max, true), 30)]];
+      const cells = [[12, wrap(i.name + (unaccredited(x) ? ' *' : '') + (fromCatalogue(x) ? ' †' : ''), 44)], [58, wrap(i.method, 40)], [100, wrap(resText(r), 20)], [122, wrap(i.unit, 22)], [146, wrap(specText(i.min, i.max, true), 30)]];
       const lines = Math.max.apply(null, cells.map(c => c[1].length));
       room(lines * 3.5 + 1.5, true);
       cells.forEach(c => doc.text(c[1], c[0], y+4));
@@ -2531,23 +2668,29 @@
       y += lines * 3.5 + 1.5;
     });
 
-    if (rows.some(x => unaccredited(x.r))) {
+    if (rows.some(unaccredited)) {
       room(6, false);
       doc.setFontSize(7); doc.text('* Not SANAS accredited: this test is not in the laboratory’s schedule of accreditation.', 12, y + 4); doc.setFontSize(8); y += 5;
     }
+    if (rows.some(fromCatalogue)) {
+      const note = wrap('† Saved by an older version of the app, which didn’t keep everything on the result: what it didn’t keep (' + (lab.accredited ? 'the limit, or whether the test was accredited' : 'the limit')
+        + ') is shown from the test catalogue as it is now. The judgement is the one made when the result was saved.', W-24);
+      room(2 + note.length * 3, false);
+      doc.setFontSize(7); doc.text(note, 12, y + 4); doc.setFontSize(8); y += 1 + note.length * 3;
+    }
 
-    // Conclusion: only what the table shows. SANS 241 is named only when every limit used is one of its limits (the test has a
-    // SANS 241 class), and "all within" only when every result was judged and passed.
+    // Conclusion: only what the table shows. SANS 241 is named only for drinking water, and only when every limit used is one of its
+    // limits (the test has a SANS 241 class); "all within" only when every result was judged and passed.
     const failed = rows.filter(x => x.flag === 'fail'), passed = rows.filter(x => x.flag === 'ok'), unjudged = rows.filter(x => x.flag !== 'fail' && x.flag !== 'ok');
     const names = (list) => list.map(x => x.i.name).join(', ');
-    const isSans = failed.concat(passed).every(x => x.i.sans);
+    const isSans = String(s.matrix || '').trim().toLowerCase() === 'drinking water' && failed.concat(passed).every(x => x.i.sans);
     const by = isSans ? 'the SANS 241:2015 drinking water specifications' : 'the limits shown on this certificate';
     const concl = [];
     if (failed.length) concl.push('Outside ' + by + ': ' + names(failed) + '. The sample is NOT COMPLIANT for ' + (failed.length === 1 ? 'this parameter.' : 'these parameters.'));
     else if (passed.length && !unjudged.length) concl.push('All tested parameters are within ' + by + '.');
     else if (passed.length) concl.push('The results that were judged are within the limits shown. This is not a statement of compliance for the sample as a whole.');
     else concl.push('No result on this certificate was judged against a limit, so it makes no statement of compliance.');
-    if (unjudged.length && (failed.length || passed.length)) concl.push('Not judged (no limit set, or the reporting limit is above the limit): ' + names(unjudged) + '.');
+    if (unjudged.length && (failed.length || passed.length)) concl.push('Not judged (no limit set, or the result can’t be held against its limit): ' + names(unjudged) + '.');
     doc.setFont('helvetica','normal'); doc.setFontSize(9);
     const said = wrap(concl.join(' '), W-20);
     y += 6; room(5 + said.length * 4, false);
@@ -2582,18 +2725,18 @@
       doc.setPage(p);
       doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(100,100,100);
       doc.text('Results apply only to items tested as received. Report may not be reproduced, except in full, without written approval of the laboratory.', 10, 285);
-      doc.text('COA ' + str(s.barcode) + (p === pages ? ' — End of Certificate' : '') + ' — Page ' + p + ' of ' + pages, 10, 290);
+      doc.text('COA ' + str(s.barcode || s.id) + (coa.rev ? '-R' + coa.rev + ' (amended)' : '') + (p === pages ? ' — End of Certificate' : '') + ' — Page ' + p + ' of ' + pages, 10, 290);
     }
 
-    const fname = 'COA-'+s.barcode+'.pdf';
+    const fname = 'COA-' + s.barcode + (coa.rev ? '-R' + coa.rev : '') + '.pdf';
     doc.save(fname);
 
     // Mark released (an owner's: anyone may download an authorised certificate, but the server refuses an operator's change to a sample)
     if (s.status === 'authorised' && limsCanSignOff()) {
       s.status = 'released';
-      s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'COA Released', by:S.currentUser.id});
+      s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'COA Released', by:S.currentUser.id});   // (coaIssue counts the certificates by it)
       await DB.put('samples', s);
-      await DB.audit('RELEASE','sample',s.id,{status:'authorised'},{status:'released',coa:fname});
+      await DB.audit('RELEASE','sample',s.id,{status:'authorised'},Object.assign({status:'released',coa:fname}, coa.replaces ? { replaces: coa.replaces.no } : {}));
     }
     toast('COA generated: '+fname);
     render();
@@ -2796,14 +2939,10 @@
       <div class="lims-toolbar"><h2 class="lims-title">Administration</h2></div>
 
       <div class="lims-card">
-        <div class="lims-section-title">Current operator</div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <select id="limsUserSwitch" class="lims-search" style="max-width:360px;">
-            ${users.map(u=>`<option value="${esc(u.id)}" ${S.currentUser&&S.currentUser.id===u.id?'selected':''}>${esc(u.name)} (${esc(u.role)})</option>`).join('')}
-          </select>
-          <button class="lims-btn primary" onclick="limsSwitchUser()">Switch user</button>
-        </div>
-        <p style="font-size:12px;color:#6b7684;margin-top:8px;">Current: <strong>${esc(S.currentUser?S.currentUser.name:'')}</strong> — role <strong>${esc(S.currentUser?S.currentUser.role:'')}</strong>. Switching affects who signs result reviews and authorisations (21 CFR Part 11-style separation of duties).</p>
+        <div class="lims-section-title">Signed in</div>
+        <p style="font-size:13px;margin:0;">Results entered, reviewed and authorised on this phone are signed <strong>${esc(S.currentUser?S.currentUser.name:'')}</strong>${limsHasAccount()
+          ? ', the account signed in. Someone else reviews or authorises a result by signing in on their own account.'
+          : '. This phone isn’t signed in to an account, so it has only this one user: a result you review or authorise yourself says so.'}</p>
       </div>
 
       <div class="lims-card">
@@ -2836,23 +2975,30 @@
         </table>
       </div>
 
-      <div class="lims-card">
+      ${own?`<div class="lims-card">
         <div class="lims-section-title">⚠️ Danger zone</div>
         <button class="lims-btn warn" onclick="limsResetDB()">Clear local LIMS data</button>
-        <p style="font-size:12px;color:#6b7684;margin-top:8px;">Removes the LIMS data cached on this device. Your organisation's cloud records are not deleted and reload when you reopen the app.</p>
-      </div>
+        <p style="font-size:12px;color:#6b7684;margin-top:8px;">${limsHasAccount() ? 'Removes the LIMS data cached on this device. Your organisation\'s cloud records are not deleted and reload when you reopen the app.' : 'Removes the LIMS data on this device. Without an account nothing is kept in the cloud, so it can’t be brought back.'}</p>
+      </div>`:''}
     `;
   }
 
+  // Signed in to an account (or an offline start of one): who signs is that account. Without one (local mode) there is one user.
+  function limsHasAccount() {
+    try { return !!(window.HG_PROFILE && window.HG_PROFILE.id) || !!window.__hgOfflineSession || !!(window.HG_AUTH && window.HG_AUTH.configured); } catch (_) { return true; }
+  }
+  // Results are signed by whoever is signed in (ensureCurrentUser). A name picked from a list proved nothing, and a result reviewed or
+  // authorised "as" someone else passed for another person's check: there is no switching. (Kept for a screen still showing the old
+  // button: it changes nothing.)
   window.limsSwitchUser = async function() {
-    const id = document.getElementById('limsUserSwitch').value;
-    S.currentUser = await DB.get('users', id);
-    toast('Switched to ' + S.currentUser.name);
-    render();
+    toast(limsHasAccount() ? 'Results are signed by the account signed in on this phone. Someone else signs in on their own account to review or authorise.'
+      : 'This phone isn’t signed in to an account, so it has only one user.', 'warn', 7000);
   };
 
   window.limsResetDB = async function() {
-    if (!confirm("Clear the LIMS data cached on this device? Your organisation's cloud data is not affected.")) return;
+    if (limsOwnerOnly('clear the LIMS data on this phone')) return;
+    if (!confirm(limsHasAccount() ? "Clear the LIMS data cached on this device? Your organisation's cloud data is not affected."
+      : 'Clear the LIMS data on this device? Without an account nothing is kept in the cloud, so it can’t be brought back.')) return;
     await new Promise((res, rej) => {
       S.db.close();
       const del = indexedDB.deleteDatabase(DB_NAME);
@@ -3245,7 +3391,7 @@
     const d = await DB.get('documents', id);
     if (!d) return;
     if (!window.jspdf || !window.jspdf.jsPDF) {
-      toast('PDF library still loading — try again in a second', 'warn');
+      toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.', 'warn');
       return;
     }
     const users = await DB.all('users');
@@ -3592,10 +3738,7 @@
   window.limsOpen = async function() {
     if (!S.db) await DB.open();
     await SEED.run();
-    if (!S.currentUser) {
-      const users = await DB.all('users');
-      S.currentUser = users.find(u => u.role === 'authoriser') || users[0];
-    }
+    if (!S.currentUser) await SEED.ensureCurrentUser(true);   // (whoever is signed in: never a person picked from Personnel)
     S.view = 'hub'; S.stack = []; S.params = {};
     render(0);
   };

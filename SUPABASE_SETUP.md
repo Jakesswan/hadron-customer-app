@@ -51,6 +51,12 @@ Do all of the steps below, in this order.
    the new project's address first.
 6. Run the later migrations, in order. `0024` expects the notify key in Vault and
    the function `notify_sample_reported()`, so do **step 8** before it.
+   - **Skip `0025` on a new project.** Step 8 already creates
+     `notify_sample_reported()` so that it fires on `'released'`, which is the
+     change `0025` makes. `0025` looks for the old `'reported'` condition, so on
+     a new project it stops with "the condition to change was not found". (An
+     older project that still has the `'reported'` version does need `0025`.)
+     Run `0026` and the later files as usual.
 7. Check the result with `supabase/VERIFY_ISOLATION.sql`, and look at
    **Advisors → Security** in the dashboard.
 

@@ -71,9 +71,14 @@
     const ids = {}; (completed || []).forEach(function (m) { ids[m] = 1; });
     return course.modules.filter(function (m) { return ids[m.id]; }).length;
   }
-  function saveProgress(p) {
-    if (window.__hgTenantFrozen) return;   // signing out / switching user: this phone's data is being cleared
+  // On this phone only. False while signing out / switching user: this phone's data is being cleared.
+  function storeProgress(p) {
+    if (window.__hgTenantFrozen) return false;
     try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch (e) {}
+    return true;
+  }
+  function saveProgress(p) {
+    if (!storeProgress(p)) return;
     academySyncPush();   // mirror to the cloud (debounced; no-ops if not signed in)
   }
 
@@ -150,25 +155,52 @@
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return (h >>> 0).toString(36).toUpperCase();
   }
-  function certId(profId, course) { return 'HA-' + course.code + '-' + certHash((profId || 'anon') + '|' + course.id).slice(0, 5); }
+  // An account's number comes from its id, as before. A guest has no id, so a guest's number comes from a random id kept
+  // on this phone and the name typed in: guests no longer all get the same number for a course.
+  const DEVICE_KEY = 'hg-academy-device';   // not "hadron_…": it belongs to the phone, so signing out does not clear it
+  function deviceId() {
+    let id = null;
+    try { id = localStorage.getItem(DEVICE_KEY); } catch (e) {}
+    if (!id) {
+      id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+    }
+    return id;
+  }
+  function certId(profId, course, name) {
+    const who = profId || ('guest:' + deviceId() + ':' + String(name || '').trim().toLowerCase());
+    return 'HA-' + course.code + '-' + certHash(who + '|' + course.id).slice(0, 5);
+  }
+  // The name on file for the signed-in learner; '' for a guest, who types it into the certificate card.
+  function accountName() {
+    const prof = window.HG_PROFILE || {};
+    return (prof.full_name && prof.full_name.trim()) || prof.email || '';
+  }
+  // The knowledge-check score goes on the certificate only when it is a pass. A learner who finished a course before its
+  // knowledge check was added keeps the certificate, but a failed attempt at the new check is not printed on it.
+  function scorePrinted(course) {
+    const r = courseQuizResult(course);
+    return r.has && r.avg >= QUIZ_PASS;
+  }
 
-  function academyCertData(courseId) {
+  function academyCertData(courseId, typedName) {
     const c = COURSES.find(x => x.id === courseId);
     if (!c) return null;
     const prof = window.HG_PROFILE || {};
     const p = progressFor(c.id);
     const res = courseQuizResult(c);
-    const name = (prof.full_name && prof.full_name.trim()) || prof.email || 'Hadron Academy Learner';
+    const passed = scorePrinted(c);
+    const name = accountName() || String(typedName || '').trim().slice(0, 80);   // '' until a guest types a name
     const org = (prof.organisations && prof.organisations.name) || '';
     return {
       eligible: courseIsComplete(c),
       code: c.code, title: c.title, level: c.level, duration: c.duration,
       track: (TRACKS.find(t => t.id === c.trackId) || {}).name || '',
       name: name, org: org,
-      assessed: res.has && res.avg >= QUIZ_PASS,   // a quiz was passed, not only read through
-      scoreText: res.has ? (res.avg + '%') : null,
+      assessed: passed,   // a quiz was passed, not only read through
+      scoreText: passed ? (res.avg + '%') : null,
       dateText: p.completedAt ? fmtCertDate(new Date(p.completedAt)) : '',   // loadProgress dates every finished course
-      certId: certId(prof.id, c)
+      certId: certId(prof.id, c, name)
     };
   }
 
@@ -241,10 +273,24 @@
       '</svg>';
   }
 
+  // The name box shown with the certificate button when there is no name on file (a guest). The name is not kept.
+  function certNameField() {
+    if (accountName()) return '';
+    return '<div class="hg-field" style="max-width:320px; margin:0 auto 12px; text-align:left;">' +
+      '<label for="academyCertName">' + esc(tt('academy.certNameLabel', 'Name on the certificate')) + '</label>' +
+      '<input id="academyCertName" type="text" maxlength="80" autocomplete="name"></div>';
+  }
+
   window.academyCertificate = function (courseId) {
-    const d = academyCertData(courseId);
+    const field = document.getElementById('academyCertName');
+    const d = academyCertData(courseId, field ? field.value : '');
     if (!d) return;
     if (!d.eligible) { alert('Complete all modules (including the Knowledge check) to earn your certificate.'); return; }
+    if (!d.name) {   // a guest: the name to print is typed into the box beside the button
+      alert(tt('academy.certNameNeeded', 'Type your name in the box first. It is printed on the certificate.'));
+      if (field && typeof field.focus === 'function') field.focus();
+      return;
+    }
     const w = window.open('', '_blank');
     if (!w) { alert('Please allow pop-ups so your certificate can open in a new tab.'); return; }
     w.document.open(); w.document.write(academyCertHtml(d)); w.document.close();
@@ -260,8 +306,11 @@
      until a pull has SUCCEEDED for this user (pushes send the whole blob, so pushing a
      phone's partial progress before seeing the cloud's would overwrite another device's
      record); a failed pull is retried when the connection returns or before the next push.
-     No pushes while sign-out / a user switch is clearing the phone. */
-  const SYNC = { orgId: null, userId: null, pushTimer: null, pulled: false, pulling: false, waitTimer: null };
+     Every push also reads the cloud record again and merges it in before it writes, because
+     another phone may have saved progress since the last read. No pushes while sign-out /
+     a user switch is clearing the phone. */
+  const SYNC = { orgId: null, userId: null, pushTimer: null, pulled: false, pulling: false, waitTimer: null,
+                 pushRun: 0, pushingSince: 0, pushAgain: false };
   function syncId() { return SYNC.userId + ':' + SYNC.orgId; }
 
   function mergeProgress(localP, cloudP) {
@@ -322,13 +371,38 @@
     if (window.__hgTenantFrozen) return;   // signing out: the phone's data is being cleared, never send that
     if (!SYNC.userId || !SYNC.orgId || !window.HG_SUPA) return;
     if (!SYNC.pulled) { academySyncPull(); return; }   // pull first; it pushes the merged result
+    // One read-and-write at a time: a change made meanwhile is sent when this one is done. A request that has hung
+    // for 30 s no longer holds the next one up.
+    if (SYNC.pushingSince && Date.now() - SYNC.pushingSince < 30000) { SYNC.pushAgain = true; return; }
+    // The write sends the whole record, and another phone may have saved progress since this one last read the cloud.
+    // So every write first reads the cloud record and merges it in (mergeProgress: completed modules and best scores
+    // are put together, the earliest completion date stands). If that read fails, nothing is written: SYNC.pulled
+    // goes false, so the 'online' event or the next change pulls and merges before anything is sent.
     // Straight to the cloud, not through the offline queue: a queued snapshot could replay later over
-    // another device's newer record. If it fails (offline…) the progress simply stays on the phone,
+    // another device's newer record. If the write fails (offline…) the progress simply stays on the phone,
     // and the next attempt pulls and merges first.
-    window.HG_SUPA.from('academy_progress').upsert({
-      id: syncId(), organisation_id: SYNC.orgId, user_id: SYNC.userId,
-      payload: loadProgress(), updated_at: new Date().toISOString()
-    }).then(function (res) { if (res && res.error) SYNC.pulled = false; }, function () { SYNC.pulled = false; });
+    const id = syncId();
+    const run = ++SYNC.pushRun;
+    SYNC.pushingSince = Date.now();
+    function done(ok) {
+      if (run !== SYNC.pushRun) return;   // a newer push has taken over from this one
+      SYNC.pushingSince = 0;
+      if (!ok) { SYNC.pulled = false; SYNC.pushAgain = false; return; }
+      if (SYNC.pushAgain) { SYNC.pushAgain = false; academySyncPush(); }
+    }
+    window.HG_SUPA.from('academy_progress').select('payload').eq('id', id).maybeSingle().then(function (res) {
+      if (run !== SYNC.pushRun) return;                                         // overtaken after hanging: write nothing
+      if (id !== syncId() || window.__hgTenantFrozen) { done(true); return; }   // another user now, or signing out
+      if (!res || res.error) { done(false); return; }                           // couldn't read: write nothing
+      const local = loadProgress();
+      const before = JSON.stringify(local);
+      const merged = res.data && res.data.payload ? mergeProgress(local, res.data.payload) : local;
+      if (JSON.stringify(merged) !== before) storeProgress(merged);   // the other phone's progress is kept here too
+      return window.HG_SUPA.from('academy_progress').upsert({
+        id: id, organisation_id: SYNC.orgId, user_id: SYNC.userId,
+        payload: merged, updated_at: new Date().toISOString()
+      }).then(function (r) { done(!(r && r.error)); }, function () { done(false); });
+    }, function () { done(false); });
   }
   function academySyncPush() {
     if (SYNC.pushTimer) clearTimeout(SYNC.pushTimer);
@@ -349,7 +423,7 @@
     if (!e.detail || !e.detail.session) {   // signed out
       if (SYNC.pushTimer) { clearTimeout(SYNC.pushTimer); SYNC.pushTimer = null; }
       if (SYNC.waitTimer) { clearTimeout(SYNC.waitTimer); SYNC.waitTimer = null; }
-      SYNC.orgId = null; SYNC.userId = null; SYNC.pulled = false;
+      SYNC.orgId = null; SYNC.userId = null; SYNC.pulled = false; SYNC.pushAgain = false;
     }
   });
   window.addEventListener('online', function () { if (SYNC.userId && !SYNC.pulled) academySyncPull(); });
@@ -973,9 +1047,9 @@
               answer:0,
               explain:'Move across the wind (90°) and then upwind to get out of the plume. Going downwind keeps people in the gas, and height alone is not safe because local air currents carry chlorine.' },
             { q:'A casualty has severe chlorine inhalation and has stopped breathing. The correct response is to:',
-              options:['Give them water to drink straight away','Rub their chest and limbs vigorously to revive them','Wait beside them for the ambulance without intervening','Don a BA set or full-face mask, remove them from the area, secure the airway and start artificial respiration'],
+              options:['Give them water to drink straight away','Rub their chest and limbs vigorously to revive them','Wait beside them for the ambulance without intervening','A trained responder in SCBA removes them to clean air; then secure the airway and start artificial respiration'],
               answer:3,
-              explain:'Protect yourself first so you don’t become a second casualty, then remove the casualty, open the airway and begin artificial respiration until help arrives. Nothing is given by mouth to an unconscious person.' }
+              explain:'Only a trained responder in SCBA goes into the gas: a canister mask is not enough, and an unprotected rescuer becomes a second casualty. In clean air, open the airway and begin artificial respiration until a doctor or the emergency services arrive. Nothing is given by mouth to an unconscious person.' }
           ] }
       ]
     },
@@ -1151,7 +1225,7 @@
               answer:2, explain:'Unremoved chlorite reacts with applied free chlorine to form chlorate, so chlorite is reduced — using ferrous iron, a sulfur reducing agent or activated carbon — before any free chlorine is added.' },
             { q:'A works applies ClO₂ at 1.0 mg/L. Assuming about 60% converts to chlorite, the expected chlorite concentration is roughly:',
               options:['0.06 mg/L','0.6 mg/L','1.6 mg/L','6 mg/L'],
-              answer:1, explain:'1.0 mg/L × 0.60 ≈ 0.6 mg/L of chlorite — already close to the 0.7 mg/L guideline value, showing how even a modest ClO₂ dose demands dose discipline and chlorite removal. Sanity-check: chlorite can never exceed the applied ClO₂.' },
+              answer:1, explain:'1.0 mg/L × 0.60 ≈ 0.6 mg/L of chlorite — already close to the 0.7 mg/L guideline value, showing how even a modest ClO₂ dose demands dose discipline and chlorite removal. Sanity-check the arithmetic: chlorite formed from ClO₂ can never exceed the ClO₂ applied. A measured chlorite above about 70% of the dose points to unreacted chlorite from the generator.' },
             { q:'The chlorite and chlorate guideline values are “provisional”, and difficulties in meeting them mean an operator should:',
               options:['Cut the disinfectant dose until the by-product passes, even if disinfection suffers','Ignore the limits entirely','Never compromise effective disinfection — control by-products by prevention instead','Switch off chlorination at night'],
               answer:2, explain:'WHO is explicit that meeting the by-product guideline must never come at the cost of adequate disinfection; the values are provisional for exactly this reason, and by-products are controlled by prevention and removal rather than by under-dosing.' }
@@ -1394,7 +1468,7 @@
           sections:['Primary + WAS sludge characteristics','Belt-press, centrifuge, screw-press dewatering','Cake disposal — landfill, agriculture, incineration'] },
         { id:'m2', title:'Anaerobic digestion', duration:'45 min',
           summary:'How a digester actually works, and the four causes of acidic upset.',
-          sections:['Hydrolysis → acidogenesis → acetogenesis → methanogenesis','HRT 15–30 d, T 35 °C','VFA / alkalinity ratio < 0.3 healthy','Biogas: 60–65 % CH₄, 0.45–0.60 m³ CH₄/kg VS destroyed','Safety: explosion, H₂S, low oxygen and confined-space entry'] },
+          sections:['Hydrolysis → acidogenesis → acetogenesis → methanogenesis','HRT 20–30 d at 35 °C (mesophilic)','VFA / alkalinity ratio < 0.3 healthy','Biogas: 60–65 % CH₄, 0.45–0.60 m³ CH₄/kg VS destroyed','Safety: explosion, H₂S, low oxygen and confined-space entry'] },
         { id:'m3', title:'Biological nutrient removal', duration:'50 min',
           summary:'How anoxic, aerobic, and anaerobic zones work together for combined N and P removal.',
           sections:['Modified Ludzack-Ettinger (MLE)','UCT and Johannesburg processes','5-stage Bardenpho','PAOs and the bio-P window'] },
@@ -1851,7 +1925,7 @@
           summary:'pH adjust, FOG separation, screening — before any biology.',
           sections:['Equalisation tank: 6–24 h volume','Static skimmers vs DAF / IGF','Auto-pH dosing'] },
         { id:'m3', title:'Anaerobic treatment (UASB / EGSB)', duration:'50 min',
-          summary:'When biogas pays back the capital — typically COD > 3000 mg/L.',
+          summary:'When biogas pays back the capital — typically COD > 2 000 mg/L.',
           sections:['UASB granule formation','COD removal 80–90 %','Biogas: 0.4 m³/kg COD removed'] },
         { id:'m4', title:'Aerobic polishing', duration:'30 min',
           summary:'MBR or conventional AS following the anaerobic stage.',
@@ -1882,7 +1956,7 @@
           sections:['Surface area from peak flow','Air:solids ratio for solids type','Recycle ratio 5–20 %'] },
         { id:'m3', title:'Operation', duration:'40 min',
           summary:'Recycle pressure, saturator level, skimmer speed, sludge consistency.',
-          sections:['4–6 bar saturator typical','Skimmer paddle speed','Sludge dryness 2–4 %'] },
+          sections:['5–6 bar saturator typical','Skimmer paddle speed','Sludge dryness 2–4 %'] },
         { id:'m4', title:'Trouble-shooting', duration:'25 min',
           summary:'Sinking sludge, no float, scum break-up.',
           sections:['Loss of saturation → check air supply','Float break-up → polymer overdose'] }
@@ -1988,7 +2062,7 @@
               answer:1, explain:'Sulfides typically have far lower solubility products than the corresponding hydroxides or carbonates — mercury(II) sulfide sits around 10⁻⁵⁰. Their low Ksp makes hydroxide, sulfide and carbonate all effective precipitation agents, with sulfide the most aggressive.' },
             { q:'In the two-stage alkaline chlorination of cyanide, the first stage:',
               options:['Adjusts pH to about 11 and oxidises cyanide to cyanate','Lowers pH to 8.5 and produces nitrogen gas','Adds sulfuric acid only','Precipitates the metal'],
-              answer:0, explain:'Stage one raises pH to approximately 11 and adds chlorine gas or sodium hypochlorite to oxidise cyanide to cyanate. Stage two lowers pH to 8 to 9 and adds more oxidant, oxidising cyanate to carbon dioxide and nitrogen. Caustic is controlled on pH, and oxidant on an ORP probe.' },
+              answer:0, explain:'Stage one raises pH to approximately 11 and adds chlorine gas or sodium hypochlorite to oxidise cyanide to cyanate. Only when stage one has held its ORP endpoint for the full retention time and a test shows no free cyanide does stage two lower pH to 8 to 9 and add more oxidant, oxidising cyanate to carbon dioxide and nitrogen. Caustic is controlled on pH, and oxidant on an ORP probe.' },
             { q:'Cyanide-bearing effluent should be pretreated before mixing with other waste streams because:',
               options:['It smells','Cyanide forms soluble complexes with metals that hinder subsequent removal by precipitation','It is too dilute','It raises the temperature'],
               answer:1, explain:'Beyond its toxicity, cyanide forms soluble metal complexes that defeat downstream precipitation agents. Waste segregation — keeping hazardous and non-hazardous streams apart — is a core operational factor, because mixing wastes complicates removal of the hazardous components.' },
@@ -2377,8 +2451,8 @@
               options:['Before any chemicals are added','After all chemicals have been added to the system','From the steam header','From the makeup line'],
               answer:1, explain:'The feedwater sample must be taken after all chemicals have been added. Sampling upstream of chemical addition understates the feedwater solids and therefore falsifies the percent blowdown.' },
             { q:'Why must a boiler water sample be neutralised before its conductivity is measured?',
-              options:['To prevent the meter corroding','Because hydrate alkalinity greatly increases the sample conductivity, which would understate TDS and give a falsely low percent blowdown','To remove suspended solids','To cool the sample'],
-              answer:1, explain:'Hydrate (O) alkalinity greatly increases conductivity. An un-neutralised sample reads high in apparent TDS, so %BD = 100 × TDS_FW/TDS_BD comes out low — and the operator wrongly believes the boiler is cycling harder than it really is.' },
+              options:['To prevent the meter corroding','Because hydrate alkalinity greatly increases the sample conductivity, which would overstate TDS and give a falsely low percent blowdown','To remove suspended solids','To cool the sample'],
+              answer:1, explain:'Hydrate (O) alkalinity greatly increases conductivity. An un-neutralised sample reads high in apparent TDS, so %BD = 100 × TDS_FW/TDS_BD comes out low — and the operator wrongly believes the boiler is cycling harder than it really is, and blows down more than it needs.' },
             { q:'Makeup contains 150 mg/L TDS and 3 mg/L silica; feedwater 75 mg/L TDS and 1.5 mg/L silica. Boiler limits are 2000 mg/L TDS and 30 mg/L silica. The maximum concentration ratio is:',
               options:['26.7, limited by TDS','20.0, limited by silica','30.0, limited by silica','2000, limited by TDS'],
               answer:1, explain:'TDS allows 2000/75 = 26.7 cycles, but silica allows only 30/1.5 = 20.0. The lower figure governs, so silica is the controlling species: max CR = 20, i.e. 5% blowdown. Reducing makeup silica to 2 mg/L would lift silica to 30 cycles and hand the limit to TDS at 26.7 — cutting blowdown to 3.75%.' }
@@ -2858,7 +2932,7 @@
           sections:['CaCO₃ Ksp ≈ 4.5 × 10⁻⁹','Common-ion effect','Activity correction'] },
         { id:'m2', title:'Indices side-by-side', duration:'45 min',
           summary:'LSI, RSI, Puckorius (PSI), Stiff-Davis (S&DSI), Larson-Skold.',
-          sections:['LSI for fresh water 0–500 mg/L TDS','S&DSI for high-salinity','PSI for cooling — practical'] },
+          sections:['LSI up to about 10 000 mg/L TDS','S&DSI for high-salinity','PSI for cooling — practical'] },
         { id:'m3', title:'Practical cooling-water example', duration:'45 min',
           summary:'Run cycles of concentration from 3× to 8× and watch the indices move.',
           sections:['LSI vs cycles','Polymer support strategy','Acid feed for cycle bump'] }
@@ -3033,6 +3107,7 @@
       ${earnedCerts.length ? `
         <div class="hg-card">
           <div class="hg-section-title">${esc(tt('academy.myCerts','My certificates'))}</div>
+          ${certNameField()}
           ${earnedCerts.map(c => `
             <div class="academy-module" style="cursor:default;">
               <div class="academy-module-num">✓</div>
@@ -3161,9 +3236,10 @@
       ${courseIsComplete(c) ? `
         <div class="hg-card academy-cert-card" style="text-align:center;">
           <div class="hg-section-title" style="justify-content:center;">${esc(tt('academy.certReady','Course complete — your certificate is ready'))}</div>
-          <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(courseQuizResult(c).has
+          <p style="font-size:13px; color:#6b7684; margin:2px 0 12px;">${esc(scorePrinted(c)
             ? tt('academy.certBlurb','Open a printable certificate with your name, score and a certificate number. Save it as a PDF from the print dialog.')
             : tt('academy.certBlurbNoQuiz','Open a printable certificate with your name and a certificate number. Save it as a PDF from the print dialog.'))}</p>
+          ${certNameField()}
           <button class="hg-btn primary" onclick="academyCertificate('${c.id}')">${esc(tt('academy.getCert','Download certificate (PDF)'))}</button>
           ${courseUpdatedSinceCompletion(c) ? `<p style="font-size:12px; color:#6b7684; margin:12px 0 0;">${esc(tt('academy.courseUpdated','This course has been updated since you completed it. Your certificate stands; the new module(s) below are there for you to catch up on.'))}</p>` : ''}
         </div>` : ''}
@@ -3195,7 +3271,7 @@
             <div class="hg-section-title">${esc(tt('academy.quizResult','Quiz result'))}</div>
             <div style="font-size:13px; color:#6b7684;">${esc(tt('academy.quizNotTaken','Complete the knowledge check to earn your course result.'))}</div>
           </div>`;
-        const passed = r.avg >= 70;
+        const passed = r.avg >= QUIZ_PASS;
         return `
           <div class="hg-card">
             <div class="hg-section-title">${esc(tt('academy.quizResult','Quiz result'))}</div>

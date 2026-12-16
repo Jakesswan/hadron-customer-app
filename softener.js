@@ -120,6 +120,16 @@
     if (!isN(vol) && isN(flow) && isN(hours)) vol = flow * hours;   // derive daily volume from flow × hours
     r.compHard = hard + s.ironFactor * iron;               // iron folded into the hardness load
     r.ironAdded = s.ironFactor * iron;
+    // A value that can't be right is refused rather than sized on: a negative interval gave a negative load (and 0 was
+    // quietly taken as 1 day; blank still is), and so on.
+    var dIn = num(x.daysBetween), hIn = num(x.hoursPerDay), vIn = num(x.dailyVol), fe = num(x.iron);
+    r.inputErrors = [];
+    if (isN(dIn) && dIn <= 0) r.inputErrors.push('Days between regenerations must be more than 0 (leave it blank for 1 day).');
+    if (isN(hIn) && (hIn <= 0 || hIn > 24)) r.inputErrors.push('Hours run a day must be more than 0 and at most 24.');
+    if (isN(flow) && flow < 0) r.inputErrors.push('Peak service flow cannot be negative.');
+    if (isN(vIn) && vIn < 0) r.inputErrors.push('Daily volume cannot be negative.');
+    if (isN(fe) && fe < 0) r.inputErrors.push('Iron cannot be negative.');
+    if (r.inputErrors.length) return r;
     if (!isN(vol) || vol <= 0) { r.needVol = true; return r; }
     r.days = days;
     r.volPerCycle = vol * days;                            // m³ treated between regenerations
@@ -183,6 +193,10 @@
     // 4) flow + hours derives daily volume
     var r4 = sizeSoftener({ hardness: 250, flow: 1, hoursPerDay: 5, daysBetween: 1, salt: 'standard' }, d);
     ap(near(r4.resinDesign, 25, 0.01), 'daily vol from flow×hours → 25 L (got ' + (r4.resinDesign || 0).toFixed(2) + ')');
+    // 5) an interval of 0 or less is refused, not sized (blank is 1 day)
+    var r5 = sizeSoftener({ hardness: 250, dailyVol: 5, daysBetween: -2, salt: 'standard' }, d), r5b = sizeSoftener({ hardness: 250, dailyVol: 5, daysBetween: 0, salt: 'standard' }, d);
+    ap(!r5.ok && r5.inputErrors.length === 1 && !isN(r5.resinDesign) && !r5b.ok && r5b.inputErrors.length === 1, 'negative or zero days between regens refused');
+    ap(sizeSoftener({ hardness: 250, dailyVol: 5, salt: 'standard' }, d).days === 1, 'blank days between regens = 1');
     out.forEach(function (l) { (l.indexOf('FAIL') === 0 ? console.error : console.log)('[Softener self-test] ' + l); });
     console.log('[Softener self-test] ' + (ok ? 'ALL PASS' : 'FAILURES ABOVE'));
     return { ok: ok, out: out };
@@ -349,9 +363,15 @@
     if (isN(x.iron) && x.iron > 0) inp.push({ label: 'Iron', value: x.iron + ' mg/L' });
     if (isN(x.flow)) inp.push({ label: 'Peak flow', value: dsp(x.flow, 'flow', 2) + ' ' + U('flow') });
     if (isN(x.dailyVol)) inp.push({ label: 'Daily volume', value: dsp(x.dailyVol, 'volday', 1) + ' ' + U('volday') });
+    // (the sizing reads these two too, so the record says what it was sized on)
+    if (isN(x.hoursPerDay)) inp.push({ label: 'Hours run / day', value: x.hoursPerDay + ' h' });
+    if (isN(x.daysBetween)) inp.push({ label: 'Days between regens', value: String(x.daysBetween) });
     inp.push({ label: 'Salt setting', value: (SALT_SETTINGS.find(function (u) { return u[0] === r.preset; }) || [, r.preset])[1] });
 
-    if (r.needVol) {
+    if (r.inputErrors && r.inputErrors.length) {
+      html += r.inputErrors.map(function (m) { return '<div class="so-flag red">🔴 ' + esc(m) + '</div>'; }).join('');
+      sum.push('Input error: not sized');
+    } else if (r.needVol) {
       html += '<div class="so-flag amber">Enter a <b>daily volume</b>, or a <b>peak flow + hours/day</b>, to size the resin and tank.</div>';
     } else {
       // Hero — resin + tank

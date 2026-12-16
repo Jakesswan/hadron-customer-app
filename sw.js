@@ -12,37 +12,38 @@
  * Bump CACHE_VERSION whenever you ship a change so phones pick it up on next launch.
  */
 
-const CACHE_VERSION = 'hadron-v191';
+const CACHE_VERSION = 'hadron-v192';
 const APP_SHELL = [
   './',
   './index.html',
-  './supabase-js-2.117.2.js?v=191',
-  './i18n.js?v=191',
-  './lims.js?v=191',
-  './qr.js?v=191',
-  './qr-app.js?v=191',
-  './pool.js?v=191',
-  './coolingtower.js?v=191',
-  './boiler.js?v=191',
-  './softener.js?v=191',
-  './ro-enquiry.js?v=191',
-  './academy-quizzes.js?v=191',
-  './academy.js?v=191',
-  './academy-content.js?v=191',
-  './supabase-client.js?v=191',
-  './hg-ui.js?v=191',
-  './auth-ui.js?v=191',
-  './push.js?v=191',
-  './lims-sync.js?v=191',
-  './portal.js?v=191',
-  './team.js?v=191',
-  './searchable-select.js?v=191',
-  './trends.js?v=191',
-  './emoji.js?v=191',
-  './hadron-icons.js?v=191',
-  './home.js?v=191',
-  './customize.js?v=191',
-  './data-manager.js?v=191',
+  './supabase-js-2.117.2.js?v=192',
+  './jspdf-2.5.1.umd.min.js?v=192',
+  './i18n.js?v=192',
+  './lims.js?v=192',
+  './qr.js?v=192',
+  './qr-app.js?v=192',
+  './pool.js?v=192',
+  './coolingtower.js?v=192',
+  './boiler.js?v=192',
+  './softener.js?v=192',
+  './ro-enquiry.js?v=192',
+  './academy-quizzes.js?v=192',
+  './academy.js?v=192',
+  './academy-content.js?v=192',
+  './supabase-client.js?v=192',
+  './hg-ui.js?v=192',
+  './auth-ui.js?v=192',
+  './push.js?v=192',
+  './lims-sync.js?v=192',
+  './portal.js?v=192',
+  './team.js?v=192',
+  './searchable-select.js?v=192',
+  './trends.js?v=192',
+  './emoji.js?v=192',
+  './hadron-icons.js?v=192',
+  './home.js?v=192',
+  './customize.js?v=192',
+  './data-manager.js?v=192',
   './sortable-1.15.2.min.js',   // Customize home (loaded on demand by plain name, like html5-qrcode)
   './jar-test.html',
   './Hadron_Logo.png',
@@ -67,7 +68,8 @@ const NAV_TIMEOUT_MS = 4000;
 // atomic APP_SHELL, so a single missing/failed one can never fail the whole app-shell
 // install. Each of these has a CDN fallback at runtime, so a miss only costs offline use.
 const OPTIONAL_CACHE = [
-  './html5-qrcode.min.js'   // offline QR scanning (falls back to cdnjs when not cached)
+  './html5-qrcode.min.js',      // offline QR scanning (falls back to cdnjs when not cached)
+  './xlsx-0.20.3.full.min.js'   // Data Manager import / export: cached only on first use, it was gone again after every update
 ];
 
 // cache: 'reload' bypasses the browser's HTTP cache (GitHub Pages serves max-age=600), so a new

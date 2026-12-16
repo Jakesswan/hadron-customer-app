@@ -1023,7 +1023,7 @@ HOCl is a weak acid:
 
   HOCl ⇌ H⁺ + OCl⁻       pKa = 7.5
 
-The fraction of HOCl vs OCl⁻ depends sharply on pH (at 25 °C; in colder water the HOCl share is a little lower, e.g. about 30 % at pH 8 and 15 °C):
+The fraction of HOCl vs OCl⁻ depends sharply on pH (at 25 °C; in colder water the HOCl share is a little higher, e.g. about 30 % at pH 8 and 15 °C):
 
 | pH | % HOCl | % OCl⁻ |
 |---|---|---|
@@ -1165,12 +1165,20 @@ A canister respirator is for routine work and for escape. It is _not_ adequate f
 
 ## Spill / release response
 
-1. **Evacuate** — sound alarm, clear area to upwind position
-2. **Don PPE** — only trained responders, only with SCBA
-3. **Identify leak** — listen for a hiss, look for frost on the fitting, and confirm with ammonia vapour
-4. **Stop or contain** — close inlet valve if accessible; drop a salvage / emergency capping kit; shut off feed
-5. **Ventilate / scrub** — fan vapour to scrubber tower (lime/caustic absorber) or evacuate to dilute
-6. **Notify** — facility manager and emergency services at once. A release that harms, or may harm, people or the environment is an incident under NEMA section 30: report it to the authorities as soon as you know of it, and send a written report within 14 days. Report a serious injury or a major incident to the Department of Employment and Labour at once by phone (section 24 of the OHS Act), and send the written notice on form WCL1 or WCL2 within 7 days
+Work the chlorine-leak drill in order. DIS-203 m5 covers each step in more depth.
+
+1. **Raise the alarm.** Sound the alarm and call for help.
+2. **Evacuate crosswind, then upwind.** Move sideways, at 90° to the wind, then upwind to the assembly point. Check the windsock.
+3. **Count heads.** Account for every person on site.
+4. **Call the emergency number** on your site plan, and the chlorine supplier's emergency line.
+5. **Only trained responders, in SCBA and a chlorine gas suit, go near the leak.** They find it with ammonia vapour and close the container valve. If the valve or the container itself leaks, they fit the emergency kit.
+6. **Never spray water on a leaking container.** Wet chlorine eats the metal away, so the hole gets bigger and the leak gets worse.
+
+If someone is down in the gas, do not go in after them. A trained responder in SCBA removes the casualty to clean air.
+
+A hiss, or frost on a fitting, helps the responders find the leak, and the ammonia vapour confirms it. Once the leak has stopped, they clear the gas before anyone goes back in without SCBA: the extraction runs to the scrubber tower (a lime or caustic absorber), and the air is tested.
+
+Then report the release. Tell the facility manager at once. A release that harms, or may harm, people or the environment is an incident under NEMA section 30: report it to the authorities as soon as you know of it, and send a written report within 14 days. Report a serious injury or a major incident to the Department of Employment and Labour at once by phone (section 24 of the OHS Act), and send the written notice on form WCL1 or WCL2 within 7 days.
 
 ## Chlorinator maintenance
 
@@ -1519,20 +1527,31 @@ _Source: Chlorine Handling Information Pack, Chlorine Tech Services (Pty) Ltd, �
 
   'c-dis-203/m5': `## The chlorine-incident drill
 Any escape of chlorine to the atmosphere is an **incident**. Work the steps in order and do not improvise:
-1. **Call for assistance** and alert the people who must be notified.
-2. Fetch safety equipment from a **clean area free of chlorine**, and have an **assistant stand by outside** the contaminated zone.
-3. **Close the container valve** to stop the source, confirming it is shut.
-4. Read the **wind direction** and begin evacuating.
-5. If near buildings or a vehicle, **breathe through a wet cloth**, close vents and **switch off air-conditioning** so gas is not drawn inside.
-6. **Ammonia-test** to confirm where the leak is; if it is not under control, seal the container with the **Emergency Kit** and hand over to the professionals.
+1. **Raise the alarm.** Sound the alarm and call for help.
+2. **Evacuate crosswind, then upwind.** Move sideways, at 90° to the wind, then upwind to the assembly point. Check the windsock.
+3. **Count heads.** Account for every person on site.
+4. **Call the emergency number** on your site plan, and the chlorine supplier's emergency line.
+5. **Only trained responders, in SCBA and a chlorine gas suit, go near the leak.** They find it with ammonia vapour and close the container valve. If the valve or the container itself leaks, they fit the emergency kit.
+6. **Never spray water on a leaking container.** Wet chlorine eats the metal away, so the hole gets bigger and the leak gets worse.
+
+If someone is down in the gas, do not go in after them. A trained responder in SCBA removes the casualty to clean air.
+
+### For trained cylinder handlers: step 5 in detail
+Only handlers who are trained and equipped for leak work do this, and never alone:
+- Put on the SCBA and the gas suit in a **clean area, free of chlorine**. They are kept in a marked cabinet near the plant, never in a room that holds chlorine.
+- An **assistant stands by outside** the contaminated zone, with their own SCBA ready.
+- **Ammonia-test** to find where the leak is.
+- **Close the container valve** to stop the source, and confirm that it is shut.
+- If the valve or the container itself leaks, seal the container with the **Emergency Kit** and hand over to the supplier's emergency team.
+- Ammonia-test again to confirm that the leak has stopped, and tell the chlorine supplier about the incident and its cause.
 
 ## Evacuation and responder PPE
-Move people **sideways — 90° to the wind — and then upwind**, and keep going until the chlorine smell is gone. Do **not** assume an upper floor or rooftop is safe: local air currents carry the gas, and height alone is no protection. Where levels are high, those without protection breathe through a wet cloth with **slow, shallow** breaths while they leave.
+Move people **sideways — 90° to the wind — and then upwind**, and keep going until the chlorine smell is gone. Do **not** assume an upper floor or rooftop is safe: local air currents carry the gas, and height alone is no protection. Where levels are high, those without protection breathe through a wet cloth with **slow, shallow** breaths while they leave. If the gas reaches a building or a vehicle, close the windows, doors and vents (a wet towel along the bottom of a door helps), and **switch off the air-conditioning** so that gas is not drawn inside.
 
-A responder who enters the gas must wear the right protection or they become the next casualty. The minimum kit is a **self-contained breathing apparatus (BA) set**, a **chlorine gas suit**, a **full-face mask and respirator**, **safety boots** and **PVC gloves**. Renew canisters and cartridges by the manufacturer's expiry date, after any use in a leak, and whenever they are damaged. If you smell chlorine through a canister, it has failed: leave the area at once.
+A responder who enters the gas must wear the right protection or they become the next casualty. The site's minimum kit is a **self-contained breathing apparatus (SCBA, or BA set)**, a **chlorine gas suit**, a **full-face mask and respirator**, **safety boots** and **PVC gloves**. To go into the gas, a responder wears the BA set and the gas suit: a canister respirator is for routine work and escape only. Renew canisters and cartridges by the manufacturer's expiry date, after any use in a leak, and whenever they are damaged. If you smell chlorine through a canister, it has failed: leave the area at once.
 
 ## First aid by exposure type
-Protect yourself first (BA set or full-face mask), remove the casualty from the danger area, and reassure them — exposure causes real panic. Give **nothing by mouth** to anyone unconscious or convulsing.
+Do not become the next casualty. **A trained responder in SCBA removes the casualty to clean air.** Then reassure them — exposure causes real panic. Give **nothing by mouth** to anyone unconscious or convulsing.
 - **Skin (no frostbite):** flush with copious running water for 20 minutes. **If frostbitten** by liquid chlorine, get medical help — do **not** rub or flush.
 - **Eyes:** flush at low pressure for 15–20 minutes with the lids held apart; attempt **no** chemical neutralisation. If the tissue is frozen, seek medical attention.
 - **Mild inhalation:** move to clean air, keep the person upright, warm and quiet, and have them breathe slowly and shallowly, resisting the urge to cough.
@@ -1541,7 +1560,7 @@ Protect yourself first (BA set or full-face mask), remove the casualty from the 
 ## Emergency kits, the action plan and fire
 Keep **Emergency Kit "A" (cylinders) or "B" (tanks)** ready, stored cool and dry, away from sunlight **and away from the chlorine installation** so a leak cannot block access. Inspect it every six months: replace cracked gaskets, check threads, remove rust using no penetrating oil, and confirm the kit is complete.
 
-A **displayed emergency action plan** must name the key people to notify, give step-by-step actions for staff near the leak, and set out the first-aid procedure. In a **fire**, remember chlorine does not burn but **intensifies** other fires as an oxidiser; **water** is the preferred medium (responders wear BA sets because it releases some gas), and the priority is to evacuate and tell the fire department exactly what is stored and where.
+A **displayed emergency action plan** must name the key people to notify, give step-by-step actions for staff near the leak, and set out the first-aid procedure. In a **fire**, remember chlorine does not burn but **intensifies** other fires as an oxidiser. The priority is to evacuate and tell the fire department exactly what is stored and where. **Water** is the preferred medium for keeping containers cool, because a container that gets too hot can burst; responders wear BA sets, because water on chlorine releases more gas. **Never spray water on a leaking container**: wet chlorine eats the metal away and makes the leak worse.
 
 _Source: Chlorine Handling Information Pack, Chlorine Tech Services (Pty) Ltd, §§3, 5–8; Hadron Group Chlorine Training Manual — Emergency Response Procedures._`,
 
@@ -1658,7 +1677,7 @@ Protect yourself first, then treat. Give **nothing by mouth** to anyone unconsci
 Keep the **safety data sheet** and a poison-centre number accessible — medical staff will ask what was involved.
 
 ## Fire and large spills
-For a **large spill** — say a drum tips in a wet area and starts fuming chlorine gas — **evacuate** and call the **fire department**; do **not** let anyone without proper gear walk into the cloud.
+For a **large spill** — say a drum tips in a wet area and starts fuming chlorine gas — **evacuate** and call the **fire department**. Only trained responders in SCBA go into the cloud.
 
 In a **fire**, remember chlorine **does not burn** but, as an oxidiser, **intensifies** any fire. **Water** is the preferred medium because it cools and dilutes (it also releases some gas, so responders wear self-contained breathing apparatus). Do not put a dry-chemical extinguisher straight onto burning chlorine product. The order of priority is always **people first, chemicals second**: evacuate, then tell the fire service exactly what is stored and where.
 
@@ -1806,7 +1825,7 @@ The trade-off is a different family of by-products. ClO₂ produces **chlorite**
 ## Chlorite: the inevitable by-product
 Chlorite is unavoidable wherever ClO₂ is used. When ClO₂ reacts in water, **about 50–70% of it appears immediately as chlorite** (with chloride). In other words, the moment ClO₂ does its disinfecting work, most of it has already become chlorite. Chlorite is itself a **strong oxidiser**, and it is the dominant inorganic by-product of ClO₂ disinfection.
 
-Because the conversion is so high, chlorite cannot be designed away — only limited, by dose discipline, and removed, which a later module covers. It is also bounded by mass balance: chlorite can never exceed the ClO₂ actually applied, a useful sanity check on any result.
+Because the conversion is so high, chlorite cannot be designed away — only limited, by dose discipline, and removed, which a later module covers. It is also bounded by mass balance: chlorite formed from ClO₂ can never exceed the ClO₂ actually applied, a useful check on the 50–70% arithmetic. A measured chlorite above about 70% of the ClO₂ dose points somewhere else: unreacted chlorite is coming through from the generator (see DIS-202), so check the generator.
 
 ## Chlorate and the hypochlorite link
 Chlorate sits in a chain: **hypochlorite → chlorite → chlorate → (ultimately) perchlorate**. It arises two ways on a treatment works:
@@ -1892,7 +1911,7 @@ Estimate the chlorite a dose will create before you commit to it. Suppose a work
 - Expected chlorite: \`1.0 mg/L × 0.60 = 0.6 mg/L\` (use **Dosage Calculator** and **Converters**).
 - Compare with the guideline value: **0.6 mg/L against 0.7 mg/L** — already close.
 
-At the top of the 50–70% range the same dose gives \`1.0 × 0.70 = 0.7 mg/L\`, sitting **on the limit**. **Sanity-check:** chlorite can never exceed the applied ClO₂ (1.0 mg/L), so any computed value above that is an error. The lesson is that even a modest ClO₂ dose can take chlorite to its guideline value, so dose discipline and chlorite removal are not optional.
+At the top of the 50–70% range the same dose gives \`1.0 × 0.70 = 0.7 mg/L\`, sitting **on the limit**. **Sanity-check:** chlorite formed from ClO₂ can never exceed the applied ClO₂ (1.0 mg/L), so a calculated value above that is an arithmetic error. A measured chlorite above about 0.7 mg/L at this dose (70% of it) is different: it points to unreacted chlorite from the generator, so check the generator (DIS-202). The lesson is that even a modest ClO₂ dose can take chlorite to its guideline value, so dose discipline and chlorite removal are not optional.
 
 ## When you exceed a limit
 If chlorite or chlorate breaches its value, the response is governed by the disinfection-first principle:
@@ -2485,7 +2504,7 @@ Typical yield 0.45–0.60 m³ CH₄ / kg VS destroyed. A 50 ML/d plant with well
 - **Explosion** — biogas burns, and explodes when it is mixed with air. Allow no ignition sources around the digester, gas holder, gas lines, or flare: no smoking, open flames, welding, or grinding. Use only equipment that is rated for the marked hazardous area. Do not draw sludge off so fast that air is pulled into the gas space.
 - **Hydrogen sulphide (H₂S)** — biogas and sludge contain this toxic gas. It deadens your sense of smell, so never rely on smell as a warning. Wear a personal gas detector.
 - **Too little oxygen** — biogas pushes the air out of tanks, pits, and gas-handling rooms. A canister respirator does not supply oxygen.
-- **Confined-space entry** — a digester is a confined space, also when it has been emptied, because the sludge left behind keeps giving off gas. Enter only with a permit, isolation, ventilation, a gas test before and during the entry, a standby person outside, and a rescue plan. Never go in to rescue someone without breathing apparatus and rescue equipment.
+- **Confined-space entry** — a digester is a confined space, also when it has been emptied, because the sludge left behind keeps giving off gas. Enter only with a permit, isolation, ventilation, a gas test before and during the entry, a standby person outside, and a rescue plan. If someone collapses inside, do not go in after them. Raise the alarm and call the rescue team. Only trained rescuers with breathing apparatus and rescue equipment go in.
 
 SEW-101 m4 sets out the entry steps.
 
@@ -3451,7 +3470,7 @@ These hazards apply to sludge digesters and to the anaerobic effluent reactors i
 - **Explosion.** Methane burns, and explodes when it is mixed with air. Keep air out of the gas system, and allow **no ignition sources** near it: no smoking, open flames, welding, or grinding. Use only equipment that is rated for the marked **hazardous area**.
 - **Hydrogen sulphide (H₂S).** Anaerobic gas also carries this toxic gas, more of it where the effluent is high in sulphate. It **deadens your sense of smell**, so smell is no warning. Wear a personal gas detector.
 - **Too little oxygen.** The gas pushes the air out of tanks, pits, and gas rooms. A canister respirator does not supply oxygen.
-- **Confined-space entry.** Enter a reactor, digester, or gas holder only with a **permit**, isolation, **ventilation**, a **gas test before and during the entry**, a **standby person** outside, and a **rescue plan**. An emptied vessel is still dangerous, because the sludge left in it keeps giving off gas. **Never go in to rescue someone without breathing apparatus and rescue equipment.**
+- **Confined-space entry.** Enter a reactor, digester, or gas holder only with a **permit**, isolation, **ventilation**, a **gas test before and during the entry**, a **standby person** outside, and a **rescue plan**. An emptied vessel is still dangerous, because the sludge left in it keeps giving off gas. **If someone collapses inside, do not go in after them.** Raise the alarm and call the rescue team. Only trained rescuers with breathing apparatus and rescue equipment go in.
 
 SEW-101 m4 sets out the entry steps.
 
@@ -4283,7 +4302,7 @@ A common compromise: at pH 9.5, you get adequate removal of most metals simultan
 Hexavalent chromium (CrO₄²⁻, Cr₂O₇²⁻) is _soluble_ at any pH and acutely toxic. Two-step:
 
 1. Reduce to Cr(III) at pH 2–3 with sulfite (NaHSO₃, SO₂) or ferrous sulfate (FeSO₄):
-   Cr(VI) + 3 Fe(II) → Cr(III) + 3 Fe(III)
+   - Cr(VI) + 3 Fe(II) → Cr(III) + 3 Fe(III)
 2. Raise pH to 8.5 to precipitate Cr(OH)₃
 
 Safety: sulfite or bisulfite at low pH gives off sulphur dioxide, a toxic gas. Use a closed or extracted tank, ventilate, and keep the sulfite dose under ORP control.
@@ -4296,10 +4315,10 @@ Safety: sulfite or bisulfite at low pH gives off sulphur dioxide, a toxic gas. U
 
 ## Cyanide — destroy it first
 
-**Never let cyanide-bearing waste mix with acid.** Below about pH 9, cyanide turns into hydrogen cyanide gas, which can kill within minutes. Keep cyanide streams separate from acid and chromium streams, and destroy the cyanide before the waste goes anywhere else.
+**Never let cyanide-bearing waste mix with acid.** Cyanide turns into hydrogen cyanide gas, which can kill within minutes, and the lower the pH, the more of it forms. At pH 10 about 14 % of the cyanide is already hydrogen cyanide, and at pH 9 about 60 %. Keep cyanide waste at pH 10.5 or higher at all times. Keep cyanide streams separate from acid and chromium streams, and destroy the cyanide before the waste goes anywhere else.
 
-1. **Stage 1** — hold the pH at 10 or higher (about 11 is usual) and add hypochlorite to convert cyanide to cyanate. If the pH falls under 10, toxic cyanogen chloride gas forms
-2. **Stage 2** — lower the pH to 8–8.5 and add more hypochlorite to convert the cyanate to carbon dioxide and nitrogen
+1. **Stage 1** — hold the pH at 10.5 or higher (about 11 is usual) and add hypochlorite to convert cyanide to cyanate. If the pH falls under 10, toxic cyanogen chloride gas forms
+2. **Stage 2** — only when stage 1 has held its ORP endpoint for the full retention time and a test shows no free cyanide, lower the pH to 8–8.5 and add more hypochlorite to convert the cyanate to carbon dioxide and nitrogen. Cyanide still in the tank would turn into hydrogen cyanide gas as the pH falls
 3. Only then send the stream to metals precipitation
 
 Control both stages with pH and ORP probes, and fit a hydrogen cyanide gas detector where cyanide solutions are handled.
@@ -4538,14 +4557,14 @@ Two species defeat straightforward precipitation, and both require **pretreatmen
 
 **Cyanide (CN⁻)** is used in plating processes for **zinc, cadmium, copper, brass, silver and gold**. Beyond its toxicity, **cyanide forms soluble complexes with metals that hinder subsequent removal with precipitation agents** — so it poisons the treatment of everything else in the stream. **Cyanide must be removed from rinse waters in a pretreatment process that typically reduces the level of cyanide below 1 mg/L.**
 
-**Safety:** never let cyanide-bearing waste mix with acid. Below about pH 9, cyanide turns into hydrogen cyanide gas, which can kill within minutes. In stage one, toxic cyanogen chloride gas forms if the pH falls under 10, so hold the pH before you add the oxidant.
+**Safety:** never let cyanide-bearing waste mix with acid. Cyanide turns into hydrogen cyanide gas, which can kill within minutes, and the lower the pH, the more of it forms: about 14 % of the cyanide at pH 10, and about 60 % at pH 9. Keep cyanide waste at pH 10.5 or higher at all times. In stage one, toxic cyanogen chloride gas forms if the pH falls under 10, so hold the pH before you add the oxidant. Lower the pH for stage two only when stage one has held its ORP endpoint for the full retention time and a test shows no free cyanide.
 
 The standard route is **two-stage alkaline chlorination**:
 
 **Stage one** — pH is adjusted to approximately **11**, and **chlorine gas or sodium hypochlorite oxidises cyanide to cyanate**:
 \`Cl2 + NaCN + 2NaOH → NaCNO + 2NaCl + H2O\`  (Eq. 25.17)
 
-**Stage two** — pH is lowered to **8 to 9** (about 8.5, by sulfuric acid addition), and more oxidant **further oxidises cyanate to carbon dioxide and nitrogen**:
+**Stage two** — once stage one is complete, pH is lowered to **8 to 9** (about 8.5, by sulfuric acid addition), and more oxidant **further oxidises cyanate to carbon dioxide and nitrogen**:
 \`3Cl2 + 4NaOH + 2NaCNO → 2CO2 + N2 + 6NaCl + 2H2O\`  (Eq. 25.18)
 
 **The first stage is monitored and controlled by two independent loops:** caustic addition on a **pH controller**, and chlorine addition on an **ORP probe** calling for oxidant to hold a specified ORP in the tank.
@@ -4902,10 +4921,10 @@ Tolyltriazole (TTZ) and benzotriazole (BTZ) form chemisorbed films on Cu/Cu-allo
 Mild-steel and copper coupons exposed in side-stream rack for 30–90 days. Mass-loss measurement → corrosion rate (mils per year, mpy; 1 mpy = 25 µm/y). For mild steel:
 
 - < 2 mpy = excellent
-- 2–5 mpy = acceptable
-- > 5 mpy = unacceptable, programme review
+- 2–3 mpy = acceptable
+- 3 mpy or more = too high: find the cause and review the programme
 
-Copper alloys corrode far more slowly: the target is under 0.2 mpy (5 µm/y), as in COOL-302.
+Copper alloys corrode far more slowly: the target is under 0.2 mpy (5 µm/y). COOL-302 and the **Cooling Tower** tool use the same targets.
 
 _Source: Nalco Water Handbook Ch 18; NACE corrosion handbook; Hadron Service Reports._`,
 
@@ -5575,7 +5594,7 @@ Feedwater iron and hardness must be very low at these pressures (iron ≤ 0.025�
 
 ### Supercritical (> 220 bar)
 
-Polishing demin + condensate polish + AVT (all-volatile treatment). Power-plant operators only.
+Polishing demin + condensate polish + AVT (all-volatile treatment) or OT (oxygenated treatment, the usual choice; see BOIL-201 m2). Power-plant operators only.
 
 ## pH targets
 
@@ -5637,7 +5656,8 @@ Target < 0.2 µS/cm in HP boiler systems. Climbing trend = leak.
 Boiler-water samples for off-line lab analysis:
 - HDPE bottles (no metal; glass adds silica to the sample)
 - Cooled to < 5 °C
-- Hold time ≤ 24 h for pH / alkalinity
+- pH: measure on site at once, because it drifts as the sample stands (see OPS-202 m1)
+- Hold time ≤ 24 h for alkalinity
 - ≤ 7 d for chloride / sulfate / silica
 - Keep silica samples cold but do not freeze them, because frozen silica drops out of solution
 
@@ -5742,7 +5762,7 @@ Sizing: HRT 10–15 min in storage compartment below trays. Steam consumption 1�
 ### Spray deaerator
 Vertical column with spray nozzles. Water atomised, contacts steam. More compact than tray, slightly less efficient.
 
-Performance: O₂ < 15 ppb.
+Performance: O₂ 7 ppb or less, the same target as a tray deaerator.
 
 ## Chemical scavenger (removes the last traces)
 
@@ -5955,7 +5975,7 @@ Every chemistry-based blowdown calculation stands on two samples. Get either one
 
 The reason is chemical. Boiler water carries **hydrate (O) alkalinity**, and hydroxide is exceptionally conductive. Any hydrate alkalinity present will **greatly increase the conductivity of the sample**. The meter therefore reports a **falsely high TDS_BD**, and in Eq. 9.4 a high denominator produces a **low percent blowdown**.
 
-Follow the consequence through to the plant floor. The operator reads 3% blowdown when the truth is 5%. Believing there is headroom, they cycle the boiler up. The boiler water concentrates past its real limit, and scale, corrosion or carryover follow — all from an un-neutralised sample.
+Follow the consequence through to the plant floor. The sum gives 3% blowdown when the truth is 5%: the boiler water looks more concentrated than it really is. To bring the reading down, the operator (or a blowdown controller working from the same reading) opens the blowdown further. The boiler now blows down more than it needs to and runs at fewer cycles than it safely could. Every extra litre of blowdown throws away hot, treated water, so fuel, water and chemicals are wasted — all from an un-neutralised sample.
 
 Ideally, **both the feedwater and the boiler water samples** are handled with this discipline, and the **Boiler / Steam** tool shows its TDS-based cycles and percent blowdown only after you tick both sample conditions.
 
@@ -7306,7 +7326,7 @@ Modern Leopold underdrains with fine slots eliminate gravel — saves 300 mm of 
 
 ## Air-scour vs water-only backwash
 
-Modern: air scour first (mud-balls), then sub-fluidised air + water, then water-only. Air scour uses less wash water than the older water-only systems and cleans the bed better.
+Modern: air scour first (mud-balls), then water. A sub-fluidised air + water step comes in between only where the filter is designed for it. Air scour uses less wash water than the older water-only systems and cleans the bed better.
 
 _Source: WRC Handbook Ch B3; AWWA M44 — Backwashing Filter Media._`,
 
@@ -7824,7 +7844,7 @@ Systemic changes.
 ### Verification
 Confirmation it worked.
 
-> "Saturator pressure stable 0.5–1 bar over 4 weeks. No further chlorine residual NCs. Boil-water notice lifted on 18 Mar after 4 days of in-spec residual."
+> "Saturator pressure stable 0.5–1 bar over 4 weeks. No further chlorine residual NCs. Boil-water notice lifted on 18 Mar with the agreement of the public-health authority (Provincial Department of Health): the saturator was fixed, 3 consecutive samples from the zone showed no E. coli, and the residual was back in range across the network."
 
 ### Closure
 Date + responsible person.
@@ -8182,7 +8202,7 @@ Tanks, sumps, pits, manholes, and digesters are confined spaces. PPE alone does 
 - **Biogas (methane)** — burns, and explodes when it is mixed with air. No smoking, flames, welding, or grinding, and only equipment that is rated for the marked hazardous area
 - **Chemical vapours** — left behind in a tank, or coming in through a line that is not isolated
 
-Enter only with a signed permit, isolation, ventilation, a gas test before and during the entry, a trained standby person outside, and a rescue plan. Never go in to rescue someone without breathing apparatus and rescue equipment. SEW-101 m4 sets out the entry steps.
+Enter only with a signed permit, isolation, ventilation, a gas test before and during the entry, a trained standby person outside, and a rescue plan. If someone collapses inside, do not go in after them. Raise the alarm and call the rescue team. Only trained rescuers with breathing apparatus and rescue equipment go in. SEW-101 m4 sets out the entry steps.
 
 ## General principles
 
@@ -8292,15 +8312,18 @@ Same framework regardless of chemical.
 
 ## Chlorine release special procedure
 
-1. Sound alarm — evacuate immediately
-2. Identify upwind position
-3. Don PPE (SCBA only) before re-entry
-4. Find the leak with ammonia vapour from a squeeze bottle: white fumes show the leaking joint. Read the wind direction from the windsock, never from the gas
-5. Stop or contain leak (only with SCBA)
-6. Ventilate / scrub
-7. Notify regulator + emergency services
+Work the chlorine-leak drill in order. DIS-203 m5 covers each step in more depth.
 
-Never approach a chlorine leak without SCBA.
+1. **Raise the alarm.** Sound the alarm and call for help.
+2. **Evacuate crosswind, then upwind.** Move sideways, at 90° to the wind, then upwind to the assembly point. Check the windsock.
+3. **Count heads.** Account for every person on site.
+4. **Call the emergency number** on your site plan, and the chlorine supplier's emergency line.
+5. **Only trained responders, in SCBA and a chlorine gas suit, go near the leak.** They find it with ammonia vapour and close the container valve. If the valve or the container itself leaks, they fit the emergency kit.
+6. **Never spray water on a leaking container.** Wet chlorine eats the metal away, so the hole gets bigger and the leak gets worse.
+
+If someone is down in the gas, do not go in after them. A trained responder in SCBA removes the casualty to clean air.
+
+Ammonia vapour from a squeeze bottle makes white fumes at the leaking joint. Once the leak has stopped, the responders clear the gas before anyone goes back in without SCBA: the extraction runs to the scrubber, and the air is tested. Then report the release, as in step 7 of the framework above.
 
 ## Spill kit contents
 
@@ -8373,7 +8396,8 @@ Standard:
 ## Preservatives
 
 Per analyte:
-- pH, conductivity, alkalinity — none, immediate analysis
+- pH — none; measure on site at once
+- Conductivity, alkalinity — none; keep cold and analyse within 24 h
 - Metals — HNO₃ to pH 2, room temp
 - COD, total organic — H₂SO₄ to pH 2, refrigerate
 - BOD — none, refrigerate, analyse 48 h
@@ -8693,28 +8717,32 @@ _Source: WHO Pandemic Communication Guidelines (general); Cape Town drought comm
 A chemical release is the one emergency on a works that can hurt people within seconds. The first actions are the same for every chemical:
 
 1. Raise the alarm
-2. Move everyone upwind and uphill, to the assembly point. Check the windsock
+2. Move everyone crosswind, then upwind and uphill, to the assembly point. Check the windsock
 3. Account for every person on site
 4. Call the emergency number on your site plan
 5. Keep people out until a trained responder with the right PPE takes over
 
-Do not go back for a casualty without breathing apparatus. A rescuer without protection becomes the next casualty.
+Do not go back for a casualty. Only trained rescuers with breathing apparatus and rescue equipment go in. A rescuer without protection becomes the next casualty.
 
 ## Chlorine gas
 
-Follow the steps in DIS-203 m5:
-- Only trained responders enter, with self-contained breathing apparatus (SCBA) and a chlorine gas suit
-- Find the leak with ammonia vapour from a squeeze bottle. White fumes show the leaking joint
-- Close the container valve if you can reach it safely. If the valve or the container itself leaks, fit the emergency kit
-- Never put water on a chlorine leak. Wet chlorine is corrosive and makes the hole bigger
-- Move a casualty to fresh air, keep them still and warm, and get medical help
+For chlorine, these first actions are the chlorine-leak drill from DIS-203 m5. Work it in order:
+
+1. **Raise the alarm.** Sound the alarm and call for help.
+2. **Evacuate crosswind, then upwind.** Move sideways, at 90° to the wind, then upwind to the assembly point. Check the windsock.
+3. **Count heads.** Account for every person on site.
+4. **Call the emergency number** on your site plan, and the chlorine supplier's emergency line.
+5. **Only trained responders, in SCBA and a chlorine gas suit, go near the leak.** They find it with ammonia vapour and close the container valve. If the valve or the container itself leaks, they fit the emergency kit.
+6. **Never spray water on a leaking container.** Wet chlorine eats the metal away, so the hole gets bigger and the leak gets worse.
+
+Once a trained responder in SCBA has brought a casualty out to clean air, keep them still and warm, and get medical help.
 
 ## Hypochlorite mixed with acid or coagulant
 
 Sodium hypochlorite mixed with an acid or an acidic coagulant (alum, ferric chloride, PAC) releases chlorine gas. It usually happens during a delivery into the wrong tank.
 
 1. Stop the transfer at once
-2. Evacuate upwind. Treat it as a chlorine gas release
+2. Evacuate crosswind, then upwind. Treat it as a chlorine gas release
 3. Do not try to neutralise the tank. Leave it to the emergency services and the supplier
 4. Ventilate before anyone goes back in, and test the air first
 

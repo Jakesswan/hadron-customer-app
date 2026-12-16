@@ -58,6 +58,15 @@ https://github.com/SortableJS/Sortable
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+### jsPDF 2.5.1 — `jspdf-2.5.1.umd.min.js`
+Makes the PDFs. The package's `dist/jspdf.umd.min.js`, unmodified
+(SHA-512 `qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==`, as published by cdnjs).
+Copyright (c) 2010-2021 James Hall and yWorks GmbH. MIT License. https://github.com/parallax/jsPDF
+The file keeps the notices of the parts it includes (MIT, the Adobe JPEG encoder's BSD-style licence, FPDF's permissive licence and others).
+
+### SheetJS Community Edition 0.20.3 — `xlsx-0.20.3.full.min.js`
+Data Manager import and export, from cdn.sheetjs.com, unmodified. Licensed under the Apache License, Version 2.0. https://sheetjs.com
+
 ### html5-qrcode 2.3.8 — `html5-qrcode.min.js`
 QR code scanning. By mebjas and contributors. https://github.com/mebjas/html5-qrcode
 Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
@@ -75,9 +84,7 @@ Copyright (c) 2009 Kazuhiko Arase. Licensed under the MIT license (notice kept i
 
 ## Loaded from public CDNs at runtime
 
-- **jsPDF 2.5.1** (cdnjs) — MIT License. https://github.com/parallax/jsPDF
 - **Tesseract.js 5** (jsDelivr, loaded only when text is read from a photo) — Apache License 2.0. https://github.com/naptha/tesseract.js
-- **SheetJS Community Edition 0.18.5** (jsDelivr, Data Manager import / export) — Apache License 2.0. https://github.com/SheetJS/sheetjs
 - **html5-qrcode 2.3.8** (cdnjs, only if the copy above fails to load) — Apache License 2.0.
 - **Chart.js 4.4.1** (cdnjs, Jar Test DSS page) — MIT License. https://github.com/chartjs/Chart.js
 - **Space Mono and Syne** (Google Fonts, Jar Test DSS page) — SIL Open Font License 1.1.

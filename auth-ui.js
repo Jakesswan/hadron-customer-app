@@ -125,6 +125,7 @@
   let lastError = '';
   let lastInfo  = '';
   let overlay   = null;
+  let dropPassword = false;   // the next redraw empties the password field (after a refused sign-in)
   // An e-mail link that had expired or was already used (often opened first by a mail scanner):
   // supabase-js leaves #error=…&error_code=… in the URL and signs nobody in. Shown once (boot).
   let pendingLinkError = null;
@@ -222,8 +223,14 @@
     `;
 
     const hadFocus = isGuest() && overlay.contains(document.activeElement) && document.activeElement.id;   // (guests only: nothing changes for the sign-in screen of a signed-out phone)
+    // What the person typed survives the redraw (busy, an error, sign in <-> forgot password): only the password goes,
+    // after a refused sign-in. Before v192 every redraw emptied the form, so each failed try meant typing it all again.
+    const typed = {};
+    ['hgAuthEmail', 'hgAuthName', 'hgAuthPassword'].forEach(function (id) { const el = overlay.querySelector('#' + id); if (el && el.value) typed[id] = el.value; });
+    if (dropPassword) { delete typed.hgAuthPassword; dropPassword = false; }
     overlay.innerHTML = '';
     overlay.appendChild(card);
+    Object.keys(typed).forEach(function (id) { const el = card.querySelector('#' + id); if (el) el.value = typed[id]; });
     wireEvents();
     if (isGuest() && hadFocus) { const f = document.getElementById(hadFocus); try { (f || card).focus({ preventScroll: true }); } catch (_) {} }   // a redraw (busy, an error) keeps the keyboard in it
   }
@@ -275,9 +282,11 @@
         else { setInfo('Account created. Check your email to confirm, then sign in.'); mode = 'signin'; }
       } else if (mode === 'reset') {
         await window.HG_AUTH.sendPasswordReset(email);
-        setInfo('Reset link sent. Check your inbox.');
+        // The server says the same whether or not there is an account for that address (so nobody can find out who has one).
+        setInfo('If there’s an account for that e-mail, a reset link is on its way. Nothing after 10 minutes? Check your spam folder. Signed up with Google? Then there’s no password to reset: go back and use “Continue with Google”.');
       }
     } catch (err) {
+      if (mode === 'signin' && isBadLogin(err)) dropPassword = true;
       setError(accountErrorText(err, String(err)));   // e.g. offline: "Couldn't reach the server…"
     } finally {
       busy = false; render();
@@ -461,7 +470,7 @@
   };
   const isDenied = function (it) { return it.code === '42501' || /row-level security|permission denied/i.test(it.reason || ''); };
   document.addEventListener('hg:sync:unsaved', function () {
-    showSyncPill('⚠ Storage full: your last change isn’t saved on this phone. Keep the app open until it says Synced, and free some space.', 9000);
+    showSyncPill('⚠ Storage full: your last change isn’t saved on this phone. Keep the app open until it says Synced. ' + (typeof window.hgFreeSpaceHint === 'function' ? window.hgFreeSpaceHint() : 'Then free some space.'), 9000);
   });
   const isUnreached = function (it) { const s = Number(it.status || 0); return !s || s >= 500 || s === 408 || s === 429; };
   // Until v154 the LIMS sync sent every lab record again on every start, and an operator's or viewer's
@@ -475,7 +484,8 @@
   const isSrKept = function (it) { return it.table === 'service_reports' && it.code === '42501' && SR_KEPT.test(String(it.reason || '')); };
   // A lab result migration 0021 refuses (the sample already has a result for that test; an operator adding one already
   // reviewed or authorised): told in the server's words too, with what to do (lims-sync drops this phone's copy).
-  const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already|This result is already authorised|This sample is already )/;   // (the last two: 0024)
+  const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already|This result is already authorised|This sample is already |This result was reopened or rejected after|This sample was reopened after|This result was changed after|This result was rejected\.)/;   // (0024: "already"; 0028: made from an older copy)
+  const LAB_OLDER = /^(This result was reopened or rejected after|This sample was reopened after|This result was changed after)/;
   const isLabKept = function (it) { return (it.table === 'sample_results' || it.table === 'samples') && it.code === '42501' && LAB_KEPT.test(String(it.reason || '')); };
   // An RO enquiry migration 0023 refuses (a daily limit; one already sent with other answers): told in the server's words,
   // and the enquiry comes back as "Not sent" in Order an RO Plant, with its answers, to send again (ro-enquiry.js).
@@ -510,6 +520,8 @@
       ? ' This phone now shows the result that is there; an owner can change or reject it.' : '')
       + (kept.some(function (it) { return isLabKept(it) && /^An operator can't add/.test(String(it.reason)); })
       ? ' Only an owner can review or authorise a result. This phone now shows what the server has; a result that isn’t there can be entered again, for an owner to review.' : '')
+      + (kept.some(function (it) { return isLabKept(it) && LAB_OLDER.test(String(it.reason)); })
+      ? ' This phone now shows it as it is on the server: check it, and make the change again if it is still needed.' : '')
       + (kept.some(isRoKept) ? ' The enquiry shows as “Not sent” in Order an RO Plant, with its answers, to send again.' : '');
     return {
       title: one ? 'A change wasn’t saved' : n + ' changes weren’t saved',
@@ -946,7 +958,18 @@
     if (/reauthenticat|current password|nonce/i.test(m) || code === 'reauthentication_needed') return 'For security, set your new password with “Forgot password?” on the sign-in screen. It e-mails you a link.';
     if (/should be different|same password/i.test(m) || code === 'same_password') return 'That is your current password. Choose a different one.';
     if (code === '42501' || /row-level security|permission denied/i.test(m)) return 'Your account isn’t allowed to change this. Ask your organisation’s admin.';
+    if (isBadLogin(e)) return 'That e-mail and password don’t match an account. Check both, or use “Forgot password?”. Signed up with Google? Use “Continue with Google”.';
+    if (code === 'email_not_confirmed' || /email not confirmed/i.test(m)) return 'Confirm your e-mail first: open the link we sent you, then sign in.';
+    if (code === 'user_already_exists' || /already registered/i.test(m)) return 'There’s already an account for that e-mail. Sign in, or use “Forgot password?”.';
+    if (code === 'weak_password' || /password.*(weak|pwned|compromised|breach)/i.test(m)) return 'Choose a stronger password: that one is too easy to guess or has appeared in a data breach.';
+    if (code === 'over_email_send_rate_limit' || /email rate limit/i.test(m)) return 'Too many e-mails were sent just now. Wait a few minutes and try again.';
+    if (code === 'over_request_rate_limit' || /rate limit/i.test(m)) return 'Too many tries just now. Wait a few minutes and try again.';
+    if (code === 'email_address_not_authorized' || /address not authorized/i.test(m)) return 'We couldn’t send the e-mail. Ask Hadron Group to reset your password.';
     return m || fallback;
+  }
+  function isBadLogin(e) {
+    const m = String((e && (e.message || e.error_description)) || ''), code = String((e && e.code) || '');
+    return code === 'invalid_credentials' || /invalid login credentials/i.test(m);
   }
   function isSamePasswordError(e) {
     const m = String((e && e.message) || ''), code = String((e && e.code) || '');
@@ -1383,6 +1406,9 @@
   function collectTenantData() {
     const out = {};
     Object.keys(localStorage).forEach(function (k) { if (isTenantKey(k)) out[k] = localStorage.getItem(k); });
+    // With this phone's storage full the write queue lives on in memory, and what is stored is only part of it: the
+    // whole of it is kept for the user (the stash is in IndexedDB, which has the room).
+    try { const live = window.HG_DB && window.HG_DB._liveQueue && window.HG_DB._liveQueue(); if (live) out.hg_sync_queue_v1 = JSON.stringify(live); } catch (_) {}
     return out;
   }
   // Put a stash back into the live store without losing anything written since (e.g. offline, when
@@ -1569,7 +1595,10 @@
     try {
       if (navigator.onLine !== false && window.HG_DB && window.HG_DB._flush) {
         const wait = opts.syncWait == null ? 3000 : opts.syncWait;
-        await Promise.race([window.HG_DB._flush(), new Promise(function (res) { setTimeout(res, wait); })]);
+        // … and the sends already under way (a report still uploading), in the same time: one set aside while it is still
+        // going would be sent again at the next sign-in, perhaps over newer changes made elsewhere.
+        const going = window.HG_DB._settle ? window.HG_DB._settle() : null;
+        await Promise.race([Promise.all([window.HG_DB._flush(), going]), new Promise(function (res) { setTimeout(res, wait); })]);
       }
     } catch (_) {}
     // Steps 2–6 hold the sign-out lock, so another tab can't put this user's data back half-way

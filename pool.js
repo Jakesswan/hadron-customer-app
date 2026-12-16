@@ -194,20 +194,28 @@
     return { delta: delta, targetFC: targetFC, tooHigh: targetFC > SHOCK_MAX_FC + 1e-9 };
   }
 
-  // Langelier Saturation Index
-  // LSI = pH + TF + CF + AF - 12.1
-  // where TF = temperature factor, CF = calcium hardness factor, AF = alkalinity factor
-  function lsi(ph, temp, ch, ta, tds) {
+  // Langelier Saturation Index, the pool form
+  // LSI = pH + TF + CF + AF - TDS factor
+  // where TF = temperature factor, CF = calcium hardness factor, AF = alkalinity factor (of the carbonate alkalinity)
+  function lsi(ph, temp, ch, ta, tds, cya) {
     if (!has(ph) || !has(temp) || !(ch > 0) || !(ta > 0)) return null;
-    // Carbonate alkalinity (assume ~equal to TA in normal range)
-    // TF table approximation
-    const tfTable = [[0,0.0],[4,0.1],[8,0.2],[12,0.3],[16,0.4],[20,0.5],[24,0.6],[28,0.7],[32,0.8],[36,0.9],[40,1.0],[44,1.1],[48,1.2],[52,1.3],[56,1.4]];
-    let tf = 0;
-    for (const [t,v] of tfTable) { if (temp >= t) tf = v; }
+    // Carbonate alkalinity: the total alkalinity less the cyanurate's part, about a third of the cyanuric acid at pool pH
+    // (the usual pool rule). Without stabiliser entered, the total alkalinity.
+    const carbAlk = ta - (cya > 0 ? cya / 3 : 0);
+    if (!(carbAlk > 0)) return null;
+    // Temperature factor: the standard pool table (32, 37, 46, 53, 60, 66, 76, 84, 94, 105 and 128 °F, here in °C), read
+    // between its points. (The old 0.1-per-4 °C steps read high in spa water: 1.0 at 40 °C where this gives 0.89, and
+    // up to 0.17 high by 44 °C.)
+    const tfTable = [[0,0.0],[2.8,0.1],[7.8,0.2],[11.7,0.3],[15.6,0.4],[18.9,0.5],[24.4,0.6],[28.9,0.7],[34.4,0.8],[40.6,0.9],[53.3,1.0]];
+    let tf = 1.0;
+    for (let i = 1; i < tfTable.length; i++) {
+      const [t0, v0] = tfTable[i - 1], [t1, v1] = tfTable[i];
+      if (temp <= t1) { tf = temp <= t0 ? v0 : v0 + (v1 - v0) * (temp - t0) / (t1 - t0); break; }
+    }
     const cf = Math.log10(ch) - 0.4;
-    const af = Math.log10(ta);
-    // TDS factor (approximation)
-    const tdsFactor = (tds && tds > 800) ? 12.1 : 12.1; // Simplification
+    const af = Math.log10(carbAlk);
+    // TDS factor: 12.1, and 12.2 from 1000 mg/L (a salt pool), as the usual pool table
+    const tdsFactor = tds >= 1000 ? 12.2 : 12.1;
     return ph + tf + cf + af - tdsFactor;
   }
 
@@ -317,10 +325,10 @@
         const hth = scale(DOSES.hth_perFC * delta);
         const liquid = scale(DOSES.liquidCl_perFC * delta);
         recs.push({ param:'FC', action:'Raise free chlorine', product:'HTH granules (calcium hypochlorite 65%)', dose: massFmt(hth), alt:'or liquid chlorine (12.5% NaOCl): ' + volFmt(liquid), note: t==='saltwater' ? 'For salt pools, the SWG should maintain FC. Shock-dose manually only if the cell can\'t keep up (e.g. after heavy bather load).' : 'Broadcast HTH over pool with pump running; dissolve in bucket if water temp < 18 °C.' });
-      } else if (stat.fc === 'high') {
+      } else if (stat.fc === 'high' && stat.cc !== 'high') {   // (with chloramines the shock or dilution below is the advice)
         recs.push({ param:'FC', action:'Lower free chlorine', product:'Wait + reduce SWG output / stop adding tabs', dose:'—', note: t==='saltwater' ? 'Turn SWG output down by 20–30% and retest tomorrow. Uncover pool to let UV dissipate FC.' : 'Remove any tablet feeders and let FC drop naturally. Sodium thiosulfate can neutralise quickly if needed (6 g / 10 kL per 1 mg/L reduction).' });
-        flags.push('Free chlorine is above ' + ranges.fc.max + ' mg/L. ' + NO_SWIM);
       }
+      if (stat.fc === 'high') flags.push('Free chlorine is above ' + ranges.fc.max + ' mg/L. ' + NO_SWIM);
     }
 
     if (stat.cc === 'high') {
@@ -332,7 +340,7 @@
         recs.push({ param:'CC', action:'Shock to breakpoint (eliminate chloramines)', product:'HTH granules (calcium hypochlorite 65%)',
           dose:'Raise FC by ' + fmt(s.delta,1) + ' mg/L, to ' + fmt(s.targetFC,1) + ' mg/L — ' + massFmt(scale(DOSES.hth_perFC * s.delta)) + ' HTH',
           alt:'or liquid chlorine (12.5% NaOCl): ' + volFmt(scale(DOSES.liquidCl_perFC * s.delta)),
-          note: basis + (stat.fc === 'low' ? 'This also brings the low free chlorine up: do not add a separate dose. ' : '') + 'Get pH to 7.2–7.6 first. Shock during evening (UV destroys chlorine), pump running, then retest: combined chlorine should be below ' + CC_MAX + ' mg/L. ' + (r.cya > 0 ? 'Cyanuric acid (stabiliser) slows the reaction, so allow longer; do not add more chlorine for it. ' : '') + (stat.cya === 'high' ? 'Cyanuric acid is high: dilute first. ' : '') + NO_SWIM });
+          note: basis + (stat.fc === 'low' ? 'This also brings the low free chlorine up: do not add a separate dose. ' : '') + (stat.fc === 'high' ? 'Free chlorine is already above ' + ranges.fc.max + ' mg/L: do not wait for it to fall before the shock. ' : '') + 'Get pH to 7.2–7.6 first. Shock during evening (UV destroys chlorine), pump running, then retest: combined chlorine should be below ' + CC_MAX + ' mg/L. ' + (r.cya > 0 ? 'Cyanuric acid (stabiliser) slows the reaction, so allow longer; do not add more chlorine for it. ' : '') + (stat.cya === 'high' ? 'Cyanuric acid is high: dilute first. ' : '') + NO_SWIM });
       }
       flags.push('⚠️ High combined chlorine (' + fmt(cc,2) + ' mg/L) — swimmers may report red eyes, strong "chlorine" smell. ' + NO_SWIM);
     }
@@ -366,7 +374,7 @@
     }
 
     // LSI
-    const lsiVal = lsi(r.ph, r.temp, r.ch, r.ta, r.tds);
+    const lsiVal = lsi(r.ph, r.temp, r.ch, r.ta, r.tds, t === 'bromine' ? 0 : r.cya);
     let lsiStat = 'ok';
     if (lsiVal == null) lsiStat = 'unknown';
     else if (lsiVal < -0.3) lsiStat = 'corrosive';
@@ -814,6 +822,16 @@ ${a.recs.length === 0 ? '<p>' + allOkTxt(a) + ' ' + allOkNext(a) + '</p>' :
     near(shockDose(2, 1).targetFC, 12, 0.1, 'shock FC 2, CC 1');
     check(!shockDose(2, 1).tooHigh && shockDose(1, 2).tooHigh, 'shock capped at ' + SHOCK_MAX_FC + ' mg/L');
     check(combined({ fc: null, tc: 1.8 }) === null && combined({ fc: 3, tc: 3.2 }) === 0.2, 'combined chlorine needs both readings');
+    // LSI temperature factor from the standard table: 0.8 at 34.4 °C (94 °F), 0.9 at 40.6 °C (105 °F), in between at 38 °C
+    const tfAt = t => lsi(7, t, Math.pow(10, 0.4 + 2.5), 100, null) - (7 + 2.5 + 2 - 12.1);
+    near(tfAt(34.4), 0.8, 0.5, 'LSI temperature factor at 34.4 °C'); near(tfAt(40.6), 0.9, 0.5, 'at 40.6 °C'); near(tfAt(38), 0.858, 1, 'at 38 °C'); near(tfAt(27), 0.658, 1, 'at 27 °C');
+    // high free chlorine with chloramines: the shock, never "lower free chlorine" beside it
+    const keep = { readings: STATE.readings, poolType: STATE.poolType, volumeL: STATE.volumeL };
+    try {
+      STATE.poolType = 'chlorine'; STATE.volumeL = 50000; STATE.readings = Object.assign({}, BLANK, { fc: 6, tc: 7, ph: 7.5 });
+      const an = analyze();
+      check(an.recs.some(x => x.param === 'CC') && !an.recs.some(x => x.action === 'Lower free chlorine'), 'high FC with chloramines: shock only');
+    } finally { Object.assign(STATE, keep); }
     const ok = lines.every(l => l.indexOf('PASS') === 0);
     lines.filter(l => l.indexOf('FAIL') === 0).forEach(l => console.error('[Pool self-test] ' + l));
     return { ok: ok, lines: lines };

@@ -52,9 +52,9 @@
     quotes:       'lims_quotes'
   };
 
-  // A result's value as it is written ("<0.001"): the number and its "<" are kept apart on the row.
+  // A result's value as it is written ("<0.001", ">2000"): the number and its "<" or ">" are kept apart on the row.
   function valueText(row) {
-    return row.value == null ? null : (row.qualifier === '<' ? '<' : '') + String(row.value);
+    return row.value == null ? null : (row.qualifier === '<' || row.qualifier === '>' ? row.qualifier : '') + String(row.value);
   }
   const FLAG_OUT = { ok: 'pass', fail: 'fail', none: null };
   const iso = (v) => (v && !isNaN(new Date(v))) ? v : null;   // a date column refuses the whole row for a text that isn't one
@@ -146,6 +146,10 @@
         obj.source = cloudRow.source || obj.source || 'app';
         if (cloudRow.external_id) obj.external_id = cloudRow.external_id;
       }
+      // A sample's or result's status is the status column's: that is what the server checks (0010, 0021, 0024) and, from 0028, copies
+      // into the payload. A payload written with another status (by an older app, or any member's insert) mustn't make a result or a
+      // sample look authorised or released here.
+      if ((localStore === 'samples' || localStore === 'results') && cloudRow.status != null && cloudRow.status !== '') obj.status = cloudRow.status;
       return obj;
     }
     // Reconstruct minimally from typed cols.
@@ -165,10 +169,10 @@
                  sampledAt: cloudRow.sampled_at, status: cloudRow.status, notes: cloudRow.notes,
                  custody: [] };
       case 'results': {
-        const vt = cloudRow.value_text == null ? null : String(cloudRow.value_text).trim(), under = !!vt && vt.charAt(0) === '<';
-        const bare = under ? vt.slice(1).trim() : vt;
+        const vt = cloudRow.value_text == null ? null : String(cloudRow.value_text).trim(), q = (!!vt && (vt.charAt(0) === '<' || vt.charAt(0) === '>')) ? vt.charAt(0) : '';
+        const bare = q ? vt.slice(1).trim() : vt;
         return { id: cloudRow.id, sampleId: cloudRow.sample_id, testId: cloudRow.test_code,
-                 testName: cloudRow.test_name, value: (bare && isFinite(bare)) ? Number(bare) : bare, qualifier: under ? '<' : '', unit: cloudRow.units,
+                 testName: cloudRow.test_name, value: (bare && isFinite(bare)) ? Number(bare) : bare, qualifier: q, unit: cloudRow.units,
                  method: cloudRow.method, sansClass: cloudRow.sans241_class,
                  flag: cloudRow.pass_fail === 'pass' ? 'ok' : cloudRow.pass_fail === 'fail' ? 'fail' : 'none',
                  status: cloudRow.status, analyst: cloudRow.recorded_by, entered: cloudRow.recorded_at };
@@ -219,11 +223,26 @@
     try { return localStorage.getItem('hg-last-org'); } catch (_) { return null; }
   }
 
+  // Every change made on this phone, numbered: a pull doesn't overwrite a record changed here after its read went out. Such a change
+  // may have been sent, and left the queue, before the read's answer came back: then neither queue check (before and after the read)
+  // sees it, and the read's older copy would stand in for it here.
+  let changeNo = 0;
+  const changedAt = new Map();   // 'table:id' -> the number of its latest change here
+  function noteChange(key) {
+    changedAt.delete(key); changedAt.set(key, ++changeNo);
+    if (changedAt.size > 2000) changedAt.delete(changedAt.keys().next().value);   // (the oldest: long before any read still out)
+  }
+  // The latest write of each record from here, 'store:id' -> a promise: true once the server has it, false while it waits in the queue
+  // (offline, or refused: the queue says so). A screen says "sent" only once it is (whenSent).
+  const sending = new Map();
+  function whenSent(store, id) { return sending.get(store + ':' + id) || null; }
+
   // ── Hook called by lims.js on every local DB.put / DB.del ──
   function onLocalChange(op, store, payload) {
     if (state.paused) return;
     const cloudTable = TABLE_MAP[store];
     if (!cloudTable) return;
+    noteChange(cloudTable + ':' + (op === 'del' ? payload : payload && payload.id));
     const orgId = changeOrg();
     if (!orgId) return;
     if (!window.HG_DB || !window.HG_DB[cloudTable]) return;
@@ -231,9 +250,15 @@
     if (op === 'put') {
       // One-way bridge: never push an ERP-owned client back to the cloud.
       if (store === 'clients' && payload && payload.source === 'erp') return;
-      const cloudRow = mapOut(store, payload, orgId);
-      // fire-and-forget — HG_DB queues offline writes itself
-      window.HG_DB[cloudTable].upsert(cloudRow).catch(() => {});
+      const cloudRow = mapOut(store, payload, orgId), key = cloudTable + ':' + cloudRow.id;
+      // fire-and-forget — HG_DB queues offline writes itself. It answers with the server's row once the server has it, else with the
+      // row it was given, which is then in the queue (or out of it, sent, when the server gave no row back).
+      const sent = Promise.resolve(window.HG_DB[cloudTable].upsert(cloudRow)).then(function (back) {
+        if (back && back !== cloudRow) return true;
+        try { return !!window.HG_DB._pendingKeys && !window.HG_DB._pendingKeys().has(key); } catch (_) { return false; }
+      }, function () { return false; });
+      sending.delete(store + ':' + cloudRow.id); sending.set(store + ':' + cloudRow.id, sent);
+      if (sending.size > 200) sending.delete(sending.keys().next().value);
     } else if (op === 'del') {
       const id = payload;
       window.HG_DB[cloudTable].remove(id).catch(() => {});
@@ -257,14 +282,15 @@
     // A record changed on this phone whose change hasn't reached the server yet (e.g. edited offline)
     // keeps its local copy: overwriting it with the server's older copy would lose the change. Checked
     // before each read (a change sent while the read is out may land after the server answered it)
-    // and after it (a change made while the read was out).
+    // and after it (a change made while the read was out), and a record changed here at all while the
+    // read was out keeps its copy too (changedAt: sent and out of the queue already, it is in neither).
     const pendingNow = function () {
       try { return window.HG_DB._pendingKeys ? window.HG_DB._pendingKeys() : new Set(); } catch (_) { return new Set(); }
     };
     for (const store of stores) {
       const cloudTable = TABLE_MAP[store];
       try {
-        const pending = pendingNow();
+        const pending = pendingNow(), readFrom = changeNo;
         delete state.serverIds[store];
         const rows = await fetchAll(cloudTable);
         if (!rows) { console.warn('[HG_LIMS_SYNC] pull failed for', store); continue; }   // (and nothing is pushed for it: pushAllOnce)
@@ -280,6 +306,7 @@
               continue;
             }
             if (pending.has(cloudTable + ':' + r.id)) continue;   // local change still on its way up
+            if ((changedAt.get(cloudTable + ':' + r.id) || 0) > readFrom) continue;   // changed here after the read went out: newer than it
             // Deleted on the server (a deletion mark, migration 0018): gone here too. Its id stays in
             // serverIds, so pushAllOnce never sends it back.
             if (r.deleted_at) {
@@ -354,7 +381,8 @@
   // stand in for the server's result on this phone or go up again at every start. The pop-up (auth-ui) says why.
   const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
   // Any other lab change the server refused for good (42501: an authorised result or sample changed by a late write, 0024; an
-  // operator's change or delete, 0010): the record is on the server as it was, and this phone shows that again.
+  // operator's change or delete, 0010; a change made to a copy older than the server's, or to a rejected result, 0028): the record
+  // is on the server as it was, and this phone shows that again. It isn't removed here: only 0021's refusals above are.
   const LAB_TABLES = /^(samples|sample_results|lims_\w+)$/;
   document.addEventListener('hg:sync:flushed', function (e) {
     const items = (e && e.detail && Array.isArray(e.detail.deadItems)) ? e.detail.deadItems : [];
@@ -397,12 +425,15 @@
               console.error('[HG_LIMS_SYNC] dropped cross-org realtime row', store, row.id);
               return;
             }
+            let pending = new Set();
+            try { pending = window.HG_DB._pendingKeys ? window.HG_DB._pendingKeys() : pending; } catch (_) {}
             if (row.deleted_at) {                       // deleted on the server (a deletion mark)
-              let pending = new Set();
-              try { pending = window.HG_DB._pendingKeys ? window.HG_DB._pendingKeys() : pending; } catch (_) {}
               if (pending.has(cloudTable + ':' + row.id)) return;   // this phone's change, still on its way up, brings it back
               for (const k of localKeys(row.id)) await pause(() => window.HG_LIMS_DB.delLocal(store, k));   // a number-keyed copy too
             } else {
+              // This phone's change to it, still on its way up, is newer than the server's copy: it stays (if the server refuses it,
+              // the table is read again, hg:sync:flushed)
+              if (pending.has(cloudTable + ':' + row.id)) return;
               const local = mapIn(store, row);
               await pause(() => window.HG_LIMS_DB.putLocal(store, local));
               await dropTwin(store, local.id);
@@ -475,6 +506,7 @@
     deactivate,
     pullAll,
     pushAllOnce,
+    whenSent,
     state
   };
 
