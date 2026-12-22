@@ -31,11 +31,25 @@
     } catch (e) { /* sync errors must never block local writes */ }
   }
 
+  // One connection to the lab's database on this phone (H9). open() while it is open or opening gives that one (limsOpen, lims-sync
+  // and the Data Manager all ask for it; each used to open another, and a connection left open kept "Clear local LIMS data" from
+  // deleting the database, for good). Another tab deleting it or upgrading it (versionchange) has it closed here, as "Clear local
+  // LIMS data" and signing out do before they delete it: a request after that fails at once, saying so, and the database opens again
+  // with the LIMS (never by itself: a late write mustn't bring back a database that was cleared). Opening waits 15 seconds at most.
+  const DB_CLOSED = 'The lab’s data on this phone is closed. Close the LIMS and open it again.';
+  let dbOpening = null;
   const DB = {
     open() {
-      return new Promise((res, rej) => {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onerror = () => rej(req.error);
+      if (S.db) return Promise.resolve(S.db);
+      if (dbOpening) return dbOpening;
+      const p = new Promise((res, rej) => {
+        let done = false, timer = 0;
+        const finish = (err, db) => { if (done) return; done = true; clearTimeout(timer); if (err) rej(err); else res(db); };
+        timer = setTimeout(() => finish(new Error('The lab’s data on this phone didn’t open in time. If another tab of this app is open, close it, then open the LIMS again.')), 15000);
+        let req;
+        try { req = indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { finish(e); return; }
+        req.onerror = () => finish(req.error || new Error('The lab’s data on this phone couldn’t be opened.'));
+        req.onblocked = () => { try { toast('Another tab of this app has the lab’s data open. Close that tab to go on.', 'warn', 8000); } catch (_) {} };
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           STORES.forEach(s => {
@@ -44,10 +58,38 @@
             }
           });
         };
-        req.onsuccess = () => { S.db = req.result; res(req.result); };
+        req.onsuccess = () => {
+          const db = req.result;
+          if (done) { try { db.close(); } catch (_) {} return; }   // (too late: it timed out)
+          db.onversionchange = () => { if (S.db === db) S.db = null; try { db.close(); } catch (_) {} };   // another tab deletes or upgrades it
+          db.onclose = () => { if (S.db === db) S.db = null; };   // (the browser closed it: storage cleared)
+          S.db = db; finish(null, db);
+        };
+      });
+      dbOpening = p;
+      const clear = () => { if (dbOpening === p) dbOpening = null; };
+      p.then(clear, clear);
+      return p;
+    },
+    close() { const db = S.db; S.db = null; if (db) { try { db.close(); } catch (_) {} } },
+    // Delete the database on this phone, closed here first. Another tab still holding it is asked to let go (versionchange); one that
+    // doesn't is reported (onBlocked), and the delete goes through once it closes. Waits ms at most: { ok: true }, { ok: false, error },
+    // or, still waiting then, { ok: false, blocked, timeout, later }: later says whether it went through (ten minutes at most).
+    drop(ms, onBlocked) {
+      this.close();
+      return new Promise((res) => {
+        let done = false, blocked = false, timer = 0, settle = null;
+        const later = new Promise((r) => { settle = r; });
+        const finish = (out) => { if (done) return; done = true; clearTimeout(timer); res(out); };
+        timer = setTimeout(() => { setTimeout(() => settle(false), 600000); finish({ ok: false, blocked, timeout: true, later }); }, ms || 8000);
+        let del;
+        try { del = indexedDB.deleteDatabase(DB_NAME); } catch (e) { settle(false); finish({ ok: false, error: e }); return; }
+        del.onsuccess = () => { settle(true); finish({ ok: true }); };
+        del.onerror = () => { settle(false); finish({ ok: false, error: del.error }); };
+        del.onblocked = () => { blocked = true; try { if (onBlocked) onBlocked(); } catch (_) {} };
       });
     },
-    tx(store, mode='readonly') { return S.db.transaction(store, mode).objectStore(store); },
+    tx(store, mode='readonly') { if (!S.db) throw new Error(DB_CLOSED); return S.db.transaction(store, mode).objectStore(store); },
     put(store, obj) {
       return new Promise((res, rej) => {
         const r = this.tx(store,'readwrite').put(obj);
@@ -171,17 +213,33 @@
       if (Array.isArray(cols.value_text)) out.push('value ' + v(cols.value_text[0]) + ' → ' + v(cols.value_text[1]));
       if (Array.isArray(p.status) && p.status[0] !== p.status[1]) out.push(statusWord(p.status[0]) + ' → ' + statusWord(p.status[1]));
       if (p.coa_no) out.push('certificate ' + p.coa_no);
-      const keys = (a.action === 'UPDATE' || a.action === 'STATUS') ? Object.keys(pl).filter(k => !/^(reviewed|authorised|reviewerName|authoriserName|custody|amended|amendedBy|amendments|changeReason)$/.test(k)) : [];
+      const now = (k) => Array.isArray(pl[k]) ? pl[k][1] : (a.action === 'CREATE' ? pl[k] : null);
+      const said = auditNotes({ competenceOverride: now('competenceOverride'), instrumentOverride: now('instrumentOverride'), holdExceeded: now('holdExceeded'), failNote: now('failNote') });
+      if (said) out.push(said);
+      const keys = (a.action === 'UPDATE' || a.action === 'STATUS') ? Object.keys(pl).filter(k => !/^(reviewed|authorised|reviewerName|authoriserName|custody|amended|amendedBy|amendments|changeReason|competenceOverride|instrumentOverride|holdExceeded|failNote)$/.test(k)) : [];
       if (keys.length) out.push('changed: ' + keys.slice(0, 6).join(', ') + (keys.length > 6 ? '…' : ''));
       if (p.reason) out.push(String(p.reason));
       return out.join(' · ');
     }
     const b = (a.before && typeof a.before === 'object') ? a.before : {}, n = (a.after && typeof a.after === 'object') ? a.after : {};
-    const val = (o) => o.value == null ? '' : resText(o) + (o.unit ? ' ' + o.unit : '');
+    const val = (o) => { const t = resText(o); return t ? t + (o.unit ? ' ' + o.unit : '') : ''; };   // (a choice result has no number: its text, D7)
     const out = [];
     if (a.entity === 'result' && (val(b) || val(n)) && val(b) !== val(n)) out.push((val(b) || 'new') + ' → ' + (val(n) || '—'));
     if (b.status && n.status && b.status !== n.status) out.push(b.status + ' → ' + n.status);
     if (n.reason) out.push(String(n.reason));
+    const said = auditNotes(n);
+    if (said) out.push(said);
+    return out.join(' · ');
+  }
+  // What a result says beside its value, in a few words (B5, D5, C3, C6): signed without a current competency, measured on an
+  // instrument that wasn't fit for use, recorded past its holding time, an acute-health failure and who was told.
+  function auditNotes(o) {
+    if (!o || typeof o !== 'object') return '';
+    const out = [], c = o.competenceOverride, i = o.instrumentOverride, h = o.holdExceeded, f = o.failNote;
+    if (c && typeof c === 'object' && c.reason) out.push((c.step === 'authorise' ? 'authorised' : c.step === 'review' ? 'reviewed' : 'signed') + ' without a current competency: ' + c.reason);
+    if (i && typeof i === 'object' && i.reason) out.push('instrument ' + (INST_WORDS[i.state] || i.state || 'not fit for use') + ', used anyway: ' + i.reason);
+    if (h && typeof h === 'object' && h.limit != null) out.push('past its ' + h.limit + '-hour holding time' + (h.hours != null ? ' (' + h.hours + ' h)' : ''));
+    if (f && typeof f === 'object' && (f.comment || f.told)) out.push('acute-health failure' + (f.told ? ', told ' + f.told : '') + howSaid(f.how) + (f.comment ? ': ' + f.comment : ''));
     return out.join(' · ');
   }
 
@@ -313,6 +371,8 @@
     const name = String(org.name || '').trim();   // may be '' (profile not loaded yet)
     return { name: name, accredited: false, hubLine: name ? name + ' · Laboratory' : 'Laboratory', accLine: '', contact: '', web: '' };
   }
+  // The lab's name and web address for its stickers (I3: the QR Builder, qr-app.js): another lab's carry its own name, never Hadron's
+  window.HG_LIMS_LAB = function () { const l = limsLab(); return { name: l.name, web: l.web }; };
 
   // Customer management (add/edit/delete) is owner-only, matching the "master manages, operators
   // do reports" model and the customers RLS (UPDATE/DELETE are admin/customer_admin only).
@@ -377,8 +437,10 @@
   const hasLimit = (min, max) => { min = limNum(min); max = limNum(max); return (min != null && min !== 0) || max != null; };
   // A result as it is written: "0.004", "<0.001", ">2000", with the figures the analyst typed ("7.10" stays 7.10). The same text the
   // server keeps (lims-sync valueText): a certificate is checked against it.
+  // A choice result (D7) has no number: its text is the choice ("Absent").
   const resText = (r) => {
-    if (!r || r.value == null || r.value === '') return '';
+    if (!r) return '';
+    if (r.value == null || r.value === '') return isChoiceResult(r) ? r.text.trim() : '';
     const q = (r.qualifier === '<' || r.qualifier === '>' ? r.qualifier : '');
     const typed = typeof r.text === 'string' ? r.text.trim() : '';
     return q + (typed && isFinite(Number(typed)) && Number(typed) === Number(r.value) ? typed : String(r.value));
@@ -398,6 +460,22 @@
     if (q === '<' && n <= 0) return { error: 'After < comes the reporting limit, above 0' };
     if (q === '>' && n < 0) return { error: 'After > comes the most the method can measure, 0 or more (for example >2000)' };
     return { q, n, text: t.replace(/^\+/, '') };
+  }
+  // Result type per test (D7): a number (as always), or one of the test's choices ("Absent", "Present"), each judged as it says:
+  // pass true → ok, false → fail, null → not judged. A choice result is kept as value null, text the choice.
+  const isChoiceTest = (t) => !!t && t.resultType === 'choice' && Array.isArray(t.choices) && t.choices.some(c => c && String(c.text == null ? '' : c.text).trim());
+  const choicesOf = (t) => !isChoiceTest(t) ? [] : t.choices.filter(c => c && String(c.text == null ? '' : c.text).trim())
+    .map(c => ({ text: String(c.text).trim(), pass: c.pass === true ? true : c.pass === false ? false : null }));
+  const isChoiceResult = (r) => !!r && (r.value == null || r.value === '') && typeof r.text === 'string' && r.text.trim() !== '';
+  const sameWord = (a, b) => String(a == null ? '' : a).trim().toLowerCase() === String(b == null ? '' : b).trim().toLowerCase();
+  function judgeChoice(choices, text) {
+    const c = (choices || []).find(x => x && sameWord(x.text, text));
+    return !c ? 'none' : c.pass === true ? 'ok' : c.pass === false ? 'fail' : 'none';
+  }
+  // What was picked (or typed: "absent") as one of the choices, written as the choice is. { text } or { error }.
+  function parseChoice(v, choices) {
+    const c = (choices || []).find(x => x && sameWord(x.text, v));
+    return c ? { text: c.text } : { error: 'Choose one of: ' + (choices || []).map(x => x.text).join(', ') };
   }
   const isMicro = (t) => !!t && (/microb/i.test(t.category || '') || /\b(cfu|pfu|mpn|oocysts|cysts)\b/i.test(t.unit || ''));
   // A test that starts at 0, a concentration or a count (its minimum is 0, or its working range starts at 0): a reading below 0 is
@@ -431,18 +509,27 @@
   // test was accredited (from v192). An older result has none of it: what is shown for it is the catalogue's now (not its limits
   // when the unit has changed since), and a certificate says so.
   const hasSnap = (r) => !!r && 'specMin' in r;
-  const snapOf = (t) => ({ testCode: t.code || '', testName: t.name || t.code || '', method: t.method || '', methodVer: t.methodVer || '', unit: t.unit || '',
+  const snapOf = (t) => Object.assign({ testCode: t.code || '', testName: t.name || t.code || '', method: t.method || '', methodVer: t.methodVer || '', unit: t.unit || '',
     specMin: limNum(t.specMin), specMax: limNum(t.specMax), sansClass: sansOf(t.id, t.sans241), micro: isMicro(t), accredited: !!t.accredited,
-    lod: limNum(t.lod), loq: limNum(t.loq), mu: (t.mu == null ? '' : String(t.mu).trim()) });
+    lod: limNum(t.lod), loq: limNum(t.loq), mu: (t.mu == null ? '' : String(t.mu).trim()) }, isChoiceTest(t) ? { resultType: 'choice', choices: choicesOf(t) } : {});
   function resInfo(r, t) {
+    // (the choices a result was judged by: its own, D7; else the test's now)
+    const choices = r && Array.isArray(r.choices) ? r.choices : choicesOf(t);
     if (hasSnap(r)) return { code: r.testCode || r.testId, name: r.testName || r.testId, method: r.method || '', unit: r.unit || '', min: limNum(r.specMin), max: limNum(r.specMax), sans: sansOf(r.testId, r.sansClass), micro: !!r.micro,
-      acc: 'accredited' in r ? !!r.accredited : null, lod: 'lod' in r ? limNum(r.lod) : (t ? limNum(t.lod) : null), loq: 'loq' in r ? limNum(r.loq) : (t ? limNum(t.loq) : null), mu: r.mu != null ? String(r.mu) : '' };
+      acc: 'accredited' in r ? !!r.accredited : null, lod: 'lod' in r ? limNum(r.lod) : (t ? limNum(t.lod) : null), loq: 'loq' in r ? limNum(r.loq) : (t ? limNum(t.loq) : null), mu: r.mu != null ? String(r.mu) : '', choices };
     const c = t ? snapOf(t) : {};
     const same = !r || !r.unit || !c.unit || r.unit === c.unit;
     return { code: c.testCode || (r && r.testId) || '', name: c.testName || (r && (r.testName || r.testId)) || '', method: c.method || (r && r.method) || '', unit: (r && r.unit) || c.unit || '',
       min: same && c.specMin != null ? c.specMin : null, max: same && c.specMax != null ? c.specMax : null, sans: same ? (c.sansClass || null) : null, micro: !!c.micro, acc: null,
-      lod: same ? (c.lod == null ? null : c.lod) : null, loq: same ? (c.loq == null ? null : c.loq) : null, mu: '' };
+      lod: same ? (c.lod == null ? null : c.lod) : null, loq: same ? (c.loq == null ? null : c.loq) : null, mu: '', choices };
   }
+  // The limit as it is shown: a choice test's passing choices ("Absent"), else specText. (r: a choice result, or a choice test's new one)
+  function specOf(i, choice, pdf) {
+    if (choice) { const ok = (i.choices || []).filter(c => c.pass === true).map(c => c.text); return ok.length ? ok.join(' or ') : '—'; }
+    return specText(i.min, i.max, pdf);
+  }
+  // Can it be judged at all? A choice result: when its choices say pass or fail. A number: when there is a limit.
+  const judgeable = (r, i) => isChoiceResult(r) ? (i.choices || []).some(c => c.pass === true || c.pass === false) : hasLimit(i.min, i.max);
   // A result as it was judged when it was saved, never judged again by the catalogue as it is now (its limits may have changed since).
   // A result from before v189 kept no limits, and was given "ok" by a test with one limit or none too: that "ok" is a judgement only
   // where the test has both.
@@ -455,11 +542,12 @@
     const f = flagOf(r, t), i = resInfo(r, t);
     if (f === 'fail') return chip('Out-of-spec', 'fail');
     if (f === 'ok') return chip('In spec', 'ok');
-    return hasLimit(i.min, i.max) ? chip('Not judged', 'warn') : '—';
+    return judgeable(r, i) ? chip('Not judged', 'warn') : '—';
   }
   // A result judged again from its value and the limits it was tested against (a certificate never takes a phone's stored verdict)
   function judgeAgain(r, t) {
     const i = resInfo(r, t), n = limNum(r && r.value);
+    if (isChoiceResult(r)) return judgeChoice(i.choices, r.text);   // (D7)
     if (n == null) return 'none';
     return judge(r.qualifier === '<' || r.qualifier === '>' ? r.qualifier : '', n, i.min, i.max, i.micro);
   }
@@ -474,8 +562,7 @@
   // yet: the result isn't valid for a certificate (null: nothing in the way). A sample tested again goes on a new worksheet, whose QC
   // then counts.
   function qcProblem(r, worksheets) {
-    const w = (worksheets || []).filter(x => x && x.test === r.testId && Array.isArray(x.samples) && x.samples.includes(r.sampleId))
-      .sort((a, b) => (Date.parse(b.opened) || 0) - (Date.parse(a.opened) || 0))[0];
+    const w = worksheetOf(r, worksheets);
     const qc = (w && Array.isArray(w.qc) ? w.qc : []).filter(q => q && typeof q === 'object' && !q.void);
     const failed = qc.filter(q => q.status === 'fail'), open = qc.filter(q => q.status !== 'pass' && q.status !== 'fail');
     const types = (list) => [...new Set(list.map(q => q.type || 'QC'))].join(', ');
@@ -527,6 +614,31 @@
     return { no: noOf(rev), rev, replaces, reasons };
   }
   const missingText = (list) => list.slice(0, 6).join(', ') + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '');
+  // Holding time (C3): the hours from sampling to now (at: another time), against the test's holdHours. null: none set, or still within
+  // it. { hours, limit } past it; { missing: true, limit } when the time of sampling isn't recorded.
+  function holdCheck(s, t, at) {
+    const limit = limNum(t && t.holdHours);
+    if (limit == null || limit <= 0) return null;
+    const from = Date.parse((s && s.sampledAt) || '');
+    if (!isFinite(from)) return { missing: true, limit };
+    const hours = ((at == null ? Date.now() : at) - from) / 3600000;
+    return hours > limit ? { hours: Math.round(hours * 10) / 10, limit } : null;
+  }
+  const howSaid = (how) => { const h = String(how == null ? '' : how).trim().toLowerCase(); return !h ? '' : h === 'in person' ? ' in person' : ' by ' + h; };
+  const hoursWord = (h) => { const n = h >= 10 ? Math.round(h) : Math.round(h * 10) / 10; return n + (n === 1 ? ' hour' : ' hours'); };
+  // "pH: 6 hours since sampling, past its 2-hour holding time"
+  const holdText = (name, h) => h.missing ? name + ': it has a ' + h.limit + '-hour holding time, but the time of sampling isn’t recorded'
+    : name + ': ' + hoursWord(h.hours) + ' since sampling, past its ' + h.limit + '-hour holding time';
+  // An instrument's calibration state in words (D5)
+  const INST_WORDS = { ok: 'calibrated', soon: 'calibration due soon', overdue: 'calibration overdue', missing: 'no calibration date', failed: 'failed its last calibration', paused: 'paused', retired: 'retired' };
+  function instStateText(st) {
+    if (st.state === 'soon' && st.days != null) return st.days === 0 ? 'calibration due today' : 'calibration due in ' + st.days + ' day' + (st.days === 1 ? '' : 's');
+    if (st.state === 'overdue' && st.days != null) return 'calibration overdue by ' + Math.abs(st.days) + ' day' + (Math.abs(st.days) === 1 ? '' : 's');
+    return INST_WORDS[st.state] || st.state;
+  }
+  const instName = (i) => String((i && (i.name || i.id)) || '') + (i && i.serial ? ' (' + i.serial + ')' : '');
+  // A failed result on an acute-health test (C6: SANS 241 class 'Acute health', as kept on the result or the test's)
+  const isAcuteFail = (r, t) => !!r && resInfo(r, t).sans === 'Acute health' && (flagOf(r, t) === 'fail' || judgeAgain(r, t) === 'fail');
 
   function breadcrumb(path) {
     // path: array of {label, view, params}
@@ -911,6 +1023,7 @@
   async function draw(at, background) {
     const shell = document.getElementById('limsShell');
     if (!shell) return;
+    if (!S.db) { if (background) return; try { await DB.open(); } catch (_) {} }   // (closed for another tab, H9: opened again when asked)
     const box = shell.parentElement || shell;   // what scrolls: the window's content, not the shell
     const view = S.view;
     const direct = /-form$|-new$/.test(view);   // a form's code reaches its fields by id as it is drawn
@@ -975,11 +1088,14 @@
 
   /* ---------- HUB ---------- */
   async function renderHub(root) {
-    const [samples, results, instruments, ncs] = await Promise.all([DB.all('samples'), DB.all('results'), DB.all('instruments'), DB.all('ncs')]);
+    const [samples, results, instruments, ncs, calibrations] = await Promise.all([DB.all('samples'), DB.all('results'), DB.all('instruments'), DB.all('ncs'), DB.all('calibrations')]);
+    // What each tile counts is what its label says (I4): open samples; results waiting for review (the list it opens); instruments in
+    // use whose calibration is overdue, failed, due within 14 days or has no date (retired and paused ones aren't in use); NCs not closed.
     const active = samples.filter(s => ['received','in-progress','under-review'].includes(s.status)).length;
     const pending = results.filter(r => r.status === 'pending-review').length;
-    const overdueCals = instruments.filter(i => new Date(i.nextCal) < new Date()).length;
-    const openNCs = ncs.filter(n => n.status === 'open').length;
+    const overdueCals = instruments.filter(i => i && ['overdue','failed','soon','missing'].includes(limsInstrumentState(i, calibrations).state)).length;
+    const openNCs = ncs.filter(n => n && n.status !== 'closed').length;
+    const unsaved = setAsideCount();
 
     root.innerHTML = `
       <div class="lims-hub-header">
@@ -989,12 +1105,13 @@
         </div>
         <div class="lims-hub-clock" id="limsClock">${new Date().toLocaleString()}</div>
       </div>
+      ${unsaved ? `<div class="lims-card" role="button" tabindex="0" style="border-left:4px solid var(--warn-ink,#9A6400);cursor:pointer;" onclick="limsGo('setaside')" onkeydown="if(event.key==='Enter')limsGo('setaside')"><strong>${unsaved} change${unsaved === 1 ? '' : 's'} not saved.</strong> The server refused ${unsaved === 1 ? 'it' : 'them'}: ${unsaved === 1 ? 'it is' : 'they are'} kept on this phone only. Open the list to send ${unsaved === 1 ? 'it' : 'them'} again or let ${unsaved === 1 ? 'it' : 'them'} go.</div>` : ''}
 
       <div class="lims-kpis">
         <div class="lims-kpi" onclick="limsGo('samples',{filter:'active'})"><div class="v">${active}</div><div class="l">${esc(tt('lims.activeSamples','Active samples'))}</div></div>
         <div class="lims-kpi" onclick="limsGo('results',{filter:'pending-review'})"><div class="v">${pending}</div><div class="l">${esc(tt('lims.pendingReview','Pending review'))}</div></div>
         <div class="lims-kpi" onclick="limsGo('instruments',{filter:'cal-due'})"><div class="v">${overdueCals}</div><div class="l">${esc(tt('lims.calOverdue','Cal overdue/due'))}</div></div>
-        <div class="lims-kpi" onclick="limsGo('qc')"><div class="v">${openNCs}</div><div class="l">${esc(tt('lims.openNCs','Open NCs / CAPAs'))}</div></div>
+        <div class="lims-kpi" onclick="limsGo('ncs')"><div class="v">${openNCs}</div><div class="l">${esc(tt('lims.openNCs','Open NCs / CAPAs'))}</div></div>
       </div>
 
       <div class="lims-apps">
@@ -1008,9 +1125,17 @@
         `).join('')}
       </div>
     `;
-    // live clock
+    limsClockStart();
+  }
+  // The hub's clock (I4): it ticks while the LIMS window is open on the hub, and stops itself when the window is closed or another
+  // view is on screen. Drawing the hub starts it again.
+  function limsClockStart() {
     if (window._limsClockTimer) clearInterval(window._limsClockTimer);
-    window._limsClockTimer = setInterval(()=>{ const el=document.getElementById('limsClock'); if(el) el.textContent=new Date().toLocaleString(); },1000);
+    window._limsClockTimer = setInterval(function () {
+      const el = document.getElementById('limsClock'), win = document.getElementById('window-lims');
+      if (!win || !win.classList.contains('active') || S.view !== 'hub') { clearInterval(window._limsClockTimer); window._limsClockTimer = 0; return; }
+      if (el) el.textContent = new Date().toLocaleString();
+    }, 1000);
   }
 
   /* ---------- DASHBOARD ---------- */
@@ -1020,7 +1145,7 @@
     ]);
     const testMap = Object.fromEntries(tests.map(t=>[t.id,t]));
 
-    const now = new Date();
+    const now = new Date(), calibrations = await DB.all('calibrations');
     const active = samples.filter(s => ['received','in-progress','under-review'].includes(s.status));
     const authorised = samples.filter(s => s.status === 'authorised' || s.status === 'released').length;
     const todayReceived = samples.filter(s => daysFromNow(s.received) === 0).length;
@@ -1036,13 +1161,22 @@
       return tats.length ? (tats.reduce((a,b)=>a+b,0)/tats.length).toFixed(1) + ' d' : '—';
     })();
 
-    const calDue14 = instruments.filter(i => { const d = daysBetween(now, i.nextCal); return d <= 14 && d >= 0; });
-    const calOverdue = instruments.filter(i => daysBetween(now, i.nextCal) < 0);
-    const invExpSoon = inventory.filter(i => { const d = daysBetween(now, dateOf(i.expiry)); return d <= 30 && d >= 0; });
-    const invExpired = inventory.filter(i => daysBetween(now, dateOf(i.expiry)) < 0);
-    const invLow = inventory.filter(i => i.qty < i.min);
-    const ncsOpen = ncs.filter(n => n.status === 'open');
-    const failFlags = results.filter(r => r.status !== 'rejected' && flagOf(r, testMap[r.testId]) === 'fail').length;
+    // Every count is what its label says (I4, F5): instruments by their calibration state (limsInstrumentState: a retired or paused one
+    // isn't in use, a missing date is a warning), reagents by limsDue (no expiry date: a warning), NCs not closed, and out-of-spec the
+    // results that stand (one changed or rejected since doesn't count, nor a rejected sample's).
+    const inst = instruments.filter(Boolean).map(i => ({ i, st: limsInstrumentState(i, calibrations) }));
+    const calOverdue = inst.filter(x => x.st.state === 'overdue' || x.st.state === 'failed');
+    const calDue14 = inst.filter(x => x.st.state === 'soon' || x.st.state === 'missing');
+    const inv = inventory.filter(Boolean).map(i => ({ i, due: limsDue(dateOf(i.expiry), 30) }));
+    const invExpired = inv.filter(x => x.due.state === 'overdue');
+    const invExpSoon = inv.filter(x => x.due.state === 'soon' || x.due.state === 'missing');
+    const invLow = inventory.filter(i => i && limNum(i.qty) != null && limNum(i.min) != null && limNum(i.qty) < limNum(i.min));
+    const ncsOpen = ncs.filter(n => n && n.status !== 'closed');
+    const sampleById = Object.fromEntries(samples.map(s => [s.id, s]));
+    const standing = {};
+    results.forEach(r => { if (r && r.status !== 'rejected') { const k = r.sampleId + '\u0001' + r.testId; if (!standing[k]) standing[k] = currentResult(results, r.sampleId, r.testId); } });
+    const failFlags = Object.keys(standing).map(k => standing[k]).filter(r => r && !(sampleById[r.sampleId] && sampleById[r.sampleId].status === 'rejected') && flagOf(r, testMap[r.testId]) === 'fail').length;
+    const ncTitle = (n) => [n.no, n.title || [n.type, n.ref].filter(Boolean).join(' — ')].filter(Boolean).join(': ') || String(n.id);
 
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Dashboard',view:'dashboard'}])}
@@ -1051,10 +1185,10 @@
         <div class="lims-kpi"><div class="v">${todayReceived}</div><div class="l">Received today</div></div>
         <div class="lims-kpi"><div class="v">${authorised}</div><div class="l">Authorised / Released</div></div>
         <div class="lims-kpi"><div class="v">${avgTat}</div><div class="l">Avg TAT (released)</div></div>
-        <div class="lims-kpi"><div class="v" style="color:#e53935;">${calOverdue.length}</div><div class="l">Cal overdue</div></div>
-        <div class="lims-kpi"><div class="v" style="color:var(--warn-ink,#9A6400);">${calDue14.length}</div><div class="l">Cal due ≤14d</div></div>
+        <div class="lims-kpi"><div class="v" style="color:#e53935;">${calOverdue.length}</div><div class="l">Cal overdue or failed</div></div>
+        <div class="lims-kpi"><div class="v" style="color:var(--warn-ink,#9A6400);">${calDue14.length}</div><div class="l">Cal due ≤14d or no date</div></div>
         <div class="lims-kpi"><div class="v" style="color:#e53935;">${invExpired.length}</div><div class="l">Reagents expired</div></div>
-        <div class="lims-kpi"><div class="v" style="color:var(--warn-ink,#9A6400);">${invExpSoon.length}</div><div class="l">Expire ≤30d</div></div>
+        <div class="lims-kpi"><div class="v" style="color:var(--warn-ink,#9A6400);">${invExpSoon.length}</div><div class="l">Expire ≤30d or no date</div></div>
         <div class="lims-kpi"><div class="v">${invLow.length}</div><div class="l">Low stock</div></div>
         <div class="lims-kpi"><div class="v">${ncsOpen.length}</div><div class="l">Open NCs</div></div>
         <div class="lims-kpi"><div class="v">${failFlags}</div><div class="l">Out-of-spec results</div></div>
@@ -1066,12 +1200,12 @@
           <div class="lims-kanban">
             ${['received','in-progress','under-review','authorised','released'].map(st => `
               <div class="lims-kcol">
-                <div class="lims-kcol-head">${st.replace('-',' ')} <span>(${samples.filter(s=>s.status===st).length})</span></div>
+                <div class="lims-kcol-head">${esc(statusWord(st))} <span>(${samples.filter(s=>s.status===st).length})</span></div>
                 ${samples.filter(s=>s.status===st).slice(0,5).map(s => `
                   <div class="lims-kcard" onclick="limsGo('sample',{id:'${escJs(s.id)}'})">
                     <div class="kcard-title">${esc(s.barcode)}</div>
                     <div class="kcard-sub">${esc(s.description)}</div>
-                    <div class="kcard-meta">${chip(s.priority,'neutral')} · ${esc(s.tests.length)} tests</div>
+                    <div class="kcard-meta">${chip(statusWord(s.priority||'normal'),'neutral')} · ${(s.tests||[]).length} test${(s.tests||[]).length===1?'':'s'}</div>
                   </div>
                 `).join('') || '<div class="kcard-empty">—</div>'}
               </div>
@@ -1082,11 +1216,11 @@
         <div class="lims-dashcard">
           <div class="lims-section-title">Alerts</div>
           <ul class="lims-alerts">
-            ${calOverdue.map(i => `<li class="alert-fail">⚠️ <strong>Cal overdue:</strong> ${esc(i.name)} (by ${Math.abs(daysBetween(now,i.nextCal))}d) <a href="#" onclick="event.preventDefault();limsGo('instrument',{id:'${escJs(i.id)}'})">open</a></li>`).join('')}
-            ${calDue14.map(i => `<li class="alert-warn">🔔 <strong>Cal due ${daysBetween(now,i.nextCal)}d:</strong> ${esc(i.name)} <a href="#" onclick="event.preventDefault();limsGo('instrument',{id:'${escJs(i.id)}'})">open</a></li>`).join('')}
-            ${invExpired.map(it => `<li class="alert-fail">🛑 <strong>Reagent expired:</strong> ${esc(it.name)} (lot ${esc(it.lot)}) <a href="#" onclick="event.preventDefault();limsGo('inventory')">open</a></li>`).join('')}
-            ${invExpSoon.map(it => `<li class="alert-warn">⏳ <strong>Expiring in ${daysBetween(now,dateOf(it.expiry))}d:</strong> ${esc(it.name)} (lot ${esc(it.lot)})</li>`).join('')}
-            ${ncsOpen.map(n => `<li class="alert-warn">📌 <strong>Open NC:</strong> ${esc(n.type)} — ${esc(n.ref)}</li>`).join('')}
+            ${calOverdue.map(x => `<li class="alert-fail">⚠️ <strong>${x.st.state === 'failed' ? 'Failed its last calibration' : 'Cal overdue'}:</strong> ${esc(x.i.name)}${x.st.state === 'overdue' && x.st.days != null ? ' (by ' + Math.abs(x.st.days) + 'd)' : ''} <a href="#" onclick="event.preventDefault();limsGo('instrument',{id:'${escJs(x.i.id)}'})">open</a></li>`).join('')}
+            ${calDue14.map(x => `<li class="alert-warn">🔔 <strong>${x.st.state === 'missing' ? 'No calibration date' : 'Cal due ' + x.st.days + 'd'}:</strong> ${esc(x.i.name)} <a href="#" onclick="event.preventDefault();limsGo('instrument',{id:'${escJs(x.i.id)}'})">open</a></li>`).join('')}
+            ${invExpired.map(x => `<li class="alert-fail">🛑 <strong>Reagent expired:</strong> ${esc(x.i.name)} (lot ${esc(x.i.lot)}) <a href="#" onclick="event.preventDefault();limsGo('inventory')">open</a></li>`).join('')}
+            ${invExpSoon.map(x => `<li class="alert-warn">⏳ <strong>${x.due.state === 'missing' ? 'No expiry date' : 'Expiring in ' + x.due.days + 'd'}:</strong> ${esc(x.i.name)} (lot ${esc(x.i.lot)})</li>`).join('')}
+            ${ncsOpen.map(n => `<li class="alert-warn">📌 <strong>${n.status === 'action' ? 'NC, action under way' : 'Open NC'}:</strong> ${esc(ncTitle(n))} <a href="#" onclick="event.preventDefault();limsGo('nc',{id:'${escJs(n.id)}'})">open</a></li>`).join('')}
             ${(calOverdue.length+calDue14.length+invExpired.length+invExpSoon.length+ncsOpen.length===0) ? '<li class="alert-ok">✅ All clear — no active alerts.</li>':''}
           </ul>
         </div>
@@ -1103,7 +1237,7 @@
     let list = samples.slice();
     if (filter === 'active') list = list.filter(s=>['received','in-progress','under-review'].includes(s.status));
 
-    const byStatus = (st) => list.filter(s=>s.status===st);
+    const byStatus = (st) => list.filter(s => st === 'released' ? (s.status === 'released' || s.status === 'reported') : s.status === st);
     const view = S.params.view || 'kanban';
 
     root.innerHTML = `
@@ -1120,15 +1254,15 @@
 
       ${view === 'kanban' ? `
         <div class="lims-kanban">
-          ${['received','in-progress','under-review','authorised','released','failed'].map(st => `
+          ${['received','in-progress','under-review','authorised','released','rejected'].map(st => `
             <div class="lims-kcol">
-              <div class="lims-kcol-head">${st.replace('-',' ')} <span>(${byStatus(st).length})</span></div>
+              <div class="lims-kcol-head">${esc(statusWord(st))} <span>(${byStatus(st).length})</span></div>
               ${byStatus(st).map(s => `
                 <div class="lims-kcard" onclick="limsGo('sample',{id:'${escJs(s.id)}'})">
                   <div class="kcard-title">${esc(s.barcode)} ${s.priority==='urgent'?'🔥':(s.priority==='high'?'⚡':'')}</div>
                   <div class="kcard-sub">${esc(s.description)}</div>
-                  <div class="kcard-meta"><span style="color:#6b7684;">${esc(clientMap[s.clientId]||'—').slice(0,28)}</span></div>
-                  <div class="kcard-meta">${esc(s.tests.length)} test${s.tests.length!==1?'s':''} · Received ${fmtDate(s.received)}</div>
+                  <div class="kcard-meta"><span style="color:#6b7684;">${esc(String(clientMap[s.clientId]||'—').slice(0,28))}</span></div>
+                  <div class="kcard-meta">${(s.tests||[]).length} test${(s.tests||[]).length!==1?'s':''} · Received ${fmtDate(s.received)}</div>
                 </div>
               `).join('') || '<div class="kcard-empty">No samples</div>'}
             </div>
@@ -1145,8 +1279,8 @@
                 <td>${esc(s.description)}</td>
                 <td>${esc(s.matrix)}</td>
                 <td>${fmtDate(s.received)}</td>
-                <td>${esc(s.tests.length)}</td>
-                <td>${chip(s.priority, s.priority==='urgent'?'fail':(s.priority==='high'?'warn':'neutral'))}</td>
+                <td>${(s.tests||[]).length}</td>
+                <td>${chip(statusWord(s.priority||'normal'), s.priority==='urgent'?'fail':(s.priority==='high'?'warn':'neutral'))}</td>
                 <td>${chip(statusWord(s.status), statusChipClass(s.status))}</td>
               </tr>
             `).join('')}
@@ -1171,6 +1305,7 @@
     const testMap = Object.fromEntries(tests.map(t=>[t.id,t]));
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
     const owner = limsCanSignOff(), open = owner && !limsSampleClosed(s) && s.status !== 'rejected';
+    const bctx = { owner, canAdd: limsCanAddResult(), me: S.currentUser ? S.currentUser.id : null };
 
     const testRows = s.tests.map(tid => {
       const t = testMap[tid];
@@ -1179,13 +1314,13 @@
       const i = resInfo(old, t);
       const gone = !t ? ` <span style="color:var(--muted);font-size:12px;">(no longer in the catalogue)</span>${!old && limsCanSignOff() && !limsSampleClosed(s) ? ` <button class="lims-btn ghost" onclick="limsSampleDropTest('${escJs(s.id)}','${escJs(tid)}')">Remove</button>` : ''}` : '';
       const flagTxt = r ? flagChip(r, t) : chip('Pending','neutral');
-      const statusTxt = r ? chip(statusWord(r.status), r.status==='authorised'?'authorised':(r.status==='pending-review'||r.status==='reviewed'?'review':'in-progress')) : (old ? chip('Rejected: enter again','fail') : chip('Awaiting','neutral'));
+      const statusTxt = r ? chip(statusWord(r.status), r.status==='authorised'?'authorised':(r.status==='pending-review'||r.status==='reviewed'?'review':'in-progress')) : (old ? chip('Rejected: enter again','fail') + (bctx.canAdd ? ` <button class="lims-btn ghost" onclick="limsResultRaiseNc('${escJs(old.id)}')">Raise a nonconformance</button>` : '') : chip('Awaiting','neutral'));
       return `<tr>
         <td><strong>${esc(i.code)}</strong> ${esc(i.name)}${gone}</td>
         <td>${esc(resText(r)||'—')} ${esc(i.unit)}</td>
-        <td>${esc(specText(i.min, i.max))}</td>
+        <td>${esc((r ? isChoiceResult(r) : isChoiceTest(t)) ? specOf(i, true) : specText(i.min, i.max))}</td>
         <td>${flagTxt}</td>
-        <td>${statusTxt}</td>
+        <td>${statusTxt}${notesHtml(r)}</td>
         <td>${r?esc(userMap[r.analyst]||''):''}</td>
       </tr>`;
     }).join('');
@@ -1240,8 +1375,9 @@
               <tbody>${testRows || '<tr><td colspan="6">No tests</td></tr>'}</tbody>
             </table>
             <div style="margin-top:10px;">
+              ${batchBar(s, results, bctx)}
               <button class="lims-btn" onclick="limsSampleOpenResults('${escJs(s.id)}')">Open result entry →</button>
-              ${open ? `<span style="display:inline-flex;gap:6px;margin-left:8px;flex-wrap:wrap;"><select id="f_addtest" aria-label="Test to add" style="width:auto;max-width:240px;"><option value="">+ Add a test…</option>${tests.filter(t => !s.tests.includes(t.id)).sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''))).map(t => `<option value="${esc(t.id)}">${esc(t.code)} ${esc(t.name)}</option>`).join('')}</select><button class="lims-btn" onclick="limsSampleAddTest('${escJs(s.id)}')">Add</button></span>` : ''}
+              ${open ? `<span style="display:inline-flex;gap:6px;margin-left:8px;flex-wrap:wrap;"><select id="f_addtest" aria-label="Test to add" style="width:auto;max-width:240px;"><option value="">+ Add a test…</option>${tests.filter(t => !s.tests.includes(t.id) && t.retired !== true).sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''))).map(t => `<option value="${esc(t.id)}">${esc(t.code)} ${esc(t.name)}</option>`).join('')}</select><button class="lims-btn" onclick="limsSampleAddTest('${escJs(s.id)}')">Add</button></span>` : ''}
             </div>
           </div>
           <div class="lims-card">
@@ -1272,7 +1408,7 @@
               <div class="sticker-barcode">${esc(s.barcode)}</div>
               <div class="sticker-qr-real">${realQR(s.id, 'sample', 140)}</div>
               <div class="sticker-client">${esc(client?client.name:'')}</div>
-              <div class="sticker-desc">${esc(s.description).slice(0,40)}</div>
+              <div class="sticker-desc">${esc(String(s.description || '').slice(0,40))}</div>
               <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px;">
                 <button class="lims-btn" onclick="limsQrPrint('sample','${escJs(s.id)}','${escJs(s.barcode)}','${escJs(s.description)}')">🖨 Sticker</button>
                 <button class="lims-btn ghost" onclick="limsQrBuilder('sample','${escJs(s.id)}')">⬛ QR Builder</button>
@@ -1346,8 +1482,8 @@
       : `<svg viewBox="0 0 80 80" width="280" height="280">${qrStub(id)}</svg>`;
     const w = window.open('', '_blank', 'width=420,height=340');
     if (!w) { toast('Pop-up blocked — please allow pop-ups to print', 'warn'); return; }
-    const safeLabel = String(label||'').replace(/[<>]/g,'');
-    const safeSub = String(sublabel||'').replace(/[<>]/g,'');
+    // (escaped, not dropped: "<0.001" stays as it is; the lab's own name, never another lab's)
+    const safeLabel = esc(label == null ? '' : label), safeSub = esc(sublabel == null ? '' : sublabel), labName = esc(limsLab().name || '');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR Sticker</title>
 <style>
   @page { size: 70mm 50mm; margin: 0; }
@@ -1359,12 +1495,14 @@
   .sticker .meta .lbl { font-weight:700; font-size:11pt; margin-bottom:2mm; word-break:break-all; }
   .sticker .meta .sub { color:#333; font-size:8pt; line-height:1.2; max-height:16mm; overflow:hidden; }
   .sticker .meta .url { color:#666; font-size:6pt; margin-top:2mm; word-break:break-all; }
+  .sticker .meta .lab { color:#1B77A0; font-size:7pt; letter-spacing:0.5px; margin-top:1mm; }
 </style></head><body>
 <div class="sticker">
   <div class="qr">${qrSVG}</div>
   <div class="meta">
     <div class="lbl">${safeLabel}</div>
     <div class="sub">${safeSub}</div>
+    ${labName ? `<div class="lab">${labName}</div>` : ''}
     <div class="url">${esc(url)}</div>
   </div>
 </div>
@@ -1470,6 +1608,7 @@
     if (!testId) { toast('Choose the test to add', 'warn'); return; }
     const s = await DB.get('samples', id), t = await DB.get('tests', testId);
     if (!s || !t || limsSampleClosed(s) || s.status === 'rejected' || (s.tests || []).includes(testId)) { render(); return; }
+    if (t.retired === true) { toast((t.code || t.name) + ' is retired: it isn’t added to samples any more', 'warn'); return; }
     const before = { tests: (s.tests || []).slice() };
     s.tests = (s.tests || []).concat([testId]);
     s.custody = s.custody || []; s.custody.push({ ts: nowISO(), event: 'Test added: ' + (t.code || t.name), by: S.currentUser.id });
@@ -1567,7 +1706,15 @@
     let t = (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) * 10 + Math.floor(d.getMilliseconds() / 100), out = '';
     for (let i = 0; i < 4; i++) { out = SAMPLE_NO_CHARS[t % 32] + out; t = Math.floor(t / 32); }
     for (let i = 0; i < 2; i++) out += SAMPLE_NO_CHARS[Math.floor(Math.random() * 32)];
-    return 'HAD-' + localDay(d).slice(2).replace(/-/g, '') + '-' + out;
+    return samplePrefix() + '-' + localDay(d).slice(2).replace(/-/g, '') + '-' + out;
+  }
+  // Three letters of the lab's name (I3: "HAD" was on every lab's stickers): Hadron's HAD; LAB when the name has fewer than three.
+  // (Always three: a worksheet's code is cut from a sample number.)
+  function samplePrefix() {
+    const lab = limsLab();
+    if (lab.accredited) return 'HAD';
+    const letters = String(lab.name || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
+    return letters.length >= 3 ? letters.slice(0, 3) : 'LAB';
   }
 
   async function renderSampleForm(root) {
@@ -1575,9 +1722,13 @@
     const v = editId ? await DB.get('samples', editId) : null;
     if (editId && (!v || limsSampleClosed(v) || v.status === 'rejected')) { root.innerHTML = `<div class="lims-empty">${v ? 'This sample is ' + esc(statusWord(v.status).toLowerCase()) + ': it can’t be corrected here.' : 'Sample not found'}</div>`; return; }
     const s = v || {};
-    const clients = (await DB.all('clients')).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    // (an archived client and a retired test aren't booked any more; a correction still shows the client the sample has)
+    const clients = (await DB.all('clients')).filter(c => c.archived !== true || c.id === s.clientId).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     const profiles = await DB.all('profiles');
-    const tests = await DB.all('tests');
+    const tests = (await DB.all('tests')).filter(t => t.retired !== true);
+    const groups = {};
+    tests.slice().sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''))).forEach(t => { const g = String(t.category || '').trim() || 'Other'; (groups[g] = groups[g] || []).push(t); });
+    const groupNames = Object.keys(groups).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b));
     const users = await DB.all('users');
     const rc = (s.receipt && typeof s.receipt === 'object') ? s.receipt : {};
     const sampler = s.sampledBy ? ((users.find(u => u.id === s.sampledBy) || {}).name || s.sampledBy) : '';
@@ -1618,9 +1769,9 @@
         ${editId ? `<div class="lims-field lims-field-wide" style="margin-top:12px;"><label>Reason for the correction</label><input id="f_reason" maxlength="300" required placeholder="e.g. Wrong sampling time written on the bottle"></div>` : `
         <div class="lims-section-title">Tests</div>
         <div class="lims-checkgrid" id="f_tests">
-          ${tests.map(t => `
+          ${groupNames.map(g => `<div style="grid-column:1/-1;font-weight:700;font-size:12px;color:var(--muted);margin-top:6px;">${esc(g)}</div>${groups[g].map(t => `
             <label class="lims-check"><input type="checkbox" value="${esc(t.id)}"> <strong>${esc(t.code)}</strong> ${esc(t.name)} <span style="color:#888;">${esc(t.unit||'')}</span></label>
-          `).join('')}
+          `).join('')}`).join('') || '<p style="color:var(--muted);font-size:13px;">No tests in the catalogue yet: an owner adds them under Tests.</p>'}
         </div>`}
 
         <div style="margin-top:20px;display:flex;gap:10px;">
@@ -1671,6 +1822,7 @@
     if (isNaN(sampledAt)) { toast('Enter the date and time the sample was taken','warn'); return; }
     if (isNaN(received)) { toast('Enter the date and time the sample was received','warn'); return; }
     if (received.getTime() > Date.now() + 300000) { toast('The time received is in the future','warn'); return; }
+    if (sampledAt.getTime() > Date.now() + 300000) { toast('The time of sampling is in the future','warn'); return; }
     if (sampledAt.getTime() > received.getTime() + 60000) { toast('The sample was taken after it was received? Check both times','warn', 5000); return; }
     const sampledBy = String(f('f_sby') || '').trim().slice(0, 120);
     if (!sampledBy) { toast('Who took the sample? (Customer, if they did)','warn'); return; }
@@ -1681,6 +1833,11 @@
     if (!receipt.container) { toast('Condition on receipt: is the container suitable for the tests?','warn', 5000); return; }
     if ((receipt.container === 'no' || receipt.preserved === 'no' || receipt.sealed === 'no') && !receipt.deviation) { toast('Say what isn’t as it should be (the deviation)','warn', 5000); return; }
     if (receipt.deviation && !receipt.clientTold) { toast('Was the customer told of the deviation?','warn', 5000); return; }
+    if (!editId || clientId !== old.clientId) {
+      const cl = await DB.get('clients', clientId);
+      if (!cl) { toast('That client isn’t on this phone any more. Choose the client again.', 'warn'); return; }
+      if (cl.archived === true) { toast((cl.name || 'This client') + ' is archived: new samples aren’t booked for it. An owner can restore it under Clients.', 'warn', 6000); return; }
+    }
     receipt.by = S.currentUser.id; receipt.at = nowISO();
     const common = { clientId, description, matrix: f('f_matrix'), assess: f('f_assess') === 'none' ? 'none' : 'limits', priority: f('f_pri'),
       sampledAt: sampledAt.toISOString(), sampledBy, received: received.toISOString(), temp, storage: String(f('f_store') || '').trim(), notes: f('f_notes'), receipt };
@@ -1706,6 +1863,10 @@
     if (await limsServerHasBarcode(barcode)) { toast('Barcode ' + barcode + ' is already used by another of your lab’s samples (booked on another phone). Use another barcode.', 'warn', 7000); return; }
     const tests = [...document.querySelectorAll('#f_tests input[type=checkbox]:checked')].map(cb=>cb.value);
     if (!tests.length) { toast('Pick at least one test','warn'); return; }
+    const booked = [];
+    for (const tid of tests) booked.push(await DB.get('tests', tid));
+    const retired = booked.filter(t => t && t.retired === true);
+    if (retired.length) { toast(retired.map(t => t.code || t.name).join(', ') + (retired.length === 1 ? ' is' : ' are') + ' retired: ' + (retired.length === 1 ? 'it isn’t' : 'they aren’t') + ' booked any more', 'warn', 6000); return; }
     const s = Object.assign({ id: uid('s'), barcode }, common, {
       profileId: f('f_prof')||null,
       tests,
@@ -1719,6 +1880,9 @@
     await DB.put('samples', s);
     await DB.audit('CREATE','sample',s.id,null,s);
     toast('Sample ' + s.barcode + ' logged in');
+    // Holding times (C3): a test whose time from sampling is already past it, said now
+    const late = booked.map(t => t && { t, h: holdCheck(s, t) }).filter(x => x && x.h && !x.h.missing).map(x => holdText(x.t.name || x.t.code, x.h));
+    if (late.length) toast(late.join('. ') + '. The results will say so.', 'warn', 9000);
     limsGo('sample', { id: s.id });
   };
 
@@ -2092,7 +2256,7 @@
     const sampleMap = Object.fromEntries(samples.map(s=>[s.id,s]));
     const testMap = Object.fromEntries(tests.map(t=>[t.id,t]));
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
-    const owner = limsCanSignOff(), canAdd = limsCanAddResult();
+    const owner = limsCanSignOff(), canAdd = limsCanAddResult(), me = S.currentUser ? S.currentUser.id : null;
 
     let list = results.slice();
     const f = S.params.filter;
@@ -2106,6 +2270,7 @@
     if (S.params.sampleId) {
       entryForSample = sampleMap[S.params.sampleId];
     }
+    const ctx = entryForSample ? await entryCtx() : null;
 
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Results',view:'results'}])}
@@ -2118,7 +2283,8 @@
         <button class="lims-btn ${f==='reviewed'?'primary':''}" onclick="limsGo('results',{filter:'reviewed'})">To authorise (${count('reviewed')})</button>
       </div>
 
-      ${entryForSample ? renderResultsEntryForm(entryForSample, list, testMap) : ''}
+      ${entryForSample ? batchBar(entryForSample, results, ctx) : ''}
+      ${entryForSample ? renderResultsEntryForm(entryForSample, list, testMap, ctx) : ''}
 
       <table class="lims-table">
         <thead><tr><th>Sample</th><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th>Analyst</th><th>Reviewer</th><th>Authoriser</th><th>Actions</th></tr></thead>
@@ -2127,22 +2293,26 @@
           const statCls = r.status==='authorised'?'authorised':(r.status==='pending-review'||r.status==='reviewed'?'review':(r.status==='rejected'?'fail':'in-progress'));
           const said = r.status==='rejected' ? r.rejectReason : r.reopenReason;
           const self = r.selfAuthorised || r.selfReviewed;
+          const mine = !owner && canAdd && !!me && r.analyst === me;   // (an operator's own result: theirs to send for review or take back, E4)
           return `<tr>
             <td><a href="#" onclick="event.preventDefault();limsGo('sample',{id:'${escJs(r.sampleId)}'})"><strong>${esc(sp?sp.barcode:r.sampleId)}</strong></a></td>
             <td title="${esc(resInfo(r, t).name)}">${esc(resInfo(r, t).code)}</td>
             <td>${esc(resText(r))} ${esc(r.unit)}</td>
             <td>${flagChip(r, t)}</td>
-            <td>${chip(statusWord(r.status), statCls)}${said?`<div style="color:var(--muted);font-size:11px;">${r.status==='rejected'?'':'Reopened: '}${esc(said)}</div>`:''}${self?`<div style="color:var(--muted);font-size:11px;">${r.selfAuthorised?'Authorised':'Reviewed'} by the analyst</div>`:''}${r.amended?`<div style="color:var(--muted);font-size:11px;">Changed ${fmtDT(r.amended)}${r.changeReason?': '+esc(r.changeReason):''}</div>`:''}</td>
+            <td>${chip(statusWord(r.status), statCls)}${said?`<div style="color:var(--muted);font-size:11px;">${r.status==='rejected'?'':'Reopened: '}${esc(said)}</div>`:''}${self?`<div style="color:var(--muted);font-size:11px;">${r.selfAuthorised?'Authorised':'Reviewed'} by the analyst</div>`:''}${r.amended?`<div style="color:var(--muted);font-size:11px;">Changed ${fmtDT(r.amended)}${r.changeReason?': '+esc(r.changeReason):''}</div>`:''}${notesHtml(r)}</td>
             <td>${esc(userMap[r.analyst]||'')}</td>
             <td>${esc(userMap[r.reviewer]||r.reviewerName||'—')}</td>
             <td>${esc(userMap[r.authoriser]||r.authoriserName||'—')}</td>
             <td>
               ${owner && r.status==='entered'?`<button class="lims-btn" onclick="limsResultSubmit('${escJs(r.id)}')">Submit</button>`:''}
+              ${mine && r.status==='entered'?`<button class="lims-btn" onclick="limsResultSubmit('${escJs(r.id)}')">Send for review</button>`:''}
+              ${mine && r.status==='pending-review'?`<button class="lims-btn ghost" onclick="limsResultTakeBack('${escJs(r.id)}')">Take back</button>`:''}
               ${owner && r.status==='pending-review'?`<button class="lims-btn" onclick="limsResultReview('${escJs(r.id)}',true)">✓ Review</button>`:''}
               ${owner && r.status==='reviewed'?`<button class="lims-btn primary" onclick="limsResultAuthorise('${escJs(r.id)}')">🔒 Authorise</button>`:''}
               ${owner && ['reviewed','authorised'].includes(r.status)?`<button class="lims-btn ghost" onclick="limsResultReopen('${escJs(r.id)}')">↩ Reopen</button>`:''}
               ${owner && ['pending-review','reviewed','authorised'].includes(r.status)?`<button class="lims-btn ghost" onclick="limsResultReject('${escJs(r.id)}')">✕ Reject</button>`:''}
-              ${!owner && ['entered','pending-review','reviewed'].includes(r.status)?`<span style="color:var(--muted);font-size:12px;white-space:nowrap;">Waiting for an owner</span>`:''}
+              ${!owner && !(mine && ['entered','pending-review'].includes(r.status)) && ['entered','pending-review','reviewed'].includes(r.status)?`<span style="color:var(--muted);font-size:12px;white-space:nowrap;">Waiting for an owner</span>`:''}
+              ${canAdd && r.status==='rejected'?`<button class="lims-btn ghost" onclick="limsResultRaiseNc('${escJs(r.id)}')">Raise a nonconformance</button>`:''}
             </td>
           </tr>`;
         }).join('')}</tbody>
@@ -2150,46 +2320,162 @@
     `;
   }
 
+  // What a result says beside its value (B5, C3, C6, D5), in lines for the screen: past its holding time, an instrument used though
+  // it wasn't fit for use, signed without a current competency, an acute-health failure and who was told.
+  function resultNotes(r) {
+    const out = [];
+    if (!r) return out;
+    const h = r.holdExceeded, i = r.instrumentOverride, c = r.competenceOverride, f = r.failNote;
+    if (h && typeof h === 'object' && h.limit != null) out.push('Recorded ' + (h.hours != null ? hoursWord(h.hours) + ' after sampling, ' : '') + 'past its ' + h.limit + '-hour holding time');
+    if (i && typeof i === 'object' && i.reason) out.push('Instrument ' + (INST_WORDS[i.state] || i.state || 'not fit for use') + ', used by ' + (i.byName || 'an owner') + ': ' + i.reason);
+    if (c && typeof c === 'object' && c.reason) out.push((c.step === 'authorise' ? 'Authorised' : 'Reviewed') + ' by ' + (c.byName || 'an owner') + ' without a current competency: ' + c.reason);
+    if (f && typeof f === 'object' && (f.told || f.comment)) out.push('Failure reported' + (f.told ? ' to ' + f.told : '') + howSaid(f.how) + (f.toldAt ? ', ' + fmtDT(f.toldAt) : '') + (f.comment ? '. ' + f.comment : ''));
+    return out;
+  }
+  const notesHtml = (r) => resultNotes(r).map(x => `<div style="color:var(--muted);font-size:11px;">${esc(x)}</div>`).join('');
+
   // An operator doesn't add to a sample that is finished: a certificate may already stand on it.
   const limsSampleClosed = (s) => !!s && (s.status === 'authorised' || s.status === 'released');
   const LIMS_SAMPLE_CLOSED = 'This sample is finished. Only an owner can add to it.';
   const LIMS_ROLE_LOADING = 'Still checking your account…';
 
-  function renderResultsEntryForm(sample, existingResults, testMap) {
+  // Results entry (D2, D5, E4): the result entry form (one sample, a row per test) and a worksheet's grid (one test, a row per sample)
+  // are drawn by the same row builder and saved by the same code. ctx: who is entering, and the instruments with their calibrations.
+  async function entryCtx() {
+    return { owner: limsCanSignOff(), canAdd: limsCanAddResult(), me: S.currentUser ? S.currentUser.id : null,
+      instruments: await DB.all('instruments'), calibrations: await DB.all('calibrations') };
+  }
+  // An operator's own result before review (0030): theirs to correct, send for review, or take back from review
+  const ownOpen = (r, me) => !!r && !!me && r.analyst === me && ['entered','pending','pending-review'].includes(r.status || 'entered');
+  // May this result be typed in? An owner: any (an authorised one is reopened first). An operator: a new one, or their own before
+  // review, on a sample still open. Nobody: a rejected sample's.
+  function entryOpen(ctx, s, r) {
+    if (s && s.status === 'rejected') return false;
+    if (ctx.owner) return true;
+    return !!ctx.canAdd && !limsSampleClosed(s) && (!r || ownOpen(r, ctx.me));
+  }
+  // The instrument picker (D5): the instruments linked to the test first, then every other one in use, each with its calibration
+  // state. One that isn't fit for use (overdue, failed, paused, retired, no dates) can't be picked by an operator; an owner may, and
+  // gives the reason on saving. A value typed before v194, or an instrument removed since, still shows as it was.
+  function instSelectHtml(ctx, tid, current, dis) {
+    current = current == null ? '' : String(current);
+    const mine = (i) => String(i.id) === current;
+    const all = (ctx.instruments || []).filter(i => i && i.id != null).slice().sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)));
+    const linked = (i) => Array.isArray(i.tests) && i.tests.map(String).includes(String(tid));
+    const shown = (i) => mine(i) || String(i.status || '') !== 'retired' || (ctx.owner && linked(i));
+    const opt = (i) => {
+      const st = limsInstrumentState(i, ctx.calibrations), off = !st.usable && !ctx.owner && !mine(i);
+      return `<option value="${esc(i.id)}"${mine(i) ? ' selected' : ''}${off ? ' disabled' : ''}>${esc(instName(i))} · ${esc(instStateText(st))}</option>`;
+    };
+    const forTest = all.filter(i => linked(i) && shown(i)), other = all.filter(i => !linked(i) && shown(i));
+    const known = all.some(mine);
+    return `<select class="res-inst" aria-label="Instrument" style="width:auto;max-width:220px;" ${dis}><option value="">— none —</option>`
+      + (current && !known ? `<option value="${esc(current)}" selected>${esc(current)} (as typed before)</option>` : '')
+      + (forTest.length ? `<optgroup label="For this test">${forTest.map(opt).join('')}</optgroup>` : '')
+      + (other.length ? (forTest.length ? `<optgroup label="Other">${other.map(opt).join('')}</optgroup>` : other.map(opt).join('')) : '')
+      + '</select>';
+  }
+  // One row of results entry: first is the first cell (the test on the form, the sample on a grid). { html, editable }
+  function entryRowHtml(ctx, s, tid, t, r, first, grid) {
+    const sid = grid ? ` data-sid="${esc(s.id)}"` : '';
+    if (!t && !r) return { editable: false, html: `<tr data-tid="${esc(tid)}"${sid}><td colspan="6">${first} <span style="color:var(--muted);font-size:12px;">(no longer in the catalogue: it can't be entered)</span></td></tr>` };
+    const i = t ? resInfo(null, t) : resInfo(r, t);   // (a new value is judged by the catalogue as it is now)
+    const locked = !entryOpen(ctx, s, r) || (r && r.status === 'authorised');
+    const dis = locked ? 'disabled' : '';
+    const choice = t ? isChoiceTest(t) : isChoiceResult(r);   // (D7: one of the test's choices, not a number)
+    let value;
+    if (choice) {
+      const list = t ? choicesOf(t) : (Array.isArray(r.choices) ? r.choices : []);
+      const saved = r ? resText(r) : '', known = !!saved && list.some(c => sameWord(c.text, saved));
+      value = `<select class="res-choice" aria-label="Result for ${esc(i.name)}" style="width:auto;max-width:200px;" ${dis}><option value="">${saved && !known ? esc(saved) + ' (as saved)' : '—'}</option>${list.map(c => `<option value="${esc(c.text)}"${known && sameWord(c.text, saved) ? ' selected' : ''}>${esc(c.text)}</option>`).join('')}</select>`;
+    } else {
+      value = `<select class="res-q" aria-label="Exactly, less than, or more than" style="width:auto;" ${dis}><option value="">=</option><option value="<"${r&&r.qualifier==='<'?' selected':''}>&lt;</option><option value=">"${r&&r.qualifier==='>'?' selected':''}>&gt;</option></select> <input class="res-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Value for ${esc(i.name)}" value="${r&&r.value!=null?esc(r.text&&Number(r.text)===Number(r.value)?r.text:r.value):''}" style="width:110px;" ${dis}>`;
+    }
+    const lq = limNum(t ? t.loq : (r && r.loq));
+    const hold = limNum(t && t.holdHours);
+    return { editable: !locked, html: `<tr data-tid="${esc(tid)}"${sid}>
+      <td>${first}</td>
+      <td style="white-space:nowrap;">${value}</td>
+      <td>${esc(i.unit)}</td>
+      <td>${esc(choice ? specOf(i, true) : specText(i.min, i.max))}${!choice&&lq!=null&&lq>0?`<div style="color:var(--muted);font-size:11px;">LOQ ${esc(lq)}</div>`:''}${hold!=null&&hold>0?`<div style="color:var(--muted);font-size:11px;">Hold ${esc(hold)} h</div>`:''}</td>
+      <td>${instSelectHtml(ctx, tid, r ? r.instrumentId : '', dis)}</td>
+      <td>${r ? chip(statusWord(r.status), r.status==='authorised'?'authorised':'review') + notesHtml(r) : '<span style="color:var(--muted);font-size:12px;">Not saved</span>'}</td>
+    </tr>` };
+  }
+  const ENTRY_HINT = 'Nothing found? Choose &lt; and enter the reporting limit (or type &lt;0.001). Too many to count? Choose &gt; and enter the most the method can count (or type &gt;2000).';
+  const entryNote = (ctx, closed) => ctx.owner ? '' : !ctx.canAdd ? (limsAppRole() ? 'Your account can view results, not enter them.' : LIMS_ROLE_LOADING)
+    : closed ? LIMS_SAMPLE_CLOSED : 'A saved result goes to an owner for review. You can correct it, or take it back from review, until it is reviewed.';
 
-    const owner = limsCanSignOff(), canAdd = limsCanAddResult(), closed = limsSampleClosed(sample);
-    const note = owner ? '' : !canAdd ? (limsAppRole() ? 'Your account can view results, not enter them.' : LIMS_ROLE_LOADING)
-      : closed ? LIMS_SAMPLE_CLOSED : 'A saved result goes to an owner for review. Only an owner can change it after that.';
+  function renderResultsEntryForm(sample, existingResults, testMap, ctx) {
+    ctx = ctx || { owner: limsCanSignOff(), canAdd: limsCanAddResult(), me: S.currentUser ? S.currentUser.id : null, instruments: [], calibrations: [] };
+    const owner = ctx.owner, canAdd = ctx.canAdd, closed = limsSampleClosed(sample);
+    const note = entryNote(ctx, closed);
     let editable = 0;
+    const rows = (sample.tests || []).map(tid => {
+      const t = testMap[tid], r = currentResult(existingResults, sample.id, tid);
+      const i = (t || r) ? (t ? resInfo(null, t) : resInfo(r, t)) : null;
+      const row = entryRowHtml(ctx, sample, tid, t, r, i ? `<strong>${esc(i.code)}</strong> ${esc(i.name)}` : esc(tid), false);
+      if (row.editable) editable++;
+      return row.html;
+    }).join('');
     return `
       <div class="lims-card" id="limsEntry">
         <div class="lims-section-title">${owner?'Enter / update results':(canAdd&&!closed?'Enter results':'Results')}</div>
         ${note?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${note}</p>`:''}
-        ${canAdd&&(owner||!closed)?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">Nothing found? Choose &lt; and enter the reporting limit (or type &lt;0.001). Too many to count? Choose &gt; and enter the most the method can count (or type &gt;2000).${owner?' An authorised result is changed by reopening it in the list below.':''}</p>`:''}
+        ${canAdd&&(owner||!closed)?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${ENTRY_HINT}${owner?' An authorised result is changed by reopening it in the list below.':''}</p>`:''}
         <table class="lims-table compact">
           <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Spec</th><th>Instrument</th><th>Status</th></tr></thead>
-          <tbody>${sample.tests.map(tid => {
-            const t = testMap[tid], r = currentResult(existingResults, sample.id, tid);
-            if (!t && !r) return `<tr><td colspan="6">${esc(tid)} <span style="color:var(--muted);font-size:12px;">(no longer in the catalogue: it can't be entered)</span></td></tr>`;
-            const i = t ? resInfo(null, t) : resInfo(r, t);   // (a new value is judged by the catalogue as it is now)
-            const open = owner || (canAdd && !r && !closed);   // (an operator adds a result once, to a sample still open: after that it is the owner's)
-            const locked = !open || (r && r.status==='authorised');
-            if (!locked) editable++;
-            const lq = limNum(t ? t.loq : (r && r.loq));
-            return `<tr data-tid="${esc(tid)}">
-              <td><strong>${esc(i.code)}</strong> ${esc(i.name)}</td>
-              <td style="white-space:nowrap;"><select class="res-q" aria-label="Exactly, less than, or more than" style="width:auto;" ${locked?'disabled':''}><option value="">=</option><option value="<"${r&&r.qualifier==='<'?' selected':''}>&lt;</option><option value=">"${r&&r.qualifier==='>'?' selected':''}>&gt;</option></select> <input class="res-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Value for ${esc(i.name)}" value="${r&&r.value!=null?esc(r.text&&Number(r.text)===Number(r.value)?r.text:r.value):''}" style="width:110px;" ${locked?'disabled':''}></td>
-              <td>${esc(i.unit)}</td>
-              <td>${esc(specText(i.min, i.max))}${lq!=null&&lq>0?`<div style="color:var(--muted);font-size:11px;">LOQ ${esc(lq)}</div>`:''}</td>
-              <td><input class="res-inst" value="${r?esc(r.instrumentId||''):''}" placeholder="instrument id" style="width:120px;" ${locked?'disabled':''}></td>
-              <td>${r ? chip(statusWord(r.status), r.status==='authorised'?'authorised':'review') : '<span style="color:var(--muted);font-size:12px;">Not saved</span>'}</td>
-            </tr>`;
-          }).join('')}</tbody>
+          <tbody>${rows}</tbody>
         </table>
         ${editable ? `<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button class="lims-btn primary" onclick="limsResultSaveAll('${escJs(sample.id)}', this)">💾 Save all</button><span style="color:var(--muted);font-size:12px;">Saves every value you typed above. An empty box is left as it is.</span></div>` : ''}
       </div>
     `;
   }
+
+  // An entry grid for one test on a worksheet (D2): a row per sample, with the inputs, checks and Save all of the result entry form
+  // (the same code). Drawn into host, and drawn again there after a save. A result saved from it records the worksheet (worksheetId):
+  // its QC is the one that counts for the result. opts: { worksheetId, testId, sampleIds }.
+  const GRIDS = {};
+  async function limsEntryGrid(host, opts) {
+    if (!host) return;
+    opts = opts || {};
+    const gid = 'limsGrid-' + String(opts.worksheetId || 'grid').replace(/[^A-Za-z0-9_-]/g, '_');
+    GRIDS[gid] = { host, opts };
+    const ctx = await entryCtx();
+    const t = opts.testId != null ? await DB.get('tests', opts.testId) : null;
+    const results = await DB.all('results');
+    const sMap = Object.fromEntries((await DB.all('samples')).map(s => [s.id, s]));
+    const ids = (Array.isArray(opts.sampleIds) ? opts.sampleIds : []).filter((id, k, a) => sMap[id] && a.indexOf(id) === k);
+    let editable = 0;
+    const rows = ids.map(sid => {
+      const s = sMap[sid], r = currentResult(results, sid, opts.testId);
+      const row = entryRowHtml(ctx, s, opts.testId, t, r, `<strong>${esc(s.barcode || s.id)}</strong> <span style="color:var(--muted);font-size:12px;">${esc(String(s.description || '').slice(0, 40))}</span>`, true);
+      if (row.editable) editable++;
+      return row.html;
+    }).join('');
+    const i = t ? resInfo(null, t) : { code: '', name: String(opts.testId || '') };
+    const note = entryNote(ctx, false);
+    host.innerHTML = `<div class="lims-entry-grid" id="${esc(gid)}">
+      <div class="lims-section-title">Results: ${esc(i.code)} ${esc(i.name)}</div>
+      ${note ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${note}</p>` : ''}
+      ${editable && t && !isChoiceTest(t) ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${ENTRY_HINT}</p>` : ''}
+      <table class="lims-table compact">
+        <thead><tr><th>Sample</th><th>Value</th><th>Unit</th><th>Spec</th><th>Instrument</th><th>Status</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6">No samples on this worksheet</td></tr>'}</tbody>
+      </table>
+      ${editable ? `<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button class="lims-btn primary" onclick="limsGridSaveAll('${escJs(gid)}', this)">💾 Save all</button><span style="color:var(--muted);font-size:12px;">Saves every value you typed above. An empty box is left as it is.</span></div>` : ''}
+    </div>`;
+  }
+  window.limsEntryGrid = limsEntryGrid;
+  window.limsGridSaveAll = async function(gid, btn) {
+    const g = GRIDS[gid];
+    if (!g) { render(); return; }
+    const box = document.getElementById(gid);
+    const rows = box ? Array.from(box.querySelectorAll('tr[data-sid]')) : [];
+    const redraw = async () => { await limsEntryGrid(g.host, g.opts); };
+    await saveEntries(rows.map(row => ({ row, sampleId: row.getAttribute('data-sid'), testId: row.getAttribute('data-tid') })),
+      { worksheetId: g.opts.worksheetId || null, btn, redraw, grid: true });
+  };
 
   // Save all (D1): every value typed on the form, checked first, then saved together (one Save no longer wipes what was typed in the
   // other rows). A saved result that changes needs a reason (B6): who entered it, when, and what it was stay on it (amendments).
@@ -2202,78 +2488,143 @@
     if (!s) { toast('Sample not found', 'warn'); return; }
     if (!owner && limsSampleClosed(s)) { toast(LIMS_SAMPLE_CLOSED, 'warn'); return; }
     if (s.status === 'rejected') { toast('This sample was rejected: it isn’t tested', 'warn'); return; }
+    const rows = Array.from(document.querySelectorAll('#limsEntry tr[data-tid]'));
+    await saveEntries(rows.map(row => ({ row, sampleId, testId: row.getAttribute('data-tid') })), { btn });
+  };
+
+  // The one saving code of results entry. items: [{ row, sampleId, testId }]; opts: { worksheetId, btn, redraw, grid }. Everything is
+  // checked before anything is saved. True when something was saved.
+  async function saveEntries(items, opts) {
+    opts = opts || {};
+    const btn = opts.btn;
+    if (!limsCanAddResult()) { toast(limsAppRole() ? 'Your account can view results, not enter them' : LIMS_ROLE_LOADING, 'warn'); return false; }
+    if (btn && btn.disabled) return false;
+    const owner = limsCanSignOff(), me = S.currentUser.id;
+    const redraw = () => (opts.redraw ? opts.redraw() : render());
     const all = await DB.all('results');
+    const sampleOf = {};
     const changes = [];
-    for (const row of document.querySelectorAll('#limsEntry tr[data-tid]')) {
-      const input = row.querySelector('.res-val');
+    for (const it of items) {
+      const row = it.row, sampleId = it.sampleId, testId = it.testId;
+      const pickOne = row.querySelector('.res-choice'), input = pickOne || row.querySelector('.res-val');
       if (!input || input.disabled || !String(input.value).trim()) continue;
-      const testId = row.getAttribute('data-tid'), test = await DB.get('tests', testId);
+      const s = sampleOf[sampleId] || (sampleOf[sampleId] = await DB.get('samples', sampleId));
+      if (!s) { toast('Sample not found', 'warn'); return false; }
+      const test = await DB.get('tests', testId);
       const r = currentResult(all, sampleId, testId);
       const pick = row.querySelector('.res-q'), instEl = row.querySelector('.res-inst');
       const inst = (instEl && String(instEl.value).trim()) || null;
-      const typed = parseResult(input.value, pick && pick.value);
-      const i = resInfo(r, test), label = i.name || testId;
-      if (typed.error) { toast(label + ': ' + typed.error, 'warn', 6000); try { input.focus(); } catch (_) {} return; }
-      if (r && !owner) continue;   // (locked on the form: an owner's to change)
+      const i = resInfo(r, test), label = (opts.grid ? (s.barcode || sampleId) + ' ' : '') + (i.name || testId);
+      const choice = test ? isChoiceTest(test) : isChoiceResult(r);
+      const typed = choice ? parseChoice(input.value, test ? choicesOf(test) : i.choices) : parseResult(input.value, pick && pick.value);
+      if (typed.error) { toast(label + ': ' + typed.error, 'warn', 6000); try { input.focus(); } catch (_) {} return false; }
+      if (s.status === 'rejected') { toast((s.barcode || 'This sample') + ' was rejected: it isn’t tested', 'warn'); return false; }
+      if (!owner && limsSampleClosed(s)) { toast((opts.grid ? (s.barcode || '') + ': ' : '') + LIMS_SAMPLE_CLOSED, 'warn'); return false; }
+      if (r && !owner && !ownOpen(r, me)) continue;   // (locked on the form: an owner's to change)
       if (r && r.status === 'authorised') continue;
-      if (!test && !r) { toast(label + ' is no longer in the catalogue, so a result can’t be judged or saved', 'warn', 5000); return; }
+      if (!test && !r) { toast(label + ' is no longer in the catalogue, so a result can’t be judged or saved', 'warn', 5000); return false; }
       // What it is tested and judged by goes on the result (a test deleted meanwhile: what the result has)
-      const snap = test ? snapOf(test) : Object.assign({ testCode: i.code, testName: i.name, method: i.method, unit: i.unit, specMin: i.min, specMax: i.max, sansClass: i.sans, micro: i.micro, lod: i.lod, loq: i.loq, mu: i.mu }, i.acc == null ? {} : { accredited: i.acc });
-      let q = typed.q, n = typed.n, text = typed.text;
-      if (n < 0 && startsAtZero(test, snap)) { toast('A reading below 0 can’t be reported for ' + (snap.testName || 'this test') + ', which starts at 0. If nothing was found, choose < and enter the reporting limit.', 'warn', 7000); return; }
-      // Below what the method can quantify (D4): reported as "<LOQ" when the analyst agrees
-      if (!q && snap.loq != null && snap.loq > 0 && n < snap.loq
-          && confirm(label + ': ' + text + ' is below the limit of quantification (' + snap.loq + (snap.unit ? ' ' + snap.unit : '') + ').\n\nReport it as <' + snap.loq + '?')) { q = '<'; n = snap.loq; text = String(snap.loq); }
+      const snap = test ? snapOf(test) : Object.assign({ testCode: i.code, testName: i.name, method: i.method, unit: i.unit, specMin: i.min, specMax: i.max, sansClass: i.sans, micro: i.micro, lod: i.lod, loq: i.loq, mu: i.mu },
+        i.acc == null ? {} : { accredited: i.acc }, choice ? { resultType: 'choice', choices: i.choices } : {});
+      let q = typed.q || '', n = choice ? null : typed.n, text = typed.text;
+      if (!choice) {
+        if (n < 0 && startsAtZero(test, snap)) { toast('A reading below 0 can’t be reported for ' + (snap.testName || 'this test') + ', which starts at 0. If nothing was found, choose < and enter the reporting limit.', 'warn', 7000); return false; }
+        // Below what the method can quantify (D4): reported as "<LOQ" when the analyst agrees
+        if (!q && snap.loq != null && snap.loq > 0 && n < snap.loq
+            && confirm(label + ': ' + text + ' is below the limit of quantification (' + snap.loq + (snap.unit ? ' ' + snap.unit : '') + ').\n\nReport it as <' + snap.loq + '?')) { q = '<'; n = snap.loq; text = String(snap.loq); }
+      }
       if (r && resText(r) === resText({ value: n, qualifier: q, text }) && (r.instrumentId || null) === inst) continue;
-      changes.push({ testId, test, r, snap, q, n, text, inst, label });
+      changes.push({ s, sampleId, testId, test, r, snap, q, n, text, inst, label, choice });
     }
-    if (!changes.length) { toast('Nothing to save: type a value first, or nothing changed'); return; }
+    if (!changes.length) { toast('Nothing to save: type a value first, or nothing changed'); return false; }
+    // The instrument (D5): one not fit for use can't be used by an operator; an owner may, giving the reason (once per instrument)
+    const instruments = await DB.all('instruments'), calibrations = await DB.all('calibrations');
+    const asked = {};
+    for (const c of changes) {
+      if (!c.inst || (c.r && (c.r.instrumentId || null) === c.inst)) continue;   // (none, or the one it was saved with)
+      const ins = instruments.find(x => x && String(x.id) === String(c.inst));
+      if (!ins) continue;   // (one typed before v194: kept as it was)
+      const st = limsInstrumentState(ins, calibrations);
+      if (st.usable) continue;
+      const what = instName(ins) + ': ' + instStateText(st);
+      if (!owner) { toast(c.label + ': ' + what + ', so it can’t be used. Choose another instrument, or ask an owner.', 'warn', 8000); return false; }
+      if (!asked[ins.id]) {
+        const why = limsAskReason(what + '. To use it anyway, give the reason (it is kept on the result):');
+        if (!why) return false;
+        asked[ins.id] = { by: me, byName: S.currentUser.name, at: nowISO(), reason: why, state: st.state, instrumentId: String(ins.id) };
+      }
+      c.instOverride = asked[ins.id];
+    }
     const edits = changes.filter(c => c.r);
     let reason = null;
     if (edits.length) {
       reason = limsAskReason((edits.length === 1 ? 'You are changing a saved result: ' + edits[0].label + ' ' + resText(edits[0].r) : 'You are changing ' + edits.length + ' saved results')
         + '. Who entered it and what it was stay on record.\n\nReason for the change:');
-      if (!reason) return;
+      if (!reason) return false;
     }
     for (const c of changes.filter(c => !c.r)) {
-      if (await limsServerHasResult(sampleId, c.testId)) {
+      if (await limsServerHasResult(c.sampleId, c.testId)) {
         toast('Another phone has already saved a result for ' + c.label + ', so nothing was saved. This phone now shows that result: change it there if it needs changing.', 'warn', 8000);
-        render(); return;
+        await redraw(); return false;
       }
     }
+    // Holding time (C3): a new result recorded past its test's holding time says so (and so does the certificate)
+    const late = [];
+    changes.forEach(c => {
+      if (c.r) return;
+      const h = holdCheck(c.s, c.test);
+      if (!h) return;
+      if (!h.missing) c.hold = { hours: h.hours, limit: h.limit };
+      late.push(holdText((opts.grid ? (c.s.barcode || c.sampleId) + ' ' : '') + (c.snap.testName || c.testId), h));
+    });
+    // Competence (B5): entering a test you aren't authorised for is allowed (training, witnessed work); you are told
+    const mine = await limsMyCompetences(changes.map(c => c.testId));
+    const unskilled = mine ? [...new Set(changes.filter(c => !mine[c.testId].ok).map(c => c.snap.testName || c.testId))] : [];
     if (btn) btn.disabled = true;
     const saved = [];
     for (const c of changes) {
-      const flag = judge(c.q, c.n, c.snap.specMin, c.snap.specMax, c.snap.micro);
+      const flag = c.choice ? judgeChoice(c.snap.choices, c.text) : judge(c.q, c.n, c.snap.specMin, c.snap.specMax, c.snap.micro);
       let r = c.r, before = null;
       if (!r) {
-        r = Object.assign({ id: uid('r'), sampleId, testId: c.testId, value: c.n, qualifier: c.q, text: c.text, analyst: S.currentUser.id, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status: owner?'entered':'pending-review', instrumentId: c.inst, flag }, c.snap);   // (an operator can't Submit it afterwards: 0010)
+        r = Object.assign({ id: uid('r'), sampleId: c.sampleId, testId: c.testId, value: c.n, qualifier: c.q, text: c.text, analyst: me, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status: owner?'entered':'pending-review', instrumentId: c.inst, flag }, c.snap);   // (an operator's goes for review at once: 0010)
+        if (opts.worksheetId) r.worksheetId = opts.worksheetId;
+        if (c.hold) r.holdExceeded = c.hold;
+        if (c.instOverride) r.instrumentOverride = c.instOverride;
       } else {
-        before = { value: r.value, qualifier: r.qualifier || '', text: r.text || null, unit: r.unit, flag: r.flag, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null };
+        before = { value: r.value, qualifier: r.qualifier || '', text: r.text || null, unit: r.unit, flag: r.flag, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null, instrumentId: r.instrumentId || null };
         const was = resText(r) + (r.unit ? ' ' + r.unit : ''), now = resText({ value: c.n, qualifier: c.q, text: c.text }) + (c.snap.unit ? ' ' + c.snap.unit : '');
-        r.amendments = (Array.isArray(r.amendments) ? r.amendments : []).concat([{ at: nowISO(), by: S.currentUser.id, byName: S.currentUser.name, from: was, to: now, reason }]).slice(-20);
+        r.amendments = (Array.isArray(r.amendments) ? r.amendments : []).concat([{ at: nowISO(), by: me, byName: S.currentUser.name, from: was, to: now, reason }]).slice(-20);
         // (who entered it and when stay: the server keeps them too, and stamps who changed it and when)
-        Object.assign(r, c.snap, { value: c.n, qualifier: c.q, text: c.text, instrumentId: c.inst, flag, changeReason: reason, amendedBy: S.currentUser.id, amended: nowISO() });
-        clearSignOff(r); r.status = 'entered';   // whoever reviewed it saw another value
+        Object.assign(r, c.snap, { value: c.n, qualifier: c.q, text: c.text, instrumentId: c.inst, flag, changeReason: reason, amendedBy: me, amended: nowISO() });
+        if (!c.choice) { delete r.resultType; delete r.choices; }   // (a number now, whatever it was)
+        if (c.instOverride) r.instrumentOverride = c.instOverride; else if (before.instrumentId !== c.inst) delete r.instrumentOverride;
+        if (opts.worksheetId) r.worksheetId = opts.worksheetId;
+        if (r.failNote && r.failNote.value !== resText(r)) delete r.failNote;   // (it was about the value before)
+        if (owner) { clearSignOff(r); r.status = 'entered'; }   // whoever reviewed it saw another value (an operator's own keeps its step: E4)
       }
       // The sample follows (C5), before the result: a sample still queued goes to the back of the queue when it is written again, and
       // sample_results.sample_id references it.
-      await limsSampleFollow(sampleId, r);
+      await limsSampleFollow(c.sampleId, r);
       await DB.put('results', r);
-      await DB.audit('SAVE','result',r.id,before,{sampleId,testId:c.testId,test:r.testName,value:c.n,qualifier:c.q,text:c.text,unit:r.unit,flag,status:r.status,reason:reason||undefined});
+      await DB.audit('SAVE','result',r.id,before,{sampleId:c.sampleId,testId:c.testId,test:r.testName,value:c.n,qualifier:c.q,text:c.text,unit:r.unit,flag,status:r.status,reason:reason||undefined,
+        worksheetId:opts.worksheetId||undefined,holdExceeded:c.hold||undefined,instrumentOverride:c.instOverride||undefined});
       saved.push(r);
     }
-    render();
-    const fails = saved.filter(r => r.flag === 'fail').length, unjudged = saved.filter(r => r.flag === 'none' && hasLimit(r.specMin, r.specMax)).length;
+    await redraw();
+    if (late.length) toast(late.join('. ') + '. ' + (changes.some(c => c.hold) ? 'The result says so, and so will its certificate.' : 'Record the time of sampling on the sample.'), 'warn', 9000);
+    if (unskilled.length) toast('Your competency record doesn’t authorise you for ' + missingText(unskilled) + '. Saved all the same: it is checked at review.', 'warn', 7000);
+    const fails = saved.filter(r => r.flag === 'fail').length, unjudged = saved.filter(r => r.flag === 'none' && judgeable(r, resInfo(r, null))).length;
     let sent = false;
     if (!owner) {
       const away = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? saved.map(r => window.HG_LIMS_SYNC.whenSent('results', r.id)).filter(Boolean) : [];
       if (away.length) sent = await Promise.race([Promise.all(away).then(a => a.every(Boolean)), new Promise(res => setTimeout(() => res(false), 6000))]);
     }
     const unsent = navigator.onLine === false || !!window.__hgOfflineSession;   // (it waits in the queue)
+    const waiting = saved.some(r => r.status === 'pending-review'), kept = !owner && !waiting;   // (an operator's own correction before sending: still theirs)
     toast((saved.length === 1 ? 'Result saved' : saved.length + ' results saved') + (fails ? ' · ⚠ ' + fails + ' out of spec' : '') + (unjudged ? ' · ' + unjudged + ' can’t be judged against the limit' : '')
-      + (owner ? '' : sent ? ' · sent for review' : unsent ? ' · goes for review once you’re online' : ' · goes for review once it reaches the server'), fails || unjudged ? 'warn' : 'info', fails || unjudged ? 7000 : 3500);
-  };
+      + (owner || kept ? '' : sent ? ' · sent for review' : unsent ? ' · goes for review once you’re online' : ' · goes for review once it reaches the server'), fails || unjudged ? 'warn' : 'info', fails || unjudged ? 7000 : 3500);
+    return true;
+  }
 
   // A new result where the server already has one for the same test, saved on another phone and not here yet: the server takes it
   // from an owner (0021 stops an operator's only), and the sample would have two results that count. Asked of the server when it
@@ -2294,7 +2645,7 @@
 
   function clearSignOff(r) {
     r.reviewer = null; r.reviewed = null; r.authoriser = null; r.authorised = null;
-    ['reviewerName','authoriserName','authoriserSig','selfReviewed','selfAuthorised'].forEach(k => { delete r[k]; });
+    ['reviewerName','authoriserName','authoriserSig','selfReviewed','selfAuthorised','competenceOverride'].forEach(k => { delete r[k]; });
   }
   const LIMS_MOVED_ON = 'This result has changed since. Check it again.';
   // Everyone in the company with their app role, asked of the server (kept for five minutes) and kept on this phone for when it can't
@@ -2333,6 +2684,12 @@
       : 'Your Personnel role (' + (rec.role || '') + ') doesn’t ' + word + ' results. An owner can change it under Personnel.', 'warn', 7000);
     return false;
   }
+  // The other owners who may sign this off (word: review / authorise): owner accounts of the organisation whose Personnel record (if
+  // they have one) is active with a role that signs
+  async function limsOtherSigners(word) {
+    const me = S.currentUser.id, team = await limsTeam(), people = await DB.all('users');
+    return { team, able: team.list.filter(m => m && m.id !== me && (m.role === 'admin' || m.role === 'customer_admin') && mayByRecord(personnelOf(people, m.id, m.email), word)) };
+  }
   // May the current user sign off this result (word: review / authorise)? Somebody else's: yes. Their own (they entered or changed it):
   // only when nobody else can, and the result then says so. Somebody else = another owner account of the organisation whose Personnel
   // record (if they have one) is active with a role that signs. The list is the server's, kept on this phone, so being offline doesn't
@@ -2340,8 +2697,7 @@
   async function limsSignOffAs(r, roles, word) {
     const me = S.currentUser.id;
     if (!(r.analyst === me || r.amendedBy === me)) return 'other';
-    const team = await limsTeam(), people = await DB.all('users');
-    const able = team.list.filter(m => m && m.id !== me && (m.role === 'admin' || m.role === 'customer_admin') && mayByRecord(personnelOf(people, m.id, m.email), word));
+    const { team, able } = await limsOtherSigners(word);
     if (able.length) { toast('You ' + (r.analyst === me ? 'entered' : 'changed') + ' this result yourself: ' + able.slice(0, 3).map(m => m.name || 'another owner').join(' or ') + ' must ' + word + ' it', 'warn', 6000); return false; }
     return confirm('You ' + (r.analyst === me ? 'entered' : 'changed') + ' this result yourself. ' + (team.known ? 'Nobody else in this lab can ' + word + ' it.' : 'If someone else in your lab can ' + word + ' it, let them.') + '\n\n' + word.charAt(0).toUpperCase() + word.slice(1) + ' it yourself? The result will say so.') ? 'self' : false;
   }
@@ -2356,22 +2712,140 @@
     }
     return true;
   }
-  // The newest worksheet a result was tested on (its test, its sample)
+  // The worksheet a result was tested on: the one it was entered on (D2: worksheetId), else the newest for its test with its sample
   function worksheetOf(r, worksheets) {
-    return (worksheets || []).filter(x => x && x.test === r.testId && Array.isArray(x.samples) && x.samples.includes(r.sampleId))
+    const list = worksheets || [];
+    if (r && r.worksheetId != null) { const w = list.find(x => x && String(x.id) === String(r.worksheetId)); if (w) return w; }
+    return list.filter(x => x && x.test === r.testId && Array.isArray(x.samples) && x.samples.includes(r.sampleId))
       .sort((a, b) => (Date.parse(b.opened) || 0) - (Date.parse(a.opened) || 0))[0] || null;
   }
 
+  // Competence (B5): the signed-in person's records are theirs by account id or by the id of a Personnel record that is theirs (the
+  // same e-mail: one made before they had an account). A person with no competency record at all (a lab that doesn't keep the matrix)
+  // is told once and not stopped: null. Else { testId: limsCompetence }.
+  const COMP_WORDS = { lapsed: 'its review is overdue', witnessed: 'witnessed only', training: 'in training', none: 'no competency record' };
+  let compToldNone = '';
+  async function limsMyCompetences(testIds) {
+    const comps = await DB.all('competencies'), me = S.currentUser || {}, p = window.HG_PROFILE || {};
+    const mail = String(p.email || me.email || '').trim().toLowerCase();
+    const ids = [me.id].concat((await DB.all('users')).filter(u => u && mail && String(u.email || '').trim().toLowerCase() === mail).map(u => u.id))
+      .filter((x, k, a) => x != null && a.indexOf(x) === k).map(String);
+    if (!comps.some(c => c && ids.includes(String(c.userId)))) {
+      if (compToldNone !== String(me.id)) { compToldNone = String(me.id); toast('You have no competency records, so they aren’t checked. To check them, an owner sets them up in Personnel, in the competency matrix.', 'info', 7000); }
+      return null;
+    }
+    const out = {};
+    testIds.forEach(tid => {
+      const seen = ids.map(id => limsCompetence(comps, id, tid));
+      out[tid] = seen.find(x => x.ok) || seen.find(x => x.state !== 'none') || seen[0];
+    });
+    return out;
+  }
+  // Review and authorisation need a current competency for the test (B5). Without one an owner goes on with a reason, kept on the
+  // result (competenceOverride). items: [{ r, label }]; mine: limsMyCompetences, when it is known. False: stopped. Else { resultId: override }.
+  async function limsCompetenceGate(items, word, mine) {
+    if (mine === undefined) mine = await limsMyCompetences(items.map(x => x.r.testId));
+    if (!mine) return {};
+    const short = items.filter(x => mine[x.r.testId] && !mine[x.r.testId].ok);
+    if (!short.length) return {};
+    const names = short.map(x => x.label + ' (' + (COMP_WORDS[mine[x.r.testId].state] || mine[x.r.testId].state) + ')');
+    const reason = limsAskReason('Your competency record doesn’t authorise you for ' + missingText(names) + '. To ' + word + ' ' + (short.length === 1 ? 'it' : 'them') + ' anyway, give the reason (it is kept on the result):');
+    if (!reason) return false;
+    const out = {}, at = nowISO();
+    short.forEach(x => { out[x.r.id] = { by: S.currentUser.id, byName: S.currentUser.name, at, reason, step: word, state: mine[x.r.testId].state }; });
+    return out;
+  }
+
+  // An acute-health failure (C6) is authorised with what was done about it and who was told, how and when: kept on the result
+  // (failNote) for the value it was given for. Asks in a sheet (hg-ui.js), else in prompts. { comment, told, how, toldAt } or null.
+  const hasFailNote = (r) => !!(r && r.failNote && typeof r.failNote === 'object' && (r.failNote.told || r.failNote.comment) && (r.failNote.value == null || r.failNote.value === resText(r)));
+  const FAIL_HOW = ['Phone', 'E-mail', 'In person', 'Message', 'Letter'];
+  function readFailNote(get) {
+    const comment = String(get('comment') || '').trim().slice(0, 300), told = String(get('told') || '').trim().slice(0, 120);
+    const how = String(get('how') || '').trim().slice(0, 40) || 'Phone', when = String(get('at') || '').trim();
+    if (!comment) return { error: 'Say what was done about it.' };
+    if (!told) return { error: 'Say who was told.' };
+    const at = when ? new Date(when) : new Date();
+    if (isNaN(at)) return { error: 'The time they were told can’t be read. Use a date and time like 2026-12-22 14:30.' };
+    if (at.getTime() > Date.now() + 300000) return { error: 'The time they were told is in the future.' };
+    return { comment, told, how, toldAt: at.toISOString() };
+  }
+  function limsAskFailNote(label, valueText) {
+    const intro = label + ' failed (' + valueText + '). It is an acute health risk: before it is authorised, say what was done and who was told.';
+    if (window.hgSheet && typeof window.hgSheet.open === 'function') {
+      return new Promise((res) => {
+        let done = false;
+        const finish = (v) => { if (!done) { done = true; res(v); } };
+        const sel = 'min-height:48px;box-sizing:border-box;width:100%;padding:0 12px;border-radius:12px;border:1px solid var(--border,#2D3B4F);background:var(--bg,#0F172A);color:var(--text,#F1F5F9);font:inherit;font-size:16px';
+        try {
+          window.hgSheet.open({
+            title: 'Acute-health failure: ' + label,
+            body: `<p>${esc(intro)}</p>
+              <label class="hg-sheet-field">What was done<input id="limsFnComment" maxlength="300" placeholder="e.g. Client advised to boil water; resampling booked"></label>
+              <label class="hg-sheet-field">Who was told<input id="limsFnTold" maxlength="120" placeholder="Name and organisation"></label>
+              <label class="hg-sheet-field">How<select id="limsFnHow" style="${sel}">${FAIL_HOW.map(h => `<option>${esc(h)}</option>`).join('')}</select></label>
+              <label class="hg-sheet-field">When<input id="limsFnAt" type="datetime-local" value="${esc(localDT())}"></label>
+              <p id="limsFnErr" role="alert" style="color:var(--danger-ink,#C0392B);"></p>`,
+            actions: [
+              { label: 'Authorise', kind: 'primary', keepOpen: true, onClick: (c) => {
+                const f = (id) => { const el = c.body.querySelector('#' + id); return el ? el.value : ''; };
+                const v = readFailNote((k) => f({ comment: 'limsFnComment', told: 'limsFnTold', how: 'limsFnHow', at: 'limsFnAt' }[k]));
+                if (v.error) { const e = c.body.querySelector('#limsFnErr'); if (e) e.textContent = v.error; return; }
+                finish(v); c.close();
+              } },
+              { label: 'Cancel', kind: 'plain', onClick: () => finish(null) }
+            ],
+            onClose: () => finish(null)
+          });
+        } catch (_) { finish(null); }
+      });
+    }
+    const ask = (q) => { const v = prompt(q); return v == null ? null : v; };
+    const comment = ask(intro + '\n\nWhat was done about it?');
+    if (comment == null) return Promise.resolve(null);
+    if (!comment.trim()) { toast('Say what was done about it first', 'warn'); return Promise.resolve(null); }
+    const told = ask('Who was told (name and organisation)?');
+    if (told == null) return Promise.resolve(null);
+    if (!told.trim()) { toast('Say who was told first', 'warn'); return Promise.resolve(null); }
+    const how = ask('How were they told (phone, e-mail, in person)?');
+    if (how == null) return Promise.resolve(null);
+    const when = ask('When were they told? Leave it empty for now, or give a date and time (2026-12-22 14:30).');
+    if (when == null) return Promise.resolve(null);
+    const v = readFailNote((k) => ({ comment, told, how, at: String(when).trim().replace(' ', 'T') }[k]));
+    if (v.error) { toast(v.error, 'warn', 6000); return Promise.resolve(null); }
+    return Promise.resolve(v);
+  }
+  const failNoteOf = (note, r) => Object.assign({}, note, { by: S.currentUser.id, byName: S.currentUser.name, at: nowISO(), value: resText(r) });
+
   window.limsResultSubmit = async function(id) {
-    if (!limsCanSignOff()) { toast('Only an owner can send a saved result for review', 'warn'); return; }
+    const owner = limsCanSignOff();
+    if (!owner && !limsCanAddResult()) { toast(limsAppRole() ? 'Your account can view results, not send them for review' : LIMS_ROLE_LOADING, 'warn'); return; }
     if (limsJustMoved()) return;
     const r = await DB.get('results', id);
     if (!r || r.status !== 'entered') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
+    if (!owner) {   // (an operator sends their own result, while its sample is open: E4)
+      if (r.analyst !== S.currentUser.id) { toast('Only an owner can send someone else’s result for review', 'warn'); return; }
+      if (limsSampleClosed(await DB.get('samples', r.sampleId))) { toast(LIMS_SAMPLE_CLOSED, 'warn'); return; }
+    }
     r.status = 'pending-review';
     await limsSampleFollow(r.sampleId, r);
     await DB.put('results', r);
     await DB.audit('SUBMIT','result',id,{status:'entered'},{status:'pending-review'});
     toast('Submitted for review'); render();
+  };
+  // An operator takes their own result back from review (E4), to correct it before an owner reviews it
+  window.limsResultTakeBack = async function(id) {
+    if (!limsCanAddResult()) { toast(limsAppRole() ? 'Your account can view results, not change them' : LIMS_ROLE_LOADING, 'warn'); return; }
+    if (limsJustMoved()) return;
+    const r = await DB.get('results', id);
+    if (!r || r.status !== 'pending-review') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
+    if (r.analyst !== S.currentUser.id) { toast('Only whoever entered it can take it back. An owner can reject it instead.', 'warn', 6000); return; }
+    if (!limsCanSignOff() && limsSampleClosed(await DB.get('samples', r.sampleId))) { toast(LIMS_SAMPLE_CLOSED, 'warn'); return; }
+    r.status = 'entered';
+    await limsSampleFollow(r.sampleId, r);
+    await DB.put('results', r);
+    await DB.audit('TAKE_BACK','result',id,{status:'pending-review'},{status:'entered'});
+    toast('Taken back from review. Correct it, then send it for review again.', 'info', 5000); render();
   };
   window.limsResultReview = async function(id, approve) {
     if (!limsCanSignOff()) { toast('Only an owner can review a result', 'warn'); return; }
@@ -2382,16 +2856,19 @@
     if (!(await limsSignOffOnline(r, 'review'))) return;
     const as = await limsSignOffAs(r, ['reviewer','authoriser','admin'], 'review');
     if (!as) return;
+    const gate = await limsCompetenceGate([{ r, label: resInfo(r, await DB.get('tests', r.testId)).name || r.testId }], 'review');
+    if (!gate) return;
     r.status = 'reviewed'; r.reviewer = S.currentUser.id; r.reviewerName = S.currentUser.name; r.reviewed = nowISO();
     if (as === 'self') r.selfReviewed = true;
+    if (gate[r.id]) r.competenceOverride = gate[r.id];
     await DB.put('results', r);
-    await DB.audit('REVIEW','result',id,{status:'pending-review'},{status:'reviewed',reviewer:S.currentUser.id,value:r.value,qualifier:r.qualifier||'',unit:r.unit,self:as==='self'});
+    await DB.audit('REVIEW','result',id,{status:'pending-review'},{status:'reviewed',reviewer:S.currentUser.id,value:r.value,qualifier:r.qualifier||'',text:r.text||undefined,unit:r.unit,self:as==='self',competenceOverride:gate[r.id]||undefined});
     toast('Reviewed'); render();
   };
   window.limsResultAuthorise = async function(id) {
     if (!limsCanSignOff()) { toast('Only an owner can authorise a result', 'warn'); return; }
     if (limsJustMoved()) return;
-    const r = await DB.get('results', id);
+    let r = await DB.get('results', id);
     if (!S.currentUser || !(await limsMaySign('authorise'))) return;
     if (!r || r.status !== 'reviewed') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
     // A result is authorised once its worksheet is closed (E2): its QC is judged by then. One whose QC failed may not be valid, and one
@@ -2407,35 +2884,188 @@
     if (!(await limsSignOffOnline(r, 'authorise'))) return;
     const as = await limsSignOffAs(r, ['authoriser','admin'], 'authorise');
     if (!as) return;
+    const t = await DB.get('tests', r.testId), label = resInfo(r, t).name || r.testId;
+    const gate = await limsCompetenceGate([{ r, label }], 'authorise');
+    if (!gate) return;
+    // An acute-health failure (C6): what was done and who was told, before it is authorised
+    let note = null;
+    if (isAcuteFail(r, t) && !hasFailNote(r)) {
+      note = await limsAskFailNote(label, resText(r) + (r.unit ? ' ' + r.unit : ''));
+      if (!note) { toast('Not authorised: say who was told of the failure first.', 'warn', 5000); return; }
+      const now = await DB.get('results', id);   // (the sheet was open a while: it may have changed meanwhile)
+      if (!now || now.status !== 'reviewed' || resText(now) !== resText(r)) { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
+      r = now;
+    }
     const me = personnelOf(await DB.all('users'), S.currentUser.id, (window.HG_PROFILE || {}).email || S.currentUser.email);
     r.status = 'authorised'; r.authoriser = S.currentUser.id; r.authorised = nowISO();
     r.authoriserName = S.currentUser.name; r.authoriserSig = (me && me.signature) || S.currentUser.signature || '';   // (as signed: the certificate prints it)
     if (as === 'self') r.selfAuthorised = true;
+    if (gate[r.id]) r.competenceOverride = gate[r.id];
+    if (note) r.failNote = failNoteOf(note, r);
     await DB.put('results', r);
-    await DB.audit('AUTHORISE','result',id,{status:'reviewed'},{status:'authorised',authoriser:S.currentUser.id,value:r.value,qualifier:r.qualifier||'',unit:r.unit,self:as==='self'});
+    await DB.audit('AUTHORISE','result',id,{status:'reviewed'},{status:'authorised',authoriser:S.currentUser.id,value:r.value,qualifier:r.qualifier||'',text:r.text||undefined,unit:r.unit,self:as==='self',competenceOverride:gate[r.id]||undefined,failNote:r.failNote&&note?r.failNote:undefined});
     render();
-    // Every result of the sample authorised: the sample is too, once the server has this result (it checks them itself, and refused a
-    // sample that arrived before its last result)
-    const s = await DB.get('samples', r.sampleId);
-    const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
-    let all = await DB.all('results');
-    if (s && !limsSampleClosed(s) && !certCheck(s, all, testMap, worksheets).missing.length) {
-      const away = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? window.HG_LIMS_SYNC.whenSent('results', r.id) : null;
-      const there = !(window.HG_AUTH && window.HG_AUTH.configured) || (away ? await Promise.race([away, new Promise(res => setTimeout(() => res(false), 10000))]) : false);
-      const now = await DB.get('samples', r.sampleId);
-      all = await DB.all('results');
-      if (there && now && !limsSampleClosed(now) && !certCheck(now, all, testMap, worksheets).missing.length && (await limsServerHas(now, all, true))) {
-        const before = { status: now.status };
-        now.status = 'authorised';
-        now.custody = now.custody || []; now.custody.push({ts:nowISO(),event:'Authorised',by:S.currentUser.id});
-        await DB.put('samples', now);
-        await DB.audit('STATUS_CHANGE','sample',now.id,before,{status:now.status});
-        toast('Authorised 🔒 · every result of ' + (now.barcode || 'the sample') + ' is authorised: the sample is too'); render(); return;
-      }
-      toast('Authorised 🔒 · once this phone has sent it, move the sample on to authorised (Move on)', 'info', 6000); return;
-    }
+    const after = await limsAfterAuthorise(r.sampleId, [r.id], worksheets);
+    if (after.state === 'sample') { toast('Authorised 🔒 · every result of ' + (after.barcode || 'the sample') + ' is authorised: the sample is too'); render(); return; }
+    if (after.state === 'wait') { toast('Authorised 🔒 · once this phone has sent it, move the sample on to authorised (Move on)', 'info', 6000); return; }
     toast('Authorised 🔒');
   };
+  // Every result of the sample authorised: the sample is too, once the server has these results (it checks them itself, and refused a
+  // sample that arrived before its last result). { state: 'sample' (authorised now) | 'wait' (not sent yet) | 'none', barcode }
+  async function limsAfterAuthorise(sampleId, ids, worksheets) {
+    const s = await DB.get('samples', sampleId);
+    const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
+    let all = await DB.all('results');
+    if (!s || limsSampleClosed(s) || certCheck(s, all, testMap, worksheets).missing.length) return { state: 'none' };
+    const sync = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? window.HG_LIMS_SYNC : null;
+    const away = sync ? ids.map(id => sync.whenSent('results', id)) : [];
+    const there = !(window.HG_AUTH && window.HG_AUTH.configured)
+      || (away.length && away.every(Boolean) ? await Promise.race([Promise.all(away).then(a => a.every(Boolean)), new Promise(res => setTimeout(() => res(false), 10000))]) : false);
+    const now = await DB.get('samples', sampleId);
+    all = await DB.all('results');
+    if (there && now && !limsSampleClosed(now) && !certCheck(now, all, testMap, worksheets).missing.length && (await limsServerHas(now, all, true))) {
+      const before = { status: now.status };
+      now.status = 'authorised';
+      now.custody = now.custody || []; now.custody.push({ts:nowISO(),event:'Authorised',by:S.currentUser.id});
+      await DB.put('samples', now);
+      await DB.audit('STATUS_CHANGE','sample',now.id,before,{status:now.status});
+      return { state: 'sample', barcode: now.barcode };
+    }
+    return { state: 'wait', barcode: s.barcode };
+  }
+
+  // One tap for all of a sample's results that are ready (D1): send for review, review, or authorise. The checks are those of one at a
+  // time; one question first says what will happen, and what is left out and why. A result that changed meanwhile is left out too.
+  const BATCH = { submit: { from: 'entered', word: 'send for review', done: 'sent for review' },
+    review: { from: 'pending-review', word: 'review', done: 'reviewed' },
+    authorise: { from: 'reviewed', word: 'authorise', done: 'authorised' } };
+  function batchCounts(s, results, ctx) {
+    const cur = [...new Set(s.tests || [])].map(tid => currentResult(results, s.id, tid)).filter(Boolean);
+    const st = (x) => cur.filter(r => r.status === x);
+    return { submit: st('entered').filter(r => ctx.owner || (ctx.canAdd && !!ctx.me && r.analyst === ctx.me)).length,
+      review: ctx.owner ? st('pending-review').length : 0, authorise: ctx.owner ? st('reviewed').length : 0 };
+  }
+  function batchBar(s, results, ctx) {
+    if (!ctx || !s || s.status === 'rejected') return '';
+    const n = batchCounts(s, results, ctx), b = [];
+    if (n.submit) b.push(`<button class="lims-btn" onclick="limsBatchSubmit('${escJs(s.id)}')">${ctx.owner ? 'Send all for review' : 'Send mine for review'} (${n.submit})</button>`);
+    if (n.review) b.push(`<button class="lims-btn" onclick="limsBatchReview('${escJs(s.id)}')">✓ Review all (${n.review})</button>`);
+    if (n.authorise) b.push(`<button class="lims-btn primary" onclick="limsBatchAuthorise('${escJs(s.id)}')">🔒 Authorise all (${n.authorise})</button>`);
+    return b.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;">${b.join('')}</div>` : '';
+  }
+  window.limsBatchSubmit = (id) => limsBatch(id, 'submit');
+  window.limsBatchReview = (id) => limsBatch(id, 'review');
+  window.limsBatchAuthorise = (id) => limsBatch(id, 'authorise');
+  async function limsBatch(sampleId, step) {
+    const B = BATCH[step], owner = limsCanSignOff();
+    if (step === 'submit') { if (!owner && !limsCanAddResult()) { toast(limsAppRole() ? 'Your account can view results, not send them for review' : LIMS_ROLE_LOADING, 'warn'); return; } }
+    else if (limsOwnerOnly(step + ' results')) return;
+    if (limsJustMoved()) return;
+    if (!S.currentUser) return;
+    if (step !== 'submit' && !(await limsMaySign(step))) return;
+    const me = S.currentUser.id;
+    const s = await DB.get('samples', sampleId);
+    if (!s) { toast('Sample not found', 'warn'); return; }
+    if (s.status === 'rejected') { toast('This sample was rejected: it isn’t tested', 'warn'); return; }
+    if (!owner && limsSampleClosed(s)) { toast(LIMS_SAMPLE_CLOSED, 'warn'); return; }
+    const results = await DB.all('results'), testMap = Object.fromEntries((await DB.all('tests')).map(t => [t.id, t])), worksheets = await DB.all('worksheets');
+    const name = (r) => resInfo(r, testMap[r.testId]).name || String(r.testId);
+    const ready = [...new Set(s.tests || [])].map(tid => currentResult(results, s.id, tid)).filter(r => r && r.status === B.from);
+    const go = [], skip = [];
+    ready.forEach(r => {
+      if (step === 'submit' && !owner && r.analyst !== me) { skip.push(name(r) + ': entered by someone else (an owner sends it)'); return; }
+      if (step === 'authorise') {
+        const ws = worksheetOf(r, worksheets);
+        if (ws && ws.status !== 'closed') { skip.push(name(r) + ': worksheet ' + (ws.code || ws.id) + ' is still open'); return; }
+        const qc = qcProblem(r, worksheets);
+        if (qc) { skip.push(name(r) + ': ' + (qc.failed ? 'QC failed on worksheet ' + qc.code : 'QC not finished on worksheet ' + qc.code)); return; }
+      }
+      go.push(r);
+    });
+    // Your own results: somebody else signs them while somebody else can (as one at a time); else you do, and they say so
+    let self = [];
+    if (step !== 'submit') {
+      const own = go.filter(r => r.analyst === me || r.amendedBy === me);
+      if (own.length) {
+        const { able } = await limsOtherSigners(step);
+        if (able.length) own.forEach(r => { skip.push(name(r) + ': you ' + (r.analyst === me ? 'entered' : 'changed') + ' it yourself, so ' + able.slice(0, 2).map(m => m.name || 'another owner').join(' or ') + ' must ' + step + ' it'); go.splice(go.indexOf(r), 1); });
+        else self = own;
+      }
+    }
+    // Signing off is recorded by the server: a connection, and this phone's changes to these results sent first
+    if (step !== 'submit' && go.length && window.HG_AUTH && window.HG_AUTH.configured) {
+      if (navigator.onLine === false || window.__hgOfflineSession || !window.HG_PROFILE) { toast('To ' + step + ' results you need a connection: the server records who did it, and when.', 'warn', 6000); return; }
+      const waiting = (r) => { try { return window.HG_DB._pendingKeys().has('sample_results:' + r.id); } catch (_) { return false; } };
+      if (go.some(waiting)) { try { if (window.HG_DB._flush) await Promise.race([window.HG_DB._flush(), new Promise(res => setTimeout(res, 6000))]); } catch (_) {} }
+      go.filter(waiting).forEach(r => { skip.push(name(r) + ': a change is still on its way to the server'); go.splice(go.indexOf(r), 1); self = self.filter(x => x !== r); });
+    }
+    if (!go.length) { toast('Nothing to ' + B.word + ' on ' + (s.barcode || 'this sample') + (skip.length ? '. ' + skip.join('; ') + '.' : '.'), 'warn', 9000); return; }
+    const mine = step === 'submit' ? null : await limsMyCompetences(go.map(r => r.testId));
+    const short = mine ? go.filter(r => mine[r.testId] && !mine[r.testId].ok) : [];
+    const acute = step === 'authorise' ? go.filter(r => isAcuteFail(r, testMap[r.testId]) && !hasFailNote(r)) : [];
+    const nres = go.length + ' result' + (go.length === 1 ? '' : 's') + ' of ' + (s.barcode || 'this sample');
+    const lines = [(step === 'submit' ? 'Send ' + nres + ' for review' : (step === 'review' ? 'Review ' : 'Authorise ') + nres) + ': ' + missingText(go.map(name)) + '?'];
+    if (self.length) lines.push('You entered or changed ' + missingText(self.map(name)) + ' yourself, and nobody else here can ' + step + ' ' + (self.length === 1 ? 'it' : 'them') + ': ' + (self.length === 1 ? 'it' : 'they') + ' will say so.');
+    if (short.length) lines.push('Your competency record doesn’t authorise you for ' + missingText(short.map(name)) + ': you will be asked for the reason.');
+    if (acute.length) lines.push(missingText(acute.map(name)) + ' failed on an acute-health test: you will be asked who was told.');
+    if (skip.length) lines.push('Left out: ' + skip.join('; ') + '.');
+    if (!confirm(lines.join('\n\n'))) return;
+    let gate = {};
+    if (short.length) { gate = await limsCompetenceGate(short.map(r => ({ r, label: name(r) })), step, mine); if (!gate) return; }
+    const done = [];
+    let stopped = null;
+    for (const r0 of go) {
+      let r = await DB.get('results', r0.id);
+      if (!r || r.status !== B.from || resText(r) !== resText(r0)) { skip.push(name(r0) + ': changed since'); continue; }
+      const t = testMap[r.testId], isSelf = self.indexOf(r0) >= 0;
+      if (step === 'submit') {
+        r.status = 'pending-review';
+        await limsSampleFollow(r.sampleId, r);
+        await DB.put('results', r);
+        await DB.audit('SUBMIT','result',r.id,{status:'entered'},{status:'pending-review'});
+        done.push(r); continue;
+      }
+      if (step === 'review') {
+        r.status = 'reviewed'; r.reviewer = me; r.reviewerName = S.currentUser.name; r.reviewed = nowISO();
+        if (isSelf) r.selfReviewed = true;
+        if (gate[r.id]) r.competenceOverride = gate[r.id];
+        await DB.put('results', r);
+        await DB.audit('REVIEW','result',r.id,{status:'pending-review'},{status:'reviewed',reviewer:me,value:r.value,qualifier:r.qualifier||'',text:r.text||undefined,unit:r.unit,self:isSelf,competenceOverride:gate[r.id]||undefined});
+        done.push(r); continue;
+      }
+      // authorise: an acute-health failure stops here and asks (C6); cancelled, the rest wait
+      let note = null;
+      if (isAcuteFail(r, t) && !hasFailNote(r)) {
+        note = await limsAskFailNote(name(r), resText(r) + (r.unit ? ' ' + r.unit : ''));
+        if (!note) { stopped = go.slice(go.indexOf(r0)).map(name); break; }
+        const again = await DB.get('results', r.id);
+        if (!again || again.status !== 'reviewed' || resText(again) !== resText(r)) { skip.push(name(r0) + ': changed since'); continue; }
+        r = again;
+      }
+      const rec = personnelOf(await DB.all('users'), me, (window.HG_PROFILE || {}).email || S.currentUser.email);
+      r.status = 'authorised'; r.authoriser = me; r.authorised = nowISO();
+      r.authoriserName = S.currentUser.name; r.authoriserSig = (rec && rec.signature) || S.currentUser.signature || '';
+      if (isSelf) r.selfAuthorised = true;
+      if (gate[r.id]) r.competenceOverride = gate[r.id];
+      if (note) r.failNote = failNoteOf(note, r);
+      await DB.put('results', r);
+      await DB.audit('AUTHORISE','result',r.id,{status:'reviewed'},{status:'authorised',authoriser:me,value:r.value,qualifier:r.qualifier||'',text:r.text||undefined,unit:r.unit,self:isSelf,competenceOverride:gate[r.id]||undefined,failNote:note?r.failNote:undefined});
+      done.push(r);
+    }
+    render();
+    let tail = '';
+    if (step === 'authorise' && done.length) {
+      const after = await limsAfterAuthorise(s.id, done.map(r => r.id), worksheets);
+      tail = after.state === 'sample' ? ' · every result of ' + (after.barcode || 'the sample') + ' is authorised: the sample is too'
+        : after.state === 'wait' ? ' · once this phone has sent them, move the sample on to authorised (Move on)' : '';
+      if (after.state === 'sample') render();
+    }
+    const said = (done.length ? done.length + ' result' + (done.length === 1 ? '' : 's') + ' ' + B.done : 'Nothing ' + B.done) + tail
+      + (stopped ? '. Stopped at ' + stopped[0] + ': ' + (stopped.length > 1 ? 'it and ' + missingText(stopped.slice(1)) + ' are' : 'it is') + ' not authorised yet' : '')
+      + (skip.length ? '. Left out: ' + skip.join('; ') : '');
+    toast(said, stopped || skip.length || !done.length ? 'warn' : 'info', stopped || skip.length ? 9000 : 4000);
+  }
+
   // Reopen: back to "entered", to be corrected or sent for review again. Reject: it doesn't count any more, and the test is entered
   // anew. Both say why, and take an authorised or released sample back with them. `reopened`: see limsMoveSampleBack.
   async function limsUndoResult(id, from, to, action, question) {
@@ -2447,17 +3077,29 @@
     const s = await DB.get('samples', r.sampleId);
     const reason = limsAskReason(question + ' ' + name + ' ' + resText(r) + (limsSampleClosed(s) ? '? The sample goes back to "in progress" and a certificate already given out no longer stands. Reason:' : '? Reason:'));
     if (!reason) return;
-    const before = { value: r.value, qualifier: r.qualifier || '', unit: r.unit, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null, authoriser: r.authoriser || null, authorised: r.authorised || null };
+    const before = { value: r.value, qualifier: r.qualifier || '', text: r.text || undefined, unit: r.unit, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null, authoriser: r.authoriser || null, authorised: r.authorised || null };
     const at = laterThan(r.reopened);   // (newer than its last reopen, whatever this phone's clock says)
     clearSignOff(r);
     r.status = to; r.reopened = at; r.reopenedBy = S.currentUser.id; r.reopenReason = reason;
     if (to === 'rejected') { r.rejected = at; r.rejectedBy = S.currentUser.id; r.rejectReason = reason; }
     await DB.put('results', r);
-    await DB.audit(action,'result',id,before,{value:r.value,qualifier:r.qualifier||'',unit:r.unit,status:to,reason});
+    await DB.audit(action,'result',id,before,{value:r.value,qualifier:r.qualifier||'',text:r.text||undefined,unit:r.unit,status:to,reason});
     if (s && !(await limsMoveSampleBack(s, name + (to === 'rejected' ? ' rejected: ' : ' reopened: ') + reason))) await limsSampleFollow(s.id);
     toast(to === 'rejected' ? 'Result rejected: enter it again' : 'Result reopened');
     render();
   }
+  // A rejected result is a nonconformance to look into (E9): the form, filled in from the result
+  window.limsResultRaiseNc = async function(id) {
+    if (limsNoAdd()) return;
+    const r = await DB.get('results', id);
+    if (!r) { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
+    const s = await DB.get('samples', r.sampleId), name = resInfo(r, await DB.get('tests', r.testId)).name || r.testId;
+    const who = r.rejectedBy && S.currentUser && r.rejectedBy === S.currentUser.id ? S.currentUser.name : '';
+    if (typeof window.limsNcNew !== 'function') { toast('Nonconformances can’t be raised on this version of the app', 'warn'); return; }
+    window.limsNcNew({ source: 'rejection', title: 'Result rejected: ' + name + ' for ' + ((s && s.barcode) || r.sampleId),
+      detail: name + ' ' + resText(r) + (r.unit ? ' ' + r.unit : '') + ' was rejected' + (r.rejected ? ' on ' + fmtDT(r.rejected) : '') + (who ? ' by ' + who : '') + (r.rejectReason ? ': ' + r.rejectReason : '') + '.',
+      sampleId: r.sampleId, resultId: r.id, worksheetId: r.worksheetId || null, instrumentId: r.instrumentId || null, testId: r.testId });
+  };
   window.limsResultReopen = (id) => limsUndoResult(id, ['reviewed','authorised'], 'entered', 'REOPEN', 'Reopen');
   window.limsResultReject = (id) => limsUndoResult(id, ['pending-review','reviewed','authorised'], 'rejected', 'REJECT', 'Reject');
 
@@ -3122,14 +3764,20 @@
     const client = s.clientId ? await DB.get('clients', s.clientId) : null;
     const users = Object.fromEntries((await DB.all('users')).map(u => [u.id, u]));
     const lab = limsLab(), assess = assessOf(s);
-    const vt = (r) => (window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.valueText === 'function') ? window.HG_LIMS_SYNC.valueText(r) : resText(r);
+    // (the value as the server keeps it, which it checks the certificate by; a choice result's is its text, D7)
+    const vt = (r) => { const v = (window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.valueText === 'function') ? window.HG_LIMS_SYNC.valueText(r) : resText(r); return (v == null || v === '') && isChoiceResult(r) ? resText(r) : v; };
     const out = rows.map(({ r, i }) => {
       const t = testMap[r.testId], acc = i.acc != null ? i.acc : !!(t && t.accredited);
-      return { resultId: String(r.id), testId: String(r.testId), code: i.code || '', name: i.name || String(r.testId), method: [i.method, r.methodVer].filter(Boolean).join(' '),
+      const row = { resultId: String(r.id), testId: String(r.testId), code: i.code || '', name: i.name || String(r.testId), method: [i.method, r.methodVer].filter(Boolean).join(' '),
         valueText: vt(r), unit: i.unit || '', min: assess === 'none' ? null : i.min, max: assess === 'none' ? null : i.max,
         flag: assess === 'none' ? 'none' : judgeAgain(r, t), sans: !!i.sans, accredited: acc, fromCatalogue: !hasSnap(r) || (!!lab.accredited && i.acc == null),
         lod: i.lod == null ? null : i.lod, loq: i.loq == null ? null : i.loq, mu: i.mu || '', entered: r.entered || null, authorised: r.authorised || null,
         authoriser: r.authoriser || null, authoriserName: r.authoriserName || (users[r.authoriser] || {}).name || '', authoriserSig: r.authoriserSig || (users[r.authoriser] || {}).signature || '' };
+      if (isChoiceResult(r)) row.limit = assess === 'none' ? null : specOf(i, true, true);   // (the choice that passes: "Absent")
+      const h = r.holdExceeded;
+      if (h && typeof h === 'object' && limNum(h.limit) != null) row.hold = { hours: limNum(h.hours), limit: limNum(h.limit) };
+      if (hasFailNote(r)) row.failNote = { told: r.failNote.told || '', how: r.failNote.how || '', toldAt: r.failNote.toldAt || null, comment: r.failNote.comment || '' };
+      return row;
     });
     const accredited = !!lab.accredited && out.some(x => x.accredited);
     const failed = out.filter(x => x.flag === 'fail'), passed = out.filter(x => x.flag === 'ok'), unjudged = out.filter(x => x.flag !== 'fail' && x.flag !== 'ok');
@@ -3237,10 +3885,10 @@
     const star = (x) => c.lab.accredited && !x.accredited;
     c.rows.forEach((x) => {
       doc.setFontSize(8);
-      const limited = hasLimit(x.min, x.max);
+      const limited = x.limit != null ? x.limit !== '—' : hasLimit(x.min, x.max);
       const cells = [wrap(x.name + (star(x) ? ' *' : '') + (x.fromCatalogue ? ' †' : ''), cols[0][1]), wrap(x.method + (x.loq != null && x.loq > 0 ? '\nLOQ ' + x.loq : ''), cols[1][1]),
         wrap(x.valueText || '', cols[2][1]), cols[3] ? wrap(x.mu ? '± ' + x.mu : '', cols[3][1]) : [], wrap(x.unit, cols[4][1]),
-        wrap(c.sample.assess === 'none' ? '—' : specText(x.min, x.max, true), cols[5][1])];
+        wrap(c.sample.assess === 'none' ? '—' : x.limit != null ? x.limit : specText(x.min, x.max, true), cols[5][1])];
       const lines = Math.max.apply(null, cells.map(l => l.length || 1));
       room(lines * 3.5 + 1.5, true);
       cells.forEach((l, k) => { if (cols[k] && l.length) doc.text(l, cols[k][0], y + 3); });
@@ -3259,6 +3907,11 @@
     if (c.sample.assess !== 'none') notes.push('Decision rule: simple acceptance. Each result is compared with its limit as measured; the measurement uncertainty is not taken into account in the judgement.');
     if (s.byCustomer) notes.push('Sampled by the customer: the results apply to the sample as received, and the sampling details are as the customer gave them.');
     if (s.deviation) notes.push('The sample was not received as it should be (see the condition on receipt): the results may be affected.');
+    c.rows.forEach(x => {
+      const h = x.hold, f = x.failNote;
+      if (h && h.limit != null) notes.push(x.name + ': recorded ' + (h.hours != null ? hoursWord(h.hours) + ' after sampling, ' : '') + 'past its ' + h.limit + '-hour holding time. The result may be affected.');
+      if (f && (f.told || f.comment)) notes.push(x.name + ': the failure was reported' + (f.told ? ' to ' + f.told : '') + howSaid(f.how) + (f.toldAt ? ', ' + fmtDT(f.toldAt) : '') + '.' + (f.comment ? ' ' + f.comment : ''));
+    });
     doc.setFontSize(7);
     notes.forEach(n => { const l = wrap(n, W - 24); room(l.length * 3 + 1, false); doc.text(l, 12, y + 3); y += l.length * 3 + 1; });
     // Conclusion
@@ -3561,7 +4214,77 @@
 
   /* ---------- CHANGES NOT SAVED (H4) ---------- */
   // The changes the server refused, record by record, with why, to send again or let go. (v194 placeholder, filled in next.)
-  async function renderSetAside(root) { root.innerHTML = '<div class="lims-empty">Changes not saved</div>'; }
+  // Changes the server refused (H4), kept per record by the sync (HG_DB.setAside…): what each one was, when and why, to send again or
+  // let go. Without that list (an older sync) there is nothing to show, and the hub and Admin don't offer it.
+  const setAsideApi = () => { const d = window.HG_DB; return d && typeof d.setAside === 'function' ? d : null; };
+  function setAsideCount() {
+    const d = setAsideApi();
+    if (!d || typeof d.setAsideCount !== 'function') return 0;
+    try { const n = Number(d.setAsideCount()); return isFinite(n) && n > 0 ? Math.floor(n) : 0; } catch (_) { return 0; }
+  }
+  const SET_ASIDE_STORE = { customers: 'clients', samples: 'samples', sample_results: 'results', lims_tests: 'tests', lims_test_profiles: 'profiles', lims_worksheets: 'worksheets',
+    lims_instruments: 'instruments', lims_inventory: 'inventory', lims_documents: 'documents', lims_competencies: 'competencies', lims_personnel: 'users', lims_calibrations: 'calibrations', lims_ncs: 'ncs', lims_quotes: 'quotes' };
+  const SET_ASIDE_WORD = { customers: 'Client', samples: 'Sample', sample_results: 'Result', lims_tests: 'Test', lims_test_profiles: 'Test profile', lims_worksheets: 'Worksheet',
+    lims_instruments: 'Instrument', lims_inventory: 'Reagent', lims_documents: 'Document', lims_competencies: 'Competency', lims_personnel: 'Personnel record', lims_calibrations: 'Calibration',
+    lims_ncs: 'Nonconformance', lims_quotes: 'Quote', lab_certificates: 'Certificate', sites: 'Site', incidents: 'Incident', jobs: 'Job', audit_log: 'Audit entry' };
+  // What a refused change was: from this phone's copy when the LIMS has it, else from what was sent, else the table and the id
+  async function setAsideWhat(e) {
+    const table = String(e.table || ''), store = SET_ASIDE_STORE[table];
+    const word = SET_ASIDE_WORD[table] || (table ? table.charAt(0).toUpperCase() + table.slice(1).replace(/_/g, ' ') : 'Record');
+    const sent = e.row && typeof e.row === 'object' ? Object.assign({}, e.row, e.row.payload && typeof e.row.payload === 'object' ? e.row.payload : {}) : {};
+    const get = async (st, id) => { if (!st || id == null || id === '') return null; try { return (await DB.get(st, id)) || null; } catch (_) { return null; } };
+    const o = (await get(store, e.id)) || sent;
+    if (table === 'sample_results') {
+      const sid = o.sampleId != null ? o.sampleId : o.sample_id, s = await get('samples', sid);
+      const test = o.testName || o.testCode || o.test_code || o.testId || 'result';
+      return 'Result ' + test + ' for ' + ((s && s.barcode) || o.sample_no || sid || 'a sample');
+    }
+    const named = [o.barcode, o.sample_no, o.code && o.name ? o.code + ' ' + o.name : '', o.name, o.title, o.no, o.code, o.lot ? 'lot ' + o.lot : ''].find(x => x != null && String(x).trim() !== '');
+    return word + ' ' + String(named != null ? named : (e.id != null ? e.id : '')).slice(0, 80);
+  }
+  async function renderSetAside(root) {
+    const api = setAsideApi();
+    let list = [], failed = false;
+    if (api) {
+      try { list = await Promise.race([Promise.resolve(api.setAside()), new Promise(r => setTimeout(() => r(null), 5000))]); } catch (_) { list = null; }
+      if (!Array.isArray(list)) { failed = true; list = []; }
+    }
+    const rows = [];
+    for (const e of list) { if (e && typeof e === 'object' && e.key != null) rows.push({ e, what: await setAsideWhat(e) }); }
+    const gone = (k) => /remove|delete/i.test(String(k || ''));
+    root.innerHTML = `
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Admin',view:'admin'},{label:'Changes not saved',view:'setaside'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">Changes not saved <span class="lims-count">${rows.length}</span></h2></div>
+      <p style="color:var(--muted);font-size:13px;margin:0 0 10px;">These are changes made on this phone that the server refused. They are kept here only: nobody else sees them. Put right what the server says, then send one again, or let it go.</p>
+      ${!api ? '<div class="lims-empty">This version of the app doesn’t keep the changes the server refused.</div>'
+        : failed ? '<div class="lims-empty">The list couldn’t be read now. Try again in a moment.</div>'
+        : rows.length ? `<table class="lims-table">
+          <thead><tr><th>What</th><th>When</th><th>Why</th><th></th></tr></thead>
+          <tbody>${rows.map(x => `<tr>
+            <td><strong>${esc(x.what)}</strong>${gone(x.e.kind) ? '<div style="color:var(--muted);font-size:11px;">A removal</div>' : ''}</td>
+            <td>${fmtDT(x.e.at)}</td>
+            <td>${esc(x.e.message || 'Refused by the server')}${x.e.code ? `<div style="color:var(--muted);font-size:11px;">Code ${esc(x.e.code)}</div>` : ''}</td>
+            <td style="white-space:nowrap;"><button class="lims-btn" onclick="limsSetAsideRetry('${escJs(x.e.key)}')">Send again</button> <button class="lims-btn ghost" onclick="limsSetAsideDiscard('${escJs(x.e.key)}')">Let it go</button></td>
+          </tr>`).join('')}</tbody>
+        </table>` : '<div class="lims-empty">Nothing waiting: every change reached the server.</div>'}
+    `;
+  }
+  window.limsSetAsideRetry = async function(key) {
+    const api = setAsideApi();
+    if (!api || typeof api.setAsideRetry !== 'function') { toast('This version of the app can’t send it again', 'warn'); return; }
+    if (navigator.onLine === false || window.__hgOfflineSession) { toast('Sending it again needs a connection.', 'warn'); return; }
+    try { await api.setAsideRetry(key); toast('Sent again. If the server refuses it again, it comes back to this list.', 'info', 5000); }
+    catch (e) { toast('It couldn’t be sent again' + (e && e.message ? ': ' + e.message : '') + '. Try again in a moment.', 'warn', 6000); }
+    if (S.view === 'setaside') render();
+  };
+  window.limsSetAsideDiscard = async function(key) {
+    const api = setAsideApi();
+    if (!api || typeof api.setAsideDiscard !== 'function') { toast('This version of the app can’t let it go', 'warn'); return; }
+    if (!confirm('Let this change go? It won’t be sent to the server, and it can’t be brought back.')) return;
+    try { await api.setAsideDiscard(key); toast('Let go. The server keeps what it had.'); }
+    catch (e) { toast('It couldn’t be let go' + (e && e.message ? ': ' + e.message : '') + '. Try again in a moment.', 'warn', 6000); }
+    if (S.view === 'setaside') render();
+  };
 
   /* ---------- ADMIN ---------- */
   async function renderAdmin(root) {
@@ -3569,6 +4292,7 @@
     const trail = await auditRows(80), audit = trail.rows;
     const own = limsCanSignOff();
     const labAddr = own && limsHasAccount() ? await limsLabAddress() : '';
+    const unsaved = setAsideCount();
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Admin',view:'admin'}])}
       <div class="lims-toolbar"><h2 class="lims-title">Administration</h2></div>
@@ -3579,6 +4303,12 @@
           ? ', the account signed in. Someone else reviews or authorises a result by signing in on their own account.'
           : '. This phone isn’t signed in to an account, so it has only this one user: a result you review or authorise yourself says so.'}</p>
       </div>
+
+      ${setAsideApi() ? `<div class="lims-card">
+        <div class="lims-section-title">Changes not saved</div>
+        <p style="font-size:13px;margin:0 0 8px;">${unsaved ? unsaved + ' change' + (unsaved === 1 ? '' : 's') + ' the server refused ' + (unsaved === 1 ? 'is' : 'are') + ' kept on this phone.' : 'Every change made on this phone reached the server.'}</p>
+        <button class="lims-btn" onclick="limsGo('setaside')">Open the list</button>
+      </div>` : ''}
 
       <div class="lims-card">
         <div class="lims-section-title" style="display:flex;justify-content:space-between;align-items:center;">
@@ -3664,26 +4394,36 @@
     if (limsOwnerOnly('clear the LIMS data on this phone')) return;
     if (!confirm(limsHasAccount() ? "Clear the LIMS data cached on this device? Your organisation's cloud data is not affected."
       : 'Clear the LIMS data on this device? Without an account nothing is kept in the cloud, so it can’t be brought back.')) return;
-    await new Promise((res, rej) => {
-      S.db.close();
-      const del = indexedDB.deleteDatabase(DB_NAME);
-      del.onsuccess = () => res(); del.onerror = () => rej(del.error); del.onblocked = () => res();
-    });
-    await DB.open();
-    await SEED.run();
-    toast('Local LIMS data cleared', 'info');
-    S.view = 'hub'; S.stack = []; render(0);
+    // (closed here first; another tab of the app is asked to let go, and told about when it doesn't: H9)
+    const out = await DB.drop(10000, () => toast('Another tab of this app has the LIMS open. Close that tab so the data can be cleared.', 'warn', 8000));
+    const finish = async () => {
+      resetSyncMarks();
+      try { await DB.open(); await SEED.run(); } catch (_) {}
+      toast('Local LIMS data cleared', 'info');
+      S.view = 'hub'; S.stack = []; render(0);
+    };
+    if (out.ok) { await finish(); return; }
+    if (out.later) {   // (still waiting for the other tab: cleared as soon as it closes)
+      toast('Another tab of this app still has the LIMS open. Close that tab: the data is cleared as soon as it closes.', 'warn', 10000);
+      out.later.then((ok) => { if (ok) finish(); });
+      return;
+    }
+    toast('The LIMS data couldn’t be cleared' + (out.error && out.error.message ? ' (' + out.error.message + ')' : '') + '. Try again.', 'warn', 8000);
+    try { await DB.open(); } catch (_) {}
+    render(0);
   };
+  // The sync reads everything again after the data here is cleared (its marks of what it has seen go too: H3)
+  function resetSyncMarks() { try { if (window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.resetMarks === 'function') window.HG_LIMS_SYNC.resetMarks(); } catch (_) {} }
 
   // Wipe ALL local LIMS data (no re-seed) — used on sign-out / account switch so
   // one tenant's clients/samples/results never linger for the next login.
+  // Three seconds at most (sign-out waits for it); another tab still holding the database: it is deleted once that tab lets go.
   window.hgWipeLimsDb = async function() {
-    try { if (S.db) { S.db.close(); S.db = null; } } catch (_) {}
-    await new Promise((res) => {
-      let done = false; const finish = () => { if (!done) { done = true; res(); } };
-      try { const del = indexedDB.deleteDatabase(DB_NAME); del.onsuccess = finish; del.onerror = finish; del.onblocked = finish; } catch (_) { finish(); }
-      setTimeout(finish, 1500);
-    });
+    S.currentUser = null; S.view = 'hub'; S.stack = []; S.params = {};   // (whoever signs in next is themselves, not the one before)
+    const out = await DB.drop(3000, null);
+    if (out.ok) resetSyncMarks();
+    else if (out.later) out.later.then((ok) => { if (ok) resetSyncMarks(); });
+    return !!out.ok;
   };
 
   /* ============================================================
@@ -4480,5 +5220,7 @@
   };
   // This session has the server's copy now: the standard tests' update can run (an owner's phone, once)
   document.addEventListener('hg:lims:synced', function () { if (S.db) SEED.run().catch(() => {}); });
+  // The list of changes the server refused changed (H4): the hub's banner, Admin and the list itself show it
+  document.addEventListener('hg:sync:setaside', function () { if (S.view === 'hub' || S.view === 'admin' || S.view === 'setaside') window.limsRerender(); });
 
 })();

@@ -14,7 +14,7 @@
 
   const STATE = {
     type: 'text',      // text | url | lims-sample | lims-instrument | lims-inventory | hg-site | hg-asset | vcard | wifi
-    payload: 'https://hadrongrp.com',
+    payload: '',        // (set when the builder opens: the lab's own web address, else this app's)
     label: '',
     sublabel: '',
     ecc: 'M',           // L|M|Q|H
@@ -25,6 +25,15 @@
   };
 
   const esc = (s) => (s==null?'':String(s)).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  // The lab whose stickers these are (I3): the LIMS's lab (lims.js, HG_LIMS_LAB), else the organisation signed in. Another lab's
+  // stickers carry its own name, never Hadron's; none known yet: no name at all.
+  function brand() {
+    try { if (typeof window.HG_LIMS_LAB === 'function') { const l = window.HG_LIMS_LAB() || {}; if (l.name || l.web) return { name: String(l.name || ''), web: String(l.web || '') }; } } catch (_) {}
+    const o = window.HG_PROFILE && window.HG_PROFILE.organisations;
+    return { name: o && o.name ? String(o.name).trim() : '', web: '' };
+  }
+  const defaultUrl = () => { const b = brand(); return b.web ? 'https://' + b.web : BASE_URL; };
+  const defaultText = () => 'Hello from ' + (brand().name || 'the lab');
 
   /* ---------- Core: generate QR as SVG ---------- */
   function makeQR(text, ecc, margin, fg, bg, sizePx) {
@@ -82,8 +91,8 @@
               ${[
                 ['text','📝 Free text'],
                 ['url','🔗 URL'],
-                ['hg-asset','🏷️ Hadron asset'],
-                ['hg-site','🏢 Hadron site'],
+                ['hg-asset','🏷️ Asset'],
+                ['hg-site','🏢 Site'],
                 ['lims-sample','🧪 LIMS sample'],
                 ['lims-instrument','⚙️ LIMS instrument'],
                 ['lims-inventory','📦 LIMS reagent / lot'],
@@ -121,7 +130,7 @@
               </div>
               <div class="qr-field qr-field-wide">
                 <label>Top label (printed above QR)</label>
-                <input type="text" value="${esc(STATE.label)}" oninput="qrSetOpt('label', this.value)" placeholder="e.g. HAD-26-0421-001">
+                <input type="text" value="${esc(STATE.label)}" oninput="qrSetOpt('label', this.value)" placeholder="e.g. the sample number">
               </div>
               <div class="qr-field qr-field-wide">
                 <label>Bottom caption</label>
@@ -181,7 +190,7 @@
           <option value="">— select from LIMS —</option>
           ${list.map(it => `<option value="${esc(it.id)}" ${s.payload===it.id?'selected':''}>${esc(it.__label)}</option>`).join('')}
         </select>
-        <div class="qr-hint">Scanning opens the Hadron app directly to this asset (${esc(BASE_URL)}#lims/${s.type.replace('lims-','')}/…).</div>
+        <div class="qr-hint">Scanning opens this app directly at this item (${esc(BASE_URL)}#lims/${s.type.replace('lims-','')}/…).</div>
         ${list.length===0?'<div class="qr-hint" style="color:var(--warn-ink,#9A6400);">No LIMS entries yet — create samples/instruments in LIMS first.</div>':''}`;
     } else if (s.type === 'hg-site' || s.type === 'hg-asset') {
       const sites = loadHGSites();
@@ -211,12 +220,12 @@
     } else if (s.type === 'vcard') {
       inner = `<div class="qr-section-title">2 · Contact card</div>
         <div class="qr-fieldgrid">
-          <div class="qr-field"><label>Full name</label><input class="qr-input" id="vcN" oninput="qrBuildVCard()" placeholder="Jaco Swanepoel"></div>
-          <div class="qr-field"><label>Organisation</label><input class="qr-input" id="vcO" oninput="qrBuildVCard()" value="Hadron Group"></div>
+          <div class="qr-field"><label>Full name</label><input class="qr-input" id="vcN" oninput="qrBuildVCard()" placeholder="Name and surname"></div>
+          <div class="qr-field"><label>Organisation</label><input class="qr-input" id="vcO" oninput="qrBuildVCard()" value="${esc(brand().name)}"></div>
           <div class="qr-field"><label>Title</label><input class="qr-input" id="vcT" oninput="qrBuildVCard()" placeholder="Laboratory Manager"></div>
           <div class="qr-field"><label>Phone</label><input class="qr-input" id="vcP" oninput="qrBuildVCard()" placeholder="+27 12 345 6789"></div>
-          <div class="qr-field"><label>Email</label><input class="qr-input" id="vcE" oninput="qrBuildVCard()" placeholder="name@hadrongrp.com"></div>
-          <div class="qr-field"><label>Website</label><input class="qr-input" id="vcW" oninput="qrBuildVCard()" value="https://hadrongrp.com"></div>
+          <div class="qr-field"><label>Email</label><input class="qr-input" id="vcE" oninput="qrBuildVCard()" placeholder="name@example.com"></div>
+          <div class="qr-field"><label>Website</label><input class="qr-input" id="vcW" oninput="qrBuildVCard()" value="${esc(brand().web ? 'https://' + brand().web : '')}"></div>
         </div>`;
     } else if (s.type === 'wifi') {
       inner = `<div class="qr-section-title">2 · Wi-Fi</div>
@@ -284,8 +293,8 @@
   window.qrSetType = function(t) {
     STATE.type = t;
     // Set a sensible default payload per type
-    if (t === 'url')  STATE.payload = STATE.payload.startsWith('http') ? STATE.payload : 'https://hadrongrp.com';
-    if (t === 'text') STATE.payload = STATE.payload || 'Hello from Hadron';
+    if (t === 'url')  STATE.payload = String(STATE.payload || '').startsWith('http') ? STATE.payload : defaultUrl();
+    if (t === 'text') STATE.payload = STATE.payload || defaultText();
     if (t.startsWith('lims-')) STATE.payload = '';
     if (t === 'hg-site' || t === 'hg-asset') { STATE.payload = ''; STATE.label = ''; STATE.sublabel = ''; }
     renderShell();
@@ -354,7 +363,7 @@
         ${STATE.label ? `<div class="qr-sticker-label">${esc(STATE.label)}</div>` : ''}
         <div class="qr-sticker-code">${svg}</div>
         ${STATE.sublabel ? `<div class="qr-sticker-sub">${esc(STATE.sublabel)}</div>` : ''}
-        <div class="qr-sticker-brand">hadrongrp.com</div>
+        ${brand().web || brand().name ? `<div class="qr-sticker-brand">${esc(brand().web || brand().name)}</div>` : ''}
       </div>
     `;
     if (pb) pb.textContent = data;
@@ -363,7 +372,7 @@
   /* ---------- Download / print ---------- */
   window.qrDownload = function(fmt) {
     const data = currentPayload();
-    const fn = (STATE.label || 'hadron-qr').replace(/[^\w\-]+/g,'-');
+    const fn = (STATE.label || 'qr-code').replace(/[^\w\-]+/g,'-');
     if (fmt === 'svg') {
       const svg = makeQR(data, STATE.ecc, STATE.margin, STATE.fg, STATE.bg, 512);
       const blob = new Blob([svg], {type:'image/svg+xml'});
@@ -395,7 +404,8 @@
   window.qrPrintSingle = function() {
     const payload = currentPayload();
     const svg = makeQR(payload, STATE.ecc, STATE.margin, STATE.fg, STATE.bg, 380);
-    const html = `<!doctype html><html><head><title>Hadron QR sticker</title><style>
+    const lab = brand().name;
+    const html = `<!doctype html><html><head><title>QR sticker</title><style>
       @page { size: 70mm 50mm; margin: 3mm; }
       body { font-family: Arial, sans-serif; margin: 0; padding: 4mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2mm; }
       .lbl { font-weight: 700; font-size: 11pt; font-family: 'Courier New', monospace; }
@@ -406,7 +416,7 @@
       ${STATE.label ? `<div class="lbl">${esc(STATE.label)}</div>` : ''}
       ${svg}
       ${STATE.sublabel ? `<div class="sub">${esc(STATE.sublabel)}</div>` : ''}
-      <div class="brand">HADRON GROUP</div>
+      ${lab ? `<div class="brand">${esc(lab.toUpperCase())}</div>` : ''}
       <script>window.onload=()=>window.print();</script>
     </body></html>`;
     const w = window.open('', '_blank', 'width=480,height=360');
@@ -442,15 +452,16 @@
   window.qrPrintSheet = function() {
     if (!STATE.sheet.length) return;
     // A4 sticker sheet — 3 cols × 7 rows = 21 stickers per page, 63.5×38.1 mm
+    const lab = brand().name;
     const stickers = STATE.sheet.map(s => `
       <div class="st">
         ${s.label ? `<div class="lbl">${esc(s.label)}</div>` : ''}
         ${makeQR(s.payload, STATE.ecc, STATE.margin, STATE.fg, STATE.bg, 140)}
-        ${s.sublabel ? `<div class="sub">${esc(s.sublabel).slice(0,42)}</div>` : ''}
-        <div class="brand">HADRON GROUP</div>
+        ${s.sublabel ? `<div class="sub">${esc(String(s.sublabel).slice(0,42))}</div>` : ''}
+        ${lab ? `<div class="brand">${esc(lab.toUpperCase())}</div>` : ''}
       </div>
     `).join('');
-    const html = `<!doctype html><html><head><title>Hadron QR sheet</title><style>
+    const html = `<!doctype html><html><head><title>QR sheet</title><style>
       @page { size: A4; margin: 10mm; }
       body { font-family: Arial, sans-serif; margin: 0; }
       .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
@@ -472,6 +483,7 @@
   /* ---------- Public entry ---------- */
   window.qrOpen = async function(presetType, presetId) {
     await preloadLIMS();
+    if (!STATE.payload && (STATE.type === 'text' || STATE.type === 'url') && !presetType) STATE.payload = defaultUrl();   // (the lab's web address, else this app's)
     if (presetType) {
       STATE.type = presetType;
       if (presetId) STATE.payload = presetId;
