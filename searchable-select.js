@@ -70,6 +70,14 @@
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-autocomplete', 'list');
     input.placeholder = opts.placeholder || 'Type to search…';
+    // Its name for a screen reader: the select's own name, or the label beside it (a field's one label), or opts.label.
+    let lab = select.labels && select.labels[0];
+    if (!lab && select.parentNode && select.parentNode.querySelectorAll) {
+      const ls = select.parentNode.querySelectorAll('label');
+      if (ls.length === 1 && (!ls[0].htmlFor || ls[0].htmlFor === select.id)) lab = ls[0];
+    }
+    const name = select.getAttribute('aria-label') || (lab && lab.textContent.trim()) || opts.label || '';
+    if (name) input.setAttribute('aria-label', name);
     const panel = document.createElement('div');
     panel.className = 'hg-ss-panel';
     panel.style.display = 'none';

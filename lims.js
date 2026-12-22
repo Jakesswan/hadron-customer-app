@@ -341,7 +341,7 @@
   // The line in an empty list: what the search didn't find, or what the list says when there is nothing in it
   function listNone(key, cols, emptyHtml) {
     const q = listQuery(key);
-    const body = q ? esc(tt('lims.noMatch', 'Nothing matches “{q}”.').replace('{q}', q)) : emptyHtml;
+    const body = q ? esc(tt('lims.noMatch', 'Nothing matches “{q}”.').replace('{q}', () => q)) : emptyHtml;
     return cols ? '<tr><td colspan="' + cols + '" class="lims-empty">' + body + '</td></tr>' : '<div class="lims-empty">' + body + '</div>';
   }
   function listsClear() { Object.keys(lists).forEach((k) => { delete lists[k]; }); }
@@ -5314,7 +5314,7 @@
 
       ${setAsideApi() ? `<div class="lims-card">
         <div class="lims-section-title">${lbT('lims.changesNotSaved', 'Changes not saved')}</div>
-        <p style="font-size:13px;margin:0 0 8px;">${esc(unsaved === 1 ? tt('lims.unsavedOne', '1 change the server refused is kept on this phone.') : unsaved ? lbF('lims.unsavedN', '{n} changes the server refused are kept on this phone.', { n: unsaved }) : tt('lims.unsavedNone', 'Every change made on this phone reached the server.'))}</p>
+        <p style="font-size:13px;margin:0 0 8px;">${esc(unsaved === 1 ? tt('lims.adminUnsavedOne', '1 change the server refused is kept on this phone.') : unsaved ? lbF('lims.adminUnsavedN', '{n} changes the server refused are kept on this phone.', { n: unsaved }) : tt('lims.unsavedNone', 'Every change made on this phone reached the server.'))}</p>
         <button class="lims-btn"${go('setaside')}>${lbT('lims.openTheList', 'Open the list')}</button>
       </div>` : ''}
 
