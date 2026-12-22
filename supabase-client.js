@@ -514,7 +514,8 @@
   // organisation changes them: then this page keeps nothing more (auth-ui starts it again).
   function ownerOk() {
     const u = queueOwner(), g = lastOrg();
-    if (qs.owner === null && u && !qs.mem.length && !qs.aside.size) qs.owner = u;   // signed in since this page started, with nothing queued
+    // Signed in since this page started, with nothing queued: what it saw leave before was no account's, and is forgotten
+    if (qs.owner === null && u && !qs.mem.length && !qs.aside.size) { qs.owner = u; qs.gone.clear(); qs.asideGone.clear(); }
     if (qs.org === null && g) qs.org = g;
     return u === qs.owner && (!qs.org || !g || g === qs.org);
   }
@@ -664,8 +665,10 @@
     }
     const fromLsOps = qs.mem.filter(function (o) { return !early.has(o.qid); });
     qs.mem = mergeQueues(keepQ, fromLsOps, earlyOps);
-    const inQ = new Set(qs.mem.map(function (o) { return o.qid; }));   // (what was replaced or left out isn't taken back from another tab)
-    rowsQ.forEach(function (x) { if (!inQ.has(x.op.qid)) goneAdd(x.op.qid); });
+    // (what was replaced or left out isn't taken back from another tab. A copy wiped as someone else's isn't this page's to keep out:
+    // the same changes can come back for their own account, from its saved data put back in another tab.)
+    const inQ = new Set(qs.mem.map(function (o) { return o.qid; }));
+    if (!foreign) rowsQ.forEach(function (x) { if (!inQ.has(x.op.qid)) goneAdd(x.op.qid); });
     fromLsOps.concat(earlyOps).forEach(function (o) { if (!inQ.has(o.qid)) goneAdd(o.qid); });
     const lsAside = Array.from(qs.aside.values());
     qs.aside = asideFill(new Map(), keepA.concat(lsAside));

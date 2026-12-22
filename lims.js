@@ -1846,7 +1846,7 @@
     if (!editId || clientId !== old.clientId) {
       const cl = await DB.get('clients', clientId);
       if (!cl) { toast('That client isn’t on this phone any more. Choose the client again.', 'warn'); return; }
-      if (cl.archived === true) { toast((cl.name || 'This client') + ' is archived: new samples aren’t booked for it. An owner can restore it under Clients.', 'warn', 6000); return; }
+      if (cl.archived === true) { toast((cl.name || 'This client') + ' is archived: new samples aren’t booked for it. An owner can bring it back in the Customers app.', 'warn', 6000); return; }
     }
     receipt.by = S.currentUser.id; receipt.at = nowISO();
     const common = { clientId, description, matrix: f('f_matrix'), assess: f('f_assess') === 'none' ? 'none' : 'limits', priority: f('f_pri'),
@@ -4890,16 +4890,28 @@
             <td><strong>${esc(x.what)}</strong>${gone(x.e.kind) ? '<div style="color:var(--muted);font-size:11px;">A removal</div>' : ''}</td>
             <td>${fmtDT(x.e.at)}</td>
             <td>${esc(x.e.message || 'Refused by the server')}${x.e.code ? `<div style="color:var(--muted);font-size:11px;">Code ${esc(x.e.code)}</div>` : ''}</td>
-            <td style="white-space:nowrap;"><button class="lims-btn" onclick="limsSetAsideRetry('${escJs(x.e.key)}')">Send again</button> <button class="lims-btn ghost" onclick="limsSetAsideDiscard('${escJs(x.e.key)}')">Let it go</button></td>
+            <td style="white-space:nowrap;">${setAsideCanSend(x.e) ? `<button class="lims-btn" onclick="limsSetAsideRetry('${escJs(x.e.key)}')">Send again</button> ` : ''}<button class="lims-btn ghost" onclick="limsSetAsideDiscard('${escJs(x.e.key)}')">Let it go</button>${setAsideCanSend(x.e) ? '' : '<div style="color:var(--muted);font-size:11px;white-space:normal;max-width:220px;">What was in it couldn’t be kept on this phone, so it can only be let go.</div>'}</td>
           </tr>`).join('')}</tbody>
         </table>` : '<div class="lims-empty">Nothing waiting: every change reached the server.</div>'}
     `;
+  }
+  // A removal is sent again as it was; a new or changed record only with what was in it (kept when there was room)
+  function setAsideCanSend(e) { return !!e && (/remove|delete/i.test(String(e.kind || '')) || e.row != null); }
+  async function setAsideEntry(api, key) {
+    try { const l = await api.setAside(); return (Array.isArray(l) ? l : []).find(e => e && e.key === key) || null; } catch (_) { return null; }
   }
   window.limsSetAsideRetry = async function(key) {
     const api = setAsideApi();
     if (!api || typeof api.setAsideRetry !== 'function') { toast('This version of the app can’t send it again', 'warn'); return; }
     if (navigator.onLine === false || window.__hgOfflineSession) { toast('Sending it again needs a connection.', 'warn'); return; }
-    try { await api.setAsideRetry(key); toast('Sent again. If the server refuses it again, it comes back to this list.', 'info', 5000); }
+    const before = await setAsideEntry(api, key);
+    if (before && !setAsideCanSend(before)) { toast('What was in it couldn’t be kept on this phone, so it can only be let go.', 'warn', 6000); return; }
+    try {
+      const sent = await api.setAsideRetry(key);   // true only once the server has it
+      if (sent === true) toast('Sent. The server has it now.', 'info', 5000);
+      else if (await setAsideEntry(api, key)) toast('The server refused it again. The reason is in the list.', 'warn', 6000);
+      else toast('It’s waiting to be sent, and goes with the next sync.', 'info', 6000);
+    }
     catch (e) { toast('It couldn’t be sent again' + (e && e.message ? ': ' + e.message : '') + '. Try again in a moment.', 'warn', 6000); }
     if (S.view === 'setaside') render();
   };
