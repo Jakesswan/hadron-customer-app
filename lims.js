@@ -3620,19 +3620,41 @@
   window.limsResultReject = (id) => limsUndoResult(id, ['pending-review','reviewed','authorised'], 'rejected', 'REJECT', 'Reject');
 
   /* ---------- INSTRUMENTS ---------- */
-  // An instrument's calibration as a chip: limsInstrumentState, one rule everywhere (F1). Failed until a calibration passes; an
-  // operator's calibration counts too, though only an owner's moves the dates on the instrument's own record.
-  function instChip(st) {
-    if (st.state === 'retired') return chip('Retired', 'neutral');
-    if (st.state === 'paused') return chip('Paused', 'neutral');
-    if (st.state === 'failed') return chip('Calibration failed', 'fail');
-    if (st.state === 'missing') return chip('No due date', 'warn');
-    if (st.state === 'overdue') return chip((-st.days) + 'd overdue', 'fail');
-    if (st.state === 'soon') return chip(st.days === 0 ? 'Due today' : st.days + 'd left', 'warn');
-    return chip(st.days + 'd left', 'ok');
+  // The words of the lab's record screens and Admin go through the translations (J3; what is printed or saved stays English):
+  // lbT: a text in the screen's language, escaped for the page. lbF: the same with its blanks ({name}, {n}) filled in, the values as
+  // they are (a $ in a name stays). lbHead: a table's headings, [key, English] each ('' for the buttons' column). lbCount: the count
+  // by a list's heading, "3 of 12" while its search finds 3 of 12 (H8).
+  const lbT = (k, en) => esc(tt(k, en));
+  const lbF = (k, en, vals) => Object.keys(vals || {}).reduce((s, x) => s.split('{' + x + '}').join(vals[x] == null ? '' : String(vals[x])), tt(k, en));
+  const lbHead = (cols) => '<thead><tr>' + cols.map(c => '<th>' + (c ? lbT(c[0], c[1]) : '') + '</th>').join('') + '</tr></thead>';
+  const lbCount = (key, found, total, plain) => listQuery(key) ? lbF('lims.nOfAll', '{n} of {all}', { n: found, all: total }) : String(plain == null ? total : plain);
+  // A date that falls due, in the screen's words (the rule is recDueChip's: limsDue). w: { missing, overdue, soon, today, ok }, each
+  // in the screen's language already; {n} in them is the number of days. lbDue: as a chip.
+  function lbDueParts(v, soon, w) {
+    const d = limsDue(v, soon), x = w || {}, n = (s) => s.split('{n}').join(String(d.state === 'overdue' ? -d.days : d.days));
+    if (d.state === 'missing') return { text: x.missing || tt('lims.noDate', 'No date'), cls: 'warn' };
+    if (d.state === 'overdue') return { text: n(x.overdue || tt('lims.nDaysOverdue', '{n}d overdue')), cls: 'fail' };
+    if (d.state === 'soon') return { text: d.days === 0 ? (x.today || tt('lims.dueToday', 'Due today')) : n(x.soon || tt('lims.dueInN', 'Due in {n}d')), cls: 'warn' };
+    return { text: x.ok || tt('lims.ok', 'OK'), cls: 'ok' };
   }
+  const lbDue = (v, soon, w) => { const p = lbDueParts(v, soon, w); return chip(p.text, p.cls); };
+
+  // An instrument's calibration as a chip: limsInstrumentState, one rule everywhere (F1). Failed until a calibration passes; an
+  // operator's calibration counts too, though only an owner's moves the dates on the instrument's own record. (On the screen only:
+  // INST_WORDS says it on the records.)
+  function instStateWord(st) {
+    if (st.state === 'retired') return tt('lims.retired', 'Retired');
+    if (st.state === 'paused') return tt('lims.inst.paused', 'Paused');
+    if (st.state === 'failed') return tt('lims.inst.failed', 'Calibration failed');
+    if (st.state === 'missing') return tt('lims.noDueDate', 'No due date');
+    if (st.state === 'overdue') return lbF('lims.nDaysOverdue', '{n}d overdue', { n: -st.days });
+    if (st.state === 'soon' && st.days === 0) return tt('lims.dueToday', 'Due today');
+    return lbF('lims.nDaysLeft', '{n}d left', { n: st.days });
+  }
+  const INST_CHIP = { retired: 'neutral', paused: 'neutral', failed: 'fail', missing: 'warn', overdue: 'fail', soon: 'warn' };
+  const instChip = (st) => chip(instStateWord(st), INST_CHIP[st.state] || 'ok');
   const INST_ORDER = { failed: 0, overdue: 1, missing: 2, soon: 3, ok: 4, paused: 5, retired: 6 };
-  const instStatusWord = (s) => s === 'retired' ? 'Retired' : s === 'paused' ? 'Paused' : 'In use';
+  const instStatusWord = (s) => s === 'retired' ? tt('lims.retired', 'Retired') : s === 'paused' ? tt('lims.inst.paused', 'Paused') : tt('lims.inst.inUse', 'In use');
   const instStatusChip = (i) => chip(instStatusWord(i && i.status), !i || !i.status || i.status === 'active' ? 'ok' : 'neutral');
 
   async function renderInstruments(root) {
@@ -3643,33 +3665,36 @@
     const rows = list.map(i => ({ i, st: limsInstrumentState(i, cals) }))
       .filter(x => !due || ['overdue', 'failed', 'soon', 'missing'].indexOf(x.st.state) >= 0)
       .sort((a, b) => (INST_ORDER[a.st.state] - INST_ORDER[b.st.state]) || String(a.st.nextCal || '9999').localeCompare(String(b.st.nextCal || '9999')) || String(a.i.name || '').localeCompare(String(b.i.name || '')));
+    // H8: the name, model, serial, location or state as the list says it; 50 at a time
+    const found = listFind('instruments', rows, x => [x.i.name, x.i.model, x.i.serial, x.i.location, instStatusWord(x.i.status), instStateWord(x.st)].join(' '));
+    const page = listPage('instruments', found);
+    const named = (k, en, i) => esc(lbF(k, en, { name: i.name }));
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Instruments',view:'instruments'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.instruments', 'Instruments'),view:'instruments'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Instruments <span class="lims-count">${due ? rows.length : list.filter(i => i.status !== 'retired').length}</span></h2>
-        ${own?`<button class="lims-btn primary" onclick="limsGo('instrument-form',{})">➕ Add instrument</button>`:''}
+        <h2 class="lims-title">${lbT('lims.instruments', 'Instruments')} <span class="lims-count">${esc(lbCount('instruments', found.length, rows.length, due ? rows.length : list.filter(i => i.status !== 'retired').length))}</span></h2>
+        ${listSearch('instruments', tt('lims.searchInstruments', 'Search name, model, serial, location or state'))}
+        ${own?`<button class="lims-btn primary"${go('instrument-form')}>➕ ${lbT('lims.addInstrument', 'Add instrument')}</button>`:''}
       </div>
-      ${due ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">Showing the instruments that need a calibration: overdue, failed, due within 14 days or with no date. <a href="#" onclick="event.preventDefault();limsGo('instruments')">Show all</a></p>` : ''}
+      ${due ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${lbT('lims.calDueNote', 'Showing the instruments that need a calibration: overdue, failed, due within 14 days or with no date.')} <a href="#"${go('instruments')}>${lbT('lims.showAll', 'Show all')}</a></p>` : ''}
       <table class="lims-table">
-        <thead><tr><th>Instrument</th><th>Model</th><th>Serial</th><th>Location</th><th>Cal interval</th><th>Last cal</th><th>Next cal</th><th>Status</th><th></th></tr></thead>
-        <tbody>${rows.length ? rows.map(({ i, st }) => {
-          const go = `onclick="limsGo('instrument',{id:${jsId(i.id)}})"`;
-          return `<tr>
-            <td ${go}><strong>${esc(i.name)}</strong></td>
-            <td ${go}>${esc(i.model)}</td>
-            <td ${go}>${esc(i.serial)}</td>
-            <td ${go}>${esc(i.location)}</td>
-            <td ${go}>${i.calIntDays ? esc(i.calIntDays) + 'd' : '—'}</td>
-            <td ${go}>${fmtDate(st.lastCal)}</td>
-            <td ${go}>${fmtDate(st.nextCal)} ${instChip(st)}</td>
-            <td ${go}>${instStatusChip(i)}</td>
+        ${lbHead([['lims.instrument', 'Instrument'], ['lims.model', 'Model'], ['lims.serial', 'Serial'], ['lims.location', 'Location'], ['lims.calInterval', 'Cal interval'], ['lims.lastCal', 'Last cal'], ['lims.nextCal', 'Next cal'], ['lims.status', 'Status'], ''])}
+        <tbody>${page.rows.map(({ i, st }) => `<tr${go('instrument', { id: i.id })}>
+            <td><strong>${esc(i.name)}</strong></td>
+            <td>${esc(i.model)}</td>
+            <td>${esc(i.serial)}</td>
+            <td>${esc(i.location)}</td>
+            <td>${i.calIntDays ? esc(i.calIntDays) + 'd' : '—'}</td>
+            <td>${fmtDate(st.lastCal)}</td>
+            <td>${fmtDate(st.nextCal)} ${instChip(st)}</td>
+            <td>${instStatusChip(i)}</td>
             <td style="white-space:nowrap;">
-              ${own?`<button class="lims-btn ghost" title="Edit" onclick="event.stopPropagation();limsGo('instrument-form',{id:${jsId(i.id)}})">✏️</button>
-              ${i.status === 'retired' ? '' : `<button class="lims-btn ghost" title="Remove or retire" onclick="event.stopPropagation();limsDeleteInstrument(${jsId(i.id)})">🗑️</button>`}`:''}
+              ${own?`<button class="lims-btn ghost" title="${named('lims.editNamed', 'Edit {name}', i)}"${go('instrument-form', { id: i.id })}>✏️</button>
+              ${i.status === 'retired' ? '' : `<button class="lims-btn ghost" title="${named('lims.removeOrRetireNamed', 'Remove or retire {name}', i)}"${act('limsDeleteInstrument', i.id)}>🗑️</button>`}`:''}
             </td>
-          </tr>`;
-        }).join('') : '<tr><td colspan="9" class="lims-empty">No instruments yet' + (own ? ' — click ➕ Add instrument to register one.' : '. An owner adds them.') + '</td></tr>'}</tbody>
+          </tr>`).join('') || listNone('instruments', 9, esc(own ? lbF('lims.noInstrumentsAdd', 'No instruments yet — click {add} to register one.', { add: '➕ ' + tt('lims.addInstrument', 'Add instrument') }) : tt('lims.noInstrumentsOwner', 'No instruments yet. An owner adds them.')))}</tbody>
       </table>
+      ${page.more}
     `;
   }
 
@@ -3688,50 +3713,51 @@
     const linked = Array.isArray(i.tests) ? i.tests : [];
     // (an NC raised from this instrument after this calibration was logged)
     const ncOf = (c) => ncs.find(n => String(n.raisedAt || '') >= String(c.logged || c.at || c.date || ''));
+    const raw = (v) => v == null ? '' : String(v);   // (the sticker's words as they are: its own page escapes them)
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Instruments',view:'instruments'},{label:i.name,view:'instrument',params:{id:i.id}}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.instruments', 'Instruments'),view:'instruments'},{label:i.name,view:'instrument',params:{id:i.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(i.name)}</h2>
         ${instStatusChip(i)} ${instChip(st)}
         <div style="flex:1"></div>
-        ${canAdd && i.status !== 'retired' ?`<button class="lims-btn primary" onclick="limsInstCalibrate(${jsId(i.id)})">🧰 Log calibration</button>`:''}
-        ${own?`<button class="lims-btn ghost" onclick="limsGo('instrument-form',{id:${jsId(i.id)}})">✏️ Edit</button>${i.status !== 'retired' ? `<button class="lims-btn ghost" onclick="limsInstRetire(${jsId(i.id)})">Retire</button>` : ''}`:''}
+        ${canAdd && i.status !== 'retired' ?`<button class="lims-btn primary"${act('limsInstCalibrate', i.id)}>🧰 ${lbT('lims.logCalibration', 'Log calibration')}</button>`:''}
+        ${own?`<button class="lims-btn ghost"${go('instrument-form', { id: i.id })}>✏️ ${lbT('lims.edit', 'Edit')}</button>${i.status !== 'retired' ? `<button class="lims-btn ghost"${act('limsInstRetire', i.id)}>${lbT('lims.retire', 'Retire')}</button>` : ''}`:''}
       </div>
       ${st.state === 'failed' ? `<div class="lims-card" style="border-left:4px solid #e53935;">The latest calibration (${fmtDate(st.last && st.last.date)}) failed. Don’t use this instrument for results until a calibration passes.</div>` : ''}
       ${i.status === 'retired' ? `<div class="lims-card" style="border-left:4px solid #888;">Retired ${fmtDate(i.retiredAt)}${i.retireReason ? ': ' + esc(i.retireReason) : ''}. Its calibration records and the results made with it are kept.</div>` : ''}
       <div class="lims-detail-grid">
         <div class="lims-detail-main">
           <div class="lims-card">
-            <div class="lims-section-title">Details</div>
+            <div class="lims-section-title">${lbT('lims.details', 'Details')}</div>
             <div class="lims-fieldgrid">
-              <div class="lims-field"><label>Model</label><div>${esc(i.model)}</div></div>
-              <div class="lims-field"><label>Serial</label><div>${esc(i.serial)}</div></div>
-              <div class="lims-field"><label>Location</label><div>${esc(i.location)}</div></div>
-              <div class="lims-field"><label>Calibration interval</label><div>${i.calIntDays ? esc(i.calIntDays) + ' day' + (Number(i.calIntDays) === 1 ? '' : 's') : '—'}</div></div>
-              <div class="lims-field"><label>Last calibration</label><div>${fmtDate(st.lastCal)}</div></div>
-              <div class="lims-field"><label>Next due</label><div>${fmtDate(st.nextCal)} ${instChip(st)}</div></div>
-              <div class="lims-field lims-field-wide"><label>Tests performed on this instrument</label><div>${linked.length?linked.map(t=>chip(testMap[t] ? (testMap[t].name || testMap[t].code) + (testMap[t].retired ? ' (retired)' : '') : t,'neutral')).join(' '):'—'}</div></div>
+              <div class="lims-field"><label>${lbT('lims.model', 'Model')}</label><div>${esc(i.model)}</div></div>
+              <div class="lims-field"><label>${lbT('lims.serial', 'Serial')}</label><div>${esc(i.serial)}</div></div>
+              <div class="lims-field"><label>${lbT('lims.location', 'Location')}</label><div>${esc(i.location)}</div></div>
+              <div class="lims-field"><label>${lbT('lims.calIntervalLong', 'Calibration interval')}</label><div>${i.calIntDays ? esc(Number(i.calIntDays) === 1 ? tt('lims.oneDay', '1 day') : lbF('lims.nDays', '{n} days', { n: i.calIntDays })) : '—'}</div></div>
+              <div class="lims-field"><label>${lbT('lims.lastCalibration', 'Last calibration')}</label><div>${fmtDate(st.lastCal)}</div></div>
+              <div class="lims-field"><label>${lbT('lims.nextDue', 'Next due')}</label><div>${fmtDate(st.nextCal)} ${instChip(st)}</div></div>
+              <div class="lims-field lims-field-wide"><label>${lbT('lims.instTests', 'Tests performed on this instrument')}</label><div>${linked.length?linked.map(t=>chip(testMap[t] ? (testMap[t].name || testMap[t].code) + (testMap[t].retired ? ' ' + tt('lims.retiredParen', '(retired)') : '') : t,'neutral')).join(' '):'—'}</div></div>
             </div>
           </div>
           <div class="lims-card">
-            <div class="lims-section-title">Calibration history</div>
+            <div class="lims-section-title">${lbT('lims.calHistory', 'Calibration history')}</div>
             <table class="lims-table compact">
-              <thead><tr><th>Date</th><th>Type</th><th>Performed by</th><th>Reference used</th><th>Result</th><th>Next due</th><th>Notes</th></tr></thead>
-              <tbody>${cals.map(c=>{ const nc = c.result === 'fail' ? ncOf(c) : null; return `<tr><td>${fmtDate(c.date)}</td><td>${esc(c.type)}</td><td>${esc(userMap[c.performedBy]||'—')}</td><td>${esc(c.reference||'—')}</td><td>${chip(c.result === 'pass' ? 'Passed' : c.result === 'fail' ? 'Failed' : (c.result || '—'),c.result==='pass'?'ok':'fail')}${c.result === 'fail' ? (nc ? `<div><a href="#" onclick="event.preventDefault();limsGo('nc',{id:${jsId(nc.id)}})">${esc(nc.no || 'Nonconformance')}</a></div>` : canAdd ? `<div><button class="lims-btn ghost" style="font-size:12px;" onclick="limsNcFromCal(${jsId(c.id)})">Raise a nonconformance</button></div>` : '') : ''}</td><td>${c.result === 'pass' ? fmtDate(c.next) : '—'}</td><td>${esc(c.notes||'')}</td></tr>`; }).join('') || '<tr><td colspan="7">No records yet</td></tr>'}</tbody>
+              ${lbHead([['lims.date', 'Date'], ['lims.type', 'Type'], ['lims.performedBy', 'Performed by'], ['lims.referenceUsed', 'Reference used'], ['lims.result', 'Result'], ['lims.nextDue', 'Next due'], ['lims.notes', 'Notes']])}
+              <tbody>${cals.map(c=>{ const nc = c.result === 'fail' ? ncOf(c) : null; return `<tr><td>${fmtDate(c.date)}</td><td>${esc(c.type)}</td><td>${esc(userMap[c.performedBy]||'—')}</td><td>${esc(c.reference||'—')}</td><td>${chip(c.result === 'pass' ? tt('lims.passed', 'Passed') : c.result === 'fail' ? tt('lims.failed', 'Failed') : (c.result || '—'),c.result==='pass'?'ok':'fail')}${c.result === 'fail' ? (nc ? `<div><a href="#"${go('nc', { id: nc.id })}>${esc(nc.no || tt('lims.nonconformance', 'Nonconformance'))}</a></div>` : canAdd ? `<div><button class="lims-btn ghost" style="font-size:12px;"${act('limsNcFromCal', c.id)}>${lbT('lims.raiseNc', 'Raise a nonconformance')}</button></div>` : '') : ''}</td><td>${c.result === 'pass' ? fmtDate(c.next) : '—'}</td><td>${esc(c.notes||'')}</td></tr>`; }).join('') || `<tr><td colspan="7">${lbT('lims.noRecordsYet', 'No records yet')}</td></tr>`}</tbody>
             </table>
           </div>
         </div>
         <div class="lims-detail-side">
           <div class="lims-card">
-            <div class="lims-section-title">QR / Asset tag</div>
+            <div class="lims-section-title">${lbT('lims.qrTag', 'QR / Asset tag')}</div>
             <div class="lims-sticker">
               <div class="sticker-barcode">${esc(i.serial)}</div>
               <div class="sticker-qr-real">${realQR(i.id, 'instrument', 140)}</div>
               <div class="sticker-client">${esc(i.name)}</div>
               <div class="sticker-desc">${esc(i.model)} · ${esc(i.location)}</div>
               <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px;">
-                <button class="lims-btn" onclick="limsQrPrint('instrument','${escJs(i.id)}','${escJs(i.name)}','${escJs(i.model)} · SN ${escJs(i.serial)}')">🖨 Sticker</button>
-                <button class="lims-btn ghost" onclick="limsQrBuilder('instrument','${escJs(i.id)}')">⬛ QR Builder</button>
+                <button class="lims-btn"${act('limsQrPrint', 'instrument', raw(i.id), raw(i.name), raw(i.model) + ' · SN ' + raw(i.serial))}>🖨 ${lbT('lims.sticker', 'Sticker')}</button>
+                <button class="lims-btn ghost"${act('limsQrBuilder', 'instrument', raw(i.id))}>⬛ ${lbT('lims.qrBuilder', 'QR Builder')}</button>
               </div>
               <div style="font-size:10px;color:#6b7684;margin-top:6px;word-break:break-all;">${esc(qrURL('instrument', i.id))}</div>
             </div>
@@ -3756,29 +3782,29 @@
   async function renderCalibrationForm(root) {
     const i = await DB.get('instruments', S.params.id);
     if (!i) { root.innerHTML = `<div class="lims-empty">Instrument not found</div>`; return; }
-    const crumbs = breadcrumb([{label:'LIMS',view:'hub'},{label:'Instruments',view:'instruments'},{label:i.name,view:'instrument',params:{id:i.id}},{label:'Log calibration',view:'calibration-form',params:{id:i.id}}]);
+    const crumbs = breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.instruments', 'Instruments'),view:'instruments'},{label:i.name,view:'instrument',params:{id:i.id}},{label:tt('lims.logCalibration', 'Log calibration'),view:'calibration-form',params:{id:i.id}}]);
     if (!limsCanAddResult()) { root.innerHTML = crumbs + '<div class="lims-card"><div class="lims-empty">Your account can view the lab, not add to it.</div></div>'; return; }
     const users = (await DB.all('users')).filter(u => u.active !== false || String(u.id) === String(S.currentUser.id)).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     if (!users.some(u => String(u.id) === String(S.currentUser.id))) users.unshift({ id: S.currentUser.id, name: S.currentUser.name || 'Me' });
     const interval = Math.round(limNum(i.calIntDays) || 0) > 0 ? Math.round(limNum(i.calIntDays)) : 90, today = localDay();
     root.innerHTML = `
       ${crumbs}
-      <div class="lims-toolbar"><h2 class="lims-title">Log a calibration · ${esc(i.name)}</h2></div>
+      <div class="lims-toolbar"><h2 class="lims-title">${esc(lbF('lims.logCalibrationOf', 'Log a calibration · {name}', { name: i.name }))}</h2></div>
       <div class="lims-card">
         <div class="lims-fieldgrid">
-          <div class="lims-field"><label>Date *</label><input id="calf_date" type="date" class="lims-search" value="${today}" max="${today}"></div>
-          <div class="lims-field"><label>Type</label><select id="calf_type" class="lims-search">${CAL_TYPES.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></div>
-          <div class="lims-field"><label>Performed by *</label><select id="calf_by" class="lims-search">${users.map(u => `<option value="${esc(u.id)}"${String(u.id) === String(S.currentUser.id) ? ' selected' : ''}>${esc(u.name || u.id)}</option>`).join('')}</select></div>
-          <div class="lims-field"><label>Result *</label><select id="calf_result" class="lims-search"><option value="">— choose —</option><option value="pass">Passed</option><option value="fail">Failed</option></select></div>
-          <div class="lims-field lims-field-wide"><label>Reference used</label><input id="calf_ref" class="lims-search" placeholder="e.g. pH 4.01 and 7.00 buffers, lot 2245; or the certificate number"></div>
-          <div class="lims-field"><label>Next due</label><input id="calf_next" type="date" class="lims-search" min="${today}"><div style="font-size:12px;color:var(--muted);margin-top:4px;">Leave it empty for ${interval} days on from the date (the instrument’s interval). A failed calibration sets no due date.</div></div>
-          <div class="lims-field lims-field-wide"><label>Notes</label><textarea id="calf_notes" class="lims-search" rows="3" placeholder="Readings, adjustments made, what was done"></textarea></div>
+          <div class="lims-field"><label>${lbT('lims.date', 'Date')} *</label><input id="calf_date" type="date" class="lims-search" value="${today}" max="${today}"></div>
+          <div class="lims-field"><label>${lbT('lims.type', 'Type')}</label><select id="calf_type" class="lims-search">${CAL_TYPES.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></div>
+          <div class="lims-field"><label>${lbT('lims.performedBy', 'Performed by')} *</label><select id="calf_by" class="lims-search">${users.map(u => `<option value="${esc(u.id)}"${String(u.id) === String(S.currentUser.id) ? ' selected' : ''}>${esc(u.name || u.id)}</option>`).join('')}</select></div>
+          <div class="lims-field"><label>${lbT('lims.result', 'Result')} *</label><select id="calf_result" class="lims-search"><option value="">${lbT('lims.choose', '— choose —')}</option><option value="pass">${lbT('lims.passed', 'Passed')}</option><option value="fail">${lbT('lims.failed', 'Failed')}</option></select></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.referenceUsed', 'Reference used')}</label><input id="calf_ref" class="lims-search" placeholder="e.g. pH 4.01 and 7.00 buffers, lot 2245; or the certificate number"></div>
+          <div class="lims-field"><label>${lbT('lims.nextDue', 'Next due')}</label><input id="calf_next" type="date" class="lims-search" min="${today}"><div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(interval === 1 ? tt('lims.calNextHintOne', 'Leave it empty for 1 day on from the date (the instrument’s interval). A failed calibration sets no due date.') : lbF('lims.calNextHint', 'Leave it empty for {n} days on from the date (the instrument’s interval). A failed calibration sets no due date.', { n: interval }))}</div></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.notes', 'Notes')}</label><textarea id="calf_notes" class="lims-search" rows="3" placeholder="Readings, adjustments made, what was done"></textarea></div>
         </div>
       </div>
       <div class="lims-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveCalibration(${jsId(i.id)})">💾 Save calibration</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveCalibration', i.id)}>💾 ${lbT('lims.saveCalibration', 'Save calibration')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
@@ -3834,42 +3860,51 @@
   /* ---------- INVENTORY ---------- */
   async function renderInventory(root) {
     const list = await DB.all('inventory');
-    const own = limsCanSignOff();
+    const own = limsCanSignOff(), canAdd = limsCanAddResult();
     // in use first, by expiry (the one that expires first at the top); out of use last
     const sorted = list.slice().sort((a,b) => ((a.status === 'retired') - (b.status === 'retired')) || String(dateOf(a.expiry) || '9999').localeCompare(String(dateOf(b.expiry) || '9999')));
+    // each lot with its state in words (the chips), for the list and its search
+    const rows = sorted.map(it => {
+      const out = it.status === 'retired', q = limNum(it.qty), mn = limNum(it.min);
+      const state = out ? { text: tt('lims.outOfUse', 'Out of use'), cls: 'neutral' }
+        : lbDueParts(dateOf(it.expiry), 30, { missing: tt('lims.noExpiry', 'No expiry date'), overdue: tt('lims.expired', 'Expired'), soon: tt('lims.expiresInN', 'Expires in {n}d'), today: tt('lims.expiresToday', 'Expires today') });
+      const low = out ? '' : (q != null && q <= 0) ? tt('lims.noStock', 'No stock') : (q != null && mn != null && q < mn) ? tt('lims.lowStock', 'Low stock') : '';
+      return { it, out, state, low };
+    });
+    // H8: the name, lot, supplier, category, where it is kept, or its state; 50 at a time
+    const found = listFind('inventory', rows, x => [x.it.name, x.it.lot, x.it.supplier, x.it.category, x.it.storage, x.it.location, x.state.text, x.low].join(' '));
+    const page = listPage('inventory', found);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Inventory',view:'inventory'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.inventory', 'Inventory'),view:'inventory'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Inventory <span class="lims-count">${list.filter(it => it.status !== 'retired').length}</span></h2>
-        ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('inventory-form',{})">➕ Add reagent</button>`:''}
+        <h2 class="lims-title">${lbT('lims.inventory', 'Inventory')} <span class="lims-count">${esc(lbCount('inventory', found.length, rows.length, list.filter(it => it.status !== 'retired').length))}</span></h2>
+        ${listSearch('inventory', tt('lims.searchInventory', 'Search name, lot, supplier, storage or state'))}
+        ${canAdd?`<button class="lims-btn primary"${go('inventory-form')}>➕ ${lbT('lims.addReagent', 'Add reagent')}</button>`:''}
       </div>
       <table class="lims-table">
-        <thead><tr><th>Item</th><th>Lot</th><th>Supplier</th><th>Received</th><th>Expiry</th><th>Qty</th><th>Storage</th><th>Status</th><th></th></tr></thead>
-        <tbody>${sorted.length ? sorted.map(it => {
-          const out = it.status === 'retired';
-          const statusC = out ? chip('Out of use', 'neutral') : recDueChip(dateOf(it.expiry), 30, { missing: 'No expiry date', overdue: 'Expired', soon: 'Expires in', today: 'Expires today' });
-          const q = limNum(it.qty), mn = limNum(it.min);
-          const lowC = out ? '' : (q != null && q <= 0) ? chip('No stock','warn') : (q != null && mn != null && q < mn) ? chip('Low stock','warn') : '';
-          const safeName = it.name == null ? '' : String(it.name);   // raw: the sticker button passes it through escJs
-          const safeLot = it.lot == null ? '' : String(it.lot);
+        ${lbHead([['lims.item', 'Item'], ['lims.lot', 'Lot'], ['lims.supplier', 'Supplier'], ['lims.received', 'Received'], ['lims.expiry', 'Expiry'], ['lims.qty', 'Qty'], ['lims.storage', 'Storage'], ['lims.status', 'Status'], ''])}
+        <tbody>${page.rows.map(({ it, out, state, low }) => {
+          const name = it.name == null ? '' : String(it.name), lot = it.lot == null ? '' : String(it.lot);   // (raw: the sticker's own page escapes them)
+          const named = (k, en) => esc(lbF(k, en, { name }));
           return `<tr${out ? ' style="opacity:.65;"' : ''}>
             <td><strong>${esc(it.name)}</strong>${out && it.retireReason ? `<div style="font-size:11px;color:var(--muted);">${esc(it.retireReason)}</div>` : ''}</td>
             <td>${esc(it.lot)}</td>
             <td>${esc(it.supplier)}</td>
             <td>${fmtDate(dateOf(it.received))}</td>
             <td>${fmtDate(dateOf(it.expiry))}</td>
-            <td>${esc(it.qty)} ${esc(it.unit)} ${lowC}</td>
+            <td>${esc(it.qty)} ${esc(it.unit)} ${low ? chip(low, 'warn') : ''}</td>
             <td>${esc(it.storage)}</td>
-            <td>${statusC}</td>
+            <td>${chip(state.text, state.cls)}</td>
             <td style="white-space:nowrap;">
-              <button class="lims-btn" title="Print sticker" onclick="event.stopPropagation();limsQrPrint('inventory','${escJs(it.id)}','${escJs(safeName)}','Lot ${escJs(safeLot)} · Exp ${escJs(fmtDate(dateOf(it.expiry)))}')">🖨</button>
-              <button class="lims-btn ghost" title="QR Builder" onclick="event.stopPropagation();limsQrBuilder('inventory','${escJs(it.id)}')">⬛</button>
-              ${own?`<button class="lims-btn ghost" title="Edit" onclick="event.stopPropagation();limsGo('inventory-form',{id:${jsId(it.id)}})">✏️</button>
-              ${out ? `<button class="lims-btn ghost" onclick="event.stopPropagation();limsInvUnretire(${jsId(it.id)})">Bring back</button>` : `<button class="lims-btn ghost" title="Remove, or mark used up" onclick="event.stopPropagation();limsDeleteInventory(${jsId(it.id)})">🗑️</button>`}`:''}
+              <button class="lims-btn" title="${named('lims.stickerFor', 'Print a sticker for {name}')}"${act('limsQrPrint', 'inventory', String(it.id), name, 'Lot ' + lot + ' · Exp ' + fmtDate(dateOf(it.expiry)))}>🖨</button>
+              <button class="lims-btn ghost" title="${named('lims.qrBuilderFor', 'QR Builder for {name}')}"${act('limsQrBuilder', 'inventory', String(it.id))}>⬛</button>
+              ${own?`<button class="lims-btn ghost" title="${named('lims.editNamed', 'Edit {name}')}"${go('inventory-form', { id: it.id })}>✏️</button>
+              ${out ? `<button class="lims-btn ghost" aria-label="${named('lims.bringBackNamed', 'Bring back {name}')}"${act('limsInvUnretire', it.id)}>${lbT('lims.bringBack', 'Bring back')}</button>` : `<button class="lims-btn ghost" title="${named('lims.removeOrUsedUp', 'Remove {name}, or mark it used up')}"${act('limsDeleteInventory', it.id)}>🗑️</button>`}`:''}
             </td>
           </tr>`;
-        }).join('') : '<tr><td colspan="9" class="lims-empty">No reagents in inventory yet' + (limsCanAddResult() ? ' — click ➕ Add reagent to register one.' : '.') + '</td></tr>'}</tbody>
+        }).join('') || listNone('inventory', 9, esc(canAdd ? lbF('lims.noReagentsAdd', 'No reagents in inventory yet — click {add} to register one.', { add: '➕ ' + tt('lims.addReagent', 'Add reagent') }) : tt('lims.noReagents', 'No reagents in inventory yet.')))}</tbody>
       </table>
+      ${page.more}
     `;
   }
 
@@ -3927,46 +3962,57 @@
     }
     const openNcs = ncs.filter(n => ncState(n) !== 'closed');
     const lateNcs = openNcs.filter(n => limsDue(n.due).state === 'overdue').length;
+    // H8: one search for both kinds of card (the test's code or name; a control chart's kind of check too), 50 of each at a time.
+    // (The trends' own page count starts again when the search changes, as the charts' does.)
+    const testWords = (id) => { const t = testMap[id]; return t ? [t.code, t.name].join(' ') : String(id); };
+    const chartsFound = listFind('qc', charts, g => [testWords(g.testId), qcTypeWord(g.type), g.type].join(' '));
+    const chartsPage = listPage('qc', chartsFound);
+    const trendTests = tests.filter(t => byTest[t.id] && byTest[t.id].length > 1).sort(recByName);
+    const tq = listOf('qcTrends');
+    if (tq.q !== listQuery('qc')) { tq.q = listQuery('qc'); tq.n = LIST_PAGE; }
+    const trendsFound = listFind('qcTrends', trendTests, t => testWords(t.id));
+    const trendsPage = listPage('qcTrends', trendsFound);
+    const muted = (html) => `<p style="color:var(--muted);font-size:13px;margin:0;">${html}</p>`;
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Quality Control',view:'qc'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">Quality Control</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.qc', 'Quality Control'),view:'qc'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${lbT('lims.qc', 'Quality Control')}</h2>${charts.length || trendTests.length ? listSearch('qc', tt('lims.searchQc', 'Search test or kind of check')) : ''}</div>
 
       <div class="lims-card">
-        <div class="lims-section-title">Control charts (from the QC checks on worksheets)</div>
-        ${charts.length ? `<div class="lims-tests-grid">
-          ${charts.map(g => {
+        <div class="lims-section-title">${lbT('lims.qcChartsTitle', 'Control charts (from the QC checks on worksheets)')}</div>
+        ${chartsFound.length ? `<div class="lims-tests-grid">
+          ${chartsPage.rows.map(g => {
             const t = testMap[g.testId], vals = g.pts.map(p => p.v), s = qcStats(vals), unit = g.pts[0].unit;
-            return `<div class="lims-testcard" onclick="limsGo('qc-chart',{testId:${jsId(g.testId)},qcType:'${escJs(g.type)}'})">
+            return `<div class="lims-testcard"${go('qc-chart', { testId: g.testId, qcType: g.type })}>
               <div style="font-weight:700;">${esc(t ? t.code : g.testId)} · ${esc(t ? t.name : '')}</div>
-              <div style="font-size:12px;margin-top:2px;">${esc(qcTypeWord(g.type))}${g.type === 'spike' ? ' (recovery %)' : g.type === 'duplicate' ? ' (difference %)' : ''}</div>
+              <div style="font-size:12px;margin-top:2px;">${esc(qcTypeWord(g.type))}${g.type === 'spike' ? ' ' + lbT('lims.recoveryPct', '(recovery %)') : g.type === 'duplicate' ? ' ' + lbT('lims.differencePct', '(difference %)') : ''}</div>
               <div style="color:#6b7684;font-size:12px;margin:4px 0;">n=${s.n} · x̄=${s.mean.toFixed(2)}${unit ? ' ' + esc(unit) : ''} · s=${s.sd.toFixed(3)}</div>
               <div class="lims-sparkline">${sparkline(vals, null, null)}</div>
             </div>`;
           }).join('')}
-        </div>` : '<p style="color:var(--muted);font-size:13px;margin:0;">No QC results on worksheets yet. Each check standard, blank, spike or duplicate recorded on a worksheet is drawn here, per test.</p>'}
+        </div>${chartsPage.more}` : charts.length ? listNone('qc', 0, '') : muted(lbT('lims.noQcYet', 'No QC results on worksheets yet. Each check standard, blank, spike or duplicate recorded on a worksheet is drawn here, per test.'))}
       </div>
 
       <div class="lims-card">
-        <div class="lims-section-title">Result trends (customers’ results, not QC)</div>
-        <div class="lims-tests-grid">
-          ${tests.filter(t=>byTest[t.id]&&byTest[t.id].length>1).sort(recByName).map(t=>{
+        <div class="lims-section-title">${lbT('lims.qcTrendsTitle', 'Result trends (customers’ results, not QC)')}</div>
+        ${trendsFound.length ? `<div class="lims-tests-grid">
+          ${trendsPage.rows.map(t=>{
             const vals = byTest[t.id].slice().sort((a, b) => String(a.entered || '').localeCompare(String(b.entered || ''))).map(r => Number(r.value)), s = qcStats(vals);
-            return `<div class="lims-testcard" onclick="limsGo('qc-chart',{testId:${jsId(t.id)},trend:1})">
+            return `<div class="lims-testcard"${go('qc-chart', { testId: t.id, trend: 1 })}>
               <div style="font-weight:700;">${esc(t.code)} · ${esc(t.name)}</div>
               <div style="color:#6b7684;font-size:12px;margin:4px 0;">n=${s.n} · x̄=${s.mean.toFixed(2)}</div>
               <div class="lims-sparkline">${sparkline(vals, limNum(t.specMin), limNum(t.specMax))}</div>
             </div>`;
-          }).join('') || '<p style="color:var(--muted);font-size:13px;margin:0;">Not enough results yet.</p>'}
-        </div>
+          }).join('')}
+        </div>${trendsPage.more}` : trendTests.length ? listNone('qcTrends', 0, '') : `<div class="lims-tests-grid">${muted(lbT('lims.notEnoughResults', 'Not enough results yet.'))}</div>`}
       </div>
 
       <div class="lims-card">
-        <div class="lims-section-title">Nonconformances</div>
+        <div class="lims-section-title">${lbT('lims.ncs', 'Nonconformances')}</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <span>${openNcs.length} open${lateNcs ? ' · ' + chip(lateNcs + ' overdue', 'fail') : ''} · ${ncs.length - openNcs.length} closed</span>
+          <span>${esc(lbF('lims.nOpen', '{n} open', { n: openNcs.length }))}${lateNcs ? ' · ' + chip(lbF('lims.nOverdue', '{n} overdue', { n: lateNcs }), 'fail') : ''} · ${esc(lbF('lims.nClosed', '{n} closed', { n: ncs.length - openNcs.length }))}</span>
           <div style="flex:1"></div>
-          <button class="lims-btn" onclick="limsGo('ncs',{})">Open the register</button>
-          ${limsCanAddResult() ? `<button class="lims-btn primary" onclick="limsNcNew({})">Raise a nonconformance</button>` : ''}
+          <button class="lims-btn"${go('ncs')}>${lbT('lims.openRegister', 'Open the register')}</button>
+          ${limsCanAddResult() ? `<button class="lims-btn primary"${act('limsNcNew', {})}>${lbT('lims.raiseNc', 'Raise a nonconformance')}</button>` : ''}
         </div>
       </div>
     `;
@@ -4025,27 +4071,35 @@
       if (sd > 0 && Math.abs(v-mean) > 3*sd) violations.push({i, v, rule:'1-3s (one point beyond 3s)'});
       if (sd > 0 && i>=1 && (v-mean)*(vals[i-1]-mean)>0 && Math.abs(v-mean) > 2*sd && Math.abs(vals[i-1]-mean) > 2*sd) violations.push({i, v, rule:'2-2s (two in a row beyond 2s, same side)'});
     });
+    // The checks, newest first, 50 at a time; found by worksheet, date or result (H8: a chart's own list)
+    const qcWord = (st) => st === 'pass' ? tt('lims.qcPass', 'pass') : st === 'fail' ? tt('lims.qcFail', 'fail') : st === 'pending' || !st ? tt('lims.qcPending', 'pending') : st;
+    const checks = pts.map((p, i) => ({ p, i })).reverse(), checksKey = 'qcChecks-' + t.id + '-' + type;
+    const checksFound = listFind(checksKey, checks, ({ p }) => [p.ws.code, fmtDate(p.at), p.q.expected, p.q.actual, p.v.toFixed(p.unit === '%' ? 1 : 3), qcWord(p.q.status), p.q.status].join(' '));
+    const checksPage = listPage(checksKey, checksFound);
+    const tn = (t.code == null ? '' : String(t.code)) + ' · ' + (t.name == null ? '' : String(t.name));
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Quality Control',view:'qc'},{label:(t.code||t.name)+' · '+qcTypeWord(type),view:'qc-chart',params:{testId:t.id,qcType:type}}])}
-      <div class="lims-toolbar"><h2 class="lims-title">Control chart — ${esc(t.code)} · ${esc(t.name)}</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.qc', 'Quality Control'),view:'qc'},{label:(t.code||t.name)+' · '+qcTypeWord(type),view:'qc-chart',params:{testId:t.id,qcType:type}}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${esc(lbF('lims.controlChartOf', 'Control chart — {test}', { test: tn }))}</h2></div>
       <div class="lims-card">
         <div style="font-size:13px;margin-bottom:8px;">${esc(what)}${unit ? ' (' + esc(unit) + ')' : t.unit ? ' (' + esc(t.unit) + ')' : ''}, from the QC checks on the worksheets. The mean and limits are worked out from these checks.</div>
-        ${vals.length ? `<div class="lims-chart-wrap">${qcChartSvg(vals, zones, (v) => sd > 0 && Math.abs(v-mean) > 2*sd)}</div>` : '<div class="lims-empty">No QC results of this type for this test yet</div>'}
+        ${vals.length ? `<div class="lims-chart-wrap">${qcChartSvg(vals, zones, (v) => sd > 0 && Math.abs(v-mean) > 2*sd)}</div>` : `<div class="lims-empty">${lbT('lims.noQcOfType', 'No QC results of this type for this test yet')}</div>`}
         <div class="lims-fieldgrid">
           <div class="lims-field"><label>n</label><div>${vals.length}</div></div>
-          <div class="lims-field"><label>Mean (x̄)</label><div>${mean.toFixed(3)} ${esc(unit || t.unit || '')}</div></div>
-          <div class="lims-field"><label>Std dev (s)</label><div>${sd.toFixed(4)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.meanX', 'Mean (x̄)')}</label><div>${mean.toFixed(3)} ${esc(unit || t.unit || '')}</div></div>
+          <div class="lims-field"><label>${lbT('lims.sdS', 'Std dev (s)')}</label><div>${sd.toFixed(4)}</div></div>
           <div class="lims-field"><label>CV</label><div>${mean ? ((sd/mean)*100).toFixed(2) + '%' : '—'}</div></div>
         </div>
-        <div class="lims-section-title" style="margin-top:14px;">Westgard rule violations</div>
-        ${vals.length < 2 ? '<div style="color:var(--muted);">Too few points to judge.</div>' : violations.length?`<ul>${violations.map(v=>`<li>Point #${v.i+1} (${v.v.toFixed(3)}, ${esc(pts[v.i].ws.code || '')}): <strong>${esc(v.rule)}</strong></li>`).join('')}</ul>`:'<div style="color:#2a9d3f;">✅ No Westgard violations detected</div>'}
+        <div class="lims-section-title" style="margin-top:14px;">${lbT('lims.westgard', 'Westgard rule violations')}</div>
+        ${vals.length < 2 ? `<div style="color:var(--muted);">${lbT('lims.tooFewPoints', 'Too few points to judge.')}</div>` : violations.length?`<ul>${violations.map(v=>`<li>Point #${v.i+1} (${v.v.toFixed(3)}, ${esc(pts[v.i].ws.code || '')}): <strong>${esc(v.rule)}</strong></li>`).join('')}</ul>`:`<div style="color:#2a9d3f;">✅ ${lbT('lims.noWestgard', 'No Westgard violations detected')}</div>`}
       </div>
       ${pts.length ? `<div class="lims-card">
-        <div class="lims-section-title">The checks</div>
+        <div class="lims-section-title">${lbT('lims.theChecks', 'The checks')}${listQuery(checksKey) ? ` <span class="lims-count">${esc(lbCount(checksKey, checksFound.length, checks.length))}</span>` : ''}</div>
+        <div class="lims-toolbar">${listSearch(checksKey, tt('lims.searchQcChecks', 'Search worksheet, date or result'))}</div>
         <table class="lims-table compact">
-          <thead><tr><th>#</th><th>Worksheet</th><th>Date</th><th>Expected</th><th>Found</th><th>${type === 'spike' ? 'Recovery' : type === 'duplicate' ? 'Difference' : 'Value'}</th><th>Judged</th></tr></thead>
-          <tbody>${pts.map((p, i) => `<tr onclick="limsGo('worksheet',{id:${jsId(p.ws.id)}})"><td>${i + 1}</td><td><strong>${esc(p.ws.code || '—')}</strong></td><td>${fmtDate(p.at)}</td><td>${esc(p.q.expected || '')}</td><td>${esc(p.q.actual)}</td><td>${esc(p.v.toFixed(p.unit === '%' ? 1 : 3))}${p.unit ? ' ' + esc(p.unit) : ''}</td><td>${chip(p.q.status || 'pending', p.q.status === 'pass' ? 'ok' : p.q.status === 'fail' ? 'fail' : 'warn')}</td></tr>`).reverse().join('')}</tbody>
+          <thead><tr><th>#</th><th>${lbT('lims.worksheet', 'Worksheet')}</th><th>${lbT('lims.date', 'Date')}</th><th>${lbT('lims.expected', 'Expected')}</th><th>${lbT('lims.found', 'Found')}</th><th>${type === 'spike' ? lbT('lims.recovery', 'Recovery') : type === 'duplicate' ? lbT('lims.difference', 'Difference') : lbT('lims.value', 'Value')}</th><th>${lbT('lims.judged', 'Judged')}</th></tr></thead>
+          <tbody>${checksPage.rows.map(({ p, i }) => `<tr${go('worksheet', { id: p.ws.id })}><td>${i + 1}</td><td><strong>${esc(p.ws.code || '—')}</strong></td><td>${fmtDate(p.at)}</td><td>${esc(p.q.expected || '')}</td><td>${esc(p.q.actual)}</td><td>${esc(p.v.toFixed(p.unit === '%' ? 1 : 3))}${p.unit ? ' ' + esc(p.unit) : ''}</td><td>${chip(qcWord(p.q.status), p.q.status === 'pass' ? 'ok' : p.q.status === 'fail' ? 'fail' : 'warn')}</td></tr>`).join('') || listNone(checksKey, 7, '')}</tbody>
         </table>
+        ${checksPage.more}
       </div>` : ''}
     `;
   }
@@ -4061,18 +4115,19 @@
     const lines = [{ v: mean, c: '#3AAEDB', l: 'Mean', solid: true }];
     if (lo != null) lines.push({ v: lo, c: '#e53935', l: 'Limit (min)' });
     if (hi != null) lines.push({ v: hi, c: '#e53935', l: 'Limit (max)' });
+    const tn = (t.code == null ? '' : String(t.code)) + ' · ' + (t.name == null ? '' : String(t.name));
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Quality Control',view:'qc'},{label:(t.code||t.name)+' · result trend',view:'qc-chart',params:{testId:t.id,trend:1}}])}
-      <div class="lims-toolbar"><h2 class="lims-title">Result trend — ${esc(t.code)} · ${esc(t.name)}</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.qc', 'Quality Control'),view:'qc'},{label:(t.code||t.name)+' · '+tt('lims.resultTrendLc', 'result trend'),view:'qc-chart',params:{testId:t.id,trend:1}}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${esc(lbF('lims.resultTrendOf', 'Result trend — {test}', { test: tn }))}</h2></div>
       <div class="lims-card">
         <div style="font-size:13px;margin-bottom:8px;">Customers’ results, in the order they were entered. This is not QC: for the method’s control charts, see the QC checks on the worksheets.</div>
-        ${vals.length ? `<div class="lims-chart-wrap">${qcChartSvg(vals, lines, (v) => (lo != null && v < lo) || (hi != null && v > hi))}</div>` : '<div class="lims-empty">No results for this test yet</div>'}
+        ${vals.length ? `<div class="lims-chart-wrap">${qcChartSvg(vals, lines, (v) => (lo != null && v < lo) || (hi != null && v > hi))}</div>` : `<div class="lims-empty">${lbT('lims.noResultsForTest', 'No results for this test yet')}</div>`}
         <div class="lims-fieldgrid">
           <div class="lims-field"><label>n</label><div>${vals.length}</div></div>
-          <div class="lims-field"><label>Mean (x̄)</label><div>${mean.toFixed(3)} ${esc(t.unit)}</div></div>
-          <div class="lims-field"><label>Std dev (s)</label><div>${sd.toFixed(4)}</div></div>
-          <div class="lims-field"><label>Spec min</label><div>${lo!=null?esc(lo):'—'}</div></div>
-          <div class="lims-field"><label>Spec max</label><div>${hi!=null?esc(hi):'—'}</div></div>
+          <div class="lims-field"><label>${lbT('lims.meanX', 'Mean (x̄)')}</label><div>${mean.toFixed(3)} ${esc(t.unit)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.sdS', 'Std dev (s)')}</label><div>${sd.toFixed(4)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.specMin', 'Spec min')}</label><div>${lo!=null?esc(lo):'—'}</div></div>
+          <div class="lims-field"><label>${lbT('lims.specMax', 'Spec max')}</label><div>${hi!=null?esc(hi):'—'}</div></div>
         </div>
         ${under?`<p style="color:var(--muted);font-size:12px;">${under} "&lt;" result${under===1?' is':'s are'} drawn at the reporting limit.</p>`:''}
         ${over?`<p style="color:var(--muted);font-size:12px;">${over} "&gt;" result${over===1?' is':'s are'} drawn at the most the method can count.</p>`:''}
@@ -4083,17 +4138,18 @@
   /* ---------- NONCONFORMANCES (E9) ---------- */
   // The register of nonconformances and their corrective action (the ncs store, lims_ncs). Anyone who may add records raises one,
   // filled in at once (the server lets an operator add one, not change it); changes after that, closing included, are an owner's.
-  const NC_SOURCES = [['qc','Failed QC check'],['rejection','Rejected result'],['calibration','Failed calibration'],['complaint','Complaint'],['other','Other']];
-  const NC_SEVERITY = [['minor','Minor'],['major','Major'],['critical','Critical']];
-  const NC_STATUS = [['open','Open'],['action','Action under way'],['closed','Closed']];
-  const ncWord = (list, v) => { const x = list.find(p => p[0] === v); return x ? x[1] : String(v || '—'); };
+  // [value kept on the record, the English word, its translation's key] (the words are the screen's: what is saved is the value)
+  const NC_SOURCES = [['qc','Failed QC check','lims.ncSrcQc'],['rejection','Rejected result','lims.ncSrcRejection'],['calibration','Failed calibration','lims.ncSrcCalibration'],['complaint','Complaint','lims.ncSrcComplaint'],['other','Other','lims.other']];
+  const NC_SEVERITY = [['minor','Minor','lims.sevMinor'],['major','Major','lims.sevMajor'],['critical','Critical','lims.sevCritical']];
+  const NC_STATUS = [['open','Open','lims.open'],['action','Action under way','lims.ncAction'],['closed','Closed','lims.closed']];
+  const ncWord = (list, v) => { const x = list.find(p => p[0] === v); return x ? tt(x[2], x[1]) : String(v || '—'); };
   const ncState = (n) => n && n.status === 'closed' ? 'closed' : n && n.status === 'action' ? 'action' : 'open';
   const ncRaised = (n) => String((n && (n.raisedAt || n.raised)) || '');
   const ncTitle = (n) => String((n && (n.title || n.ref || n.type)) || 'Nonconformance');
   const ncStatusChip = (n) => chip(ncWord(NC_STATUS, ncState(n)), ncState(n) === 'closed' ? 'ok' : ncState(n) === 'action' ? 'in-progress' : 'warn');
   const ncSevChip = (n) => n && n.severity ? chip(ncWord(NC_SEVERITY, n.severity), n.severity === 'critical' || n.severity === 'major' ? 'fail' : n.severity === 'moderate' ? 'warn' : 'neutral') : '';
   // An open one's due date: overdue marked; none set is a warning (F5)
-  const ncDueChip = (n) => ncState(n) === 'closed' ? '' : recDueChip(n.due, 7, { missing: 'No due date', ok: 'Due ' + fmtDate(n.due) });
+  const ncDueChip = (n) => ncState(n) === 'closed' ? '' : lbDue(n.due, 7, { missing: tt('lims.noDueDate', 'No due date'), ok: lbF('lims.dueOn', 'Due {date}', { date: fmtDate(n.due) }) });
   // The next number this year: NC-2026-001, -002, …
   async function ncNextNo() {
     const pre = 'NC-' + new Date().getFullYear() + '-';
@@ -4110,20 +4166,24 @@
     const list = all.filter(n => !filter || ncState(n) === filter).sort((a, b) => (ORDER[ncState(a)] - ORDER[ncState(b)])
       || dueKey(a).localeCompare(dueKey(b)) || String(b.closedAt || '').localeCompare(String(a.closedAt || '')) || ncRaised(b).localeCompare(ncRaised(a)));
     const count = (s) => all.filter(n => ncState(n) === s).length;
-    const tab = (s, label, n) => `<button class="lims-btn ${filter === s ? 'primary' : 'ghost'}" onclick="limsGo('ncs',{status:'${s}'})">${esc(label)} (${n})</button>`;
+    const tab = (s, label, n) => `<button class="lims-btn ${filter === s ? 'primary' : 'ghost'}" aria-pressed="${filter === s}"${go('ncs', { status: s })}>${esc(label)} (${n})</button>`;
+    // H8: the number, what happened, the source, severity or status as the list says them, or who follows it up; 50 at a time
+    const found = listFind('ncs', list, n => [n.no, ncTitle(n), n.source ? ncWord(NC_SOURCES, n.source) : n.type, n.severity ? ncWord(NC_SEVERITY, n.severity) : '', ncWord(NC_STATUS, ncState(n)), userMap[n.owner]].join(' '));
+    const page = listPage('ncs', found);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Nonconformances',view:'ncs'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.ncs', 'Nonconformances'),view:'ncs'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Nonconformances <span class="lims-count">${count('open') + count('action')} open</span></h2>
+        <h2 class="lims-title">${lbT('lims.ncs', 'Nonconformances')} <span class="lims-count">${esc(lbCount('ncs', found.length, list.length, lbF('lims.nOpen', '{n} open', { n: count('open') + count('action') })))}</span></h2>
+        ${listSearch('ncs', tt('lims.searchNcs', 'Search number, what happened, source or status'))}
         <div style="flex:1"></div>
-        ${limsCanAddResult() ? `<button class="lims-btn primary" onclick="limsNcNew({})">Raise a nonconformance</button>` : ''}
+        ${limsCanAddResult() ? `<button class="lims-btn primary"${act('limsNcNew', {})}>${lbT('lims.raiseNc', 'Raise a nonconformance')}</button>` : ''}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-        ${tab('', 'All', all.length)}${tab('open', 'Open', count('open'))}${tab('action', 'Action under way', count('action'))}${tab('closed', 'Closed', count('closed'))}
+        ${tab('', tt('lims.all', 'All'), all.length)}${tab('open', ncWord(NC_STATUS, 'open'), count('open'))}${tab('action', ncWord(NC_STATUS, 'action'), count('action'))}${tab('closed', ncWord(NC_STATUS, 'closed'), count('closed'))}
       </div>
       <table class="lims-table">
-        <thead><tr><th>Number</th><th>Raised</th><th>What happened</th><th>Source</th><th>Severity</th><th>Who follows it up</th><th>Due</th><th>Status</th></tr></thead>
-        <tbody>${list.map(n => `<tr onclick="limsGo('nc',{id:${jsId(n.id)}})">
+        ${lbHead([['lims.number', 'Number'], ['lims.raised', 'Raised'], ['lims.whatHappened', 'What happened'], ['lims.source', 'Source'], ['lims.severity', 'Severity'], ['lims.whoFollowsUp', 'Who follows it up'], ['lims.due', 'Due'], ['lims.status', 'Status']])}
+        <tbody>${page.rows.map(n => `<tr${go('nc', { id: n.id })}>
           <td><strong>${esc(n.no || '—')}</strong></td>
           <td>${fmtDate(ncRaised(n))}</td>
           <td>${esc(ncTitle(n))}</td>
@@ -4132,8 +4192,9 @@
           <td>${esc(userMap[n.owner] || '—')}</td>
           <td>${ncState(n) === 'closed' ? '—' : (n.due ? fmtDate(n.due) + ' ' : '') + ncDueChip(n)}</td>
           <td>${ncStatusChip(n)}</td>
-        </tr>`).join('') || `<tr><td colspan="8" class="lims-empty">${filter ? 'None' : 'No nonconformances raised'}</td></tr>`}</tbody>
+        </tr>`).join('') || listNone('ncs', 8, filter ? lbT('lims.none', 'None') : lbT('lims.noNcs', 'No nonconformances raised'))}</tbody>
       </table>
+      ${page.more}
     `;
   }
 
@@ -4146,33 +4207,34 @@
     const i = n.instrumentId != null ? await DB.get('instruments', n.instrumentId) : null;
     const t = n.testId != null ? await DB.get('tests', n.testId) : null;
     const owner = limsCanSignOff(), closed = ncState(n) === 'closed';
-    const link = (label, view, id, text) => `<div class="lims-field"><label>${label}</label><div><a href="#" onclick="event.preventDefault();limsGo('${view}',{id:${jsId(id)}})">${esc(text)}</a></div></div>`;
+    const link = (label, view, id, text) => `<div class="lims-field"><label>${label}</label><div><a href="#"${go(view, { id: id })}>${esc(text)}</a></div></div>`;
     const field = (label, v, wide) => `<div class="lims-field${wide ? ' lims-field-wide' : ''}"><label>${label}</label><div style="white-space:pre-wrap;">${v ? esc(v) : '—'}</div></div>`;
+    const by = (when, who) => who ? lbF('lims.whenBy', '{when} by {name}', { when: when, name: who }) : when;
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Nonconformances',view:'ncs'},{label:n.no||'Nonconformance',view:'nc',params:{id:n.id}}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.ncs', 'Nonconformances'),view:'ncs'},{label:n.no||'Nonconformance',view:'nc',params:{id:n.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(n.no ? n.no + ' · ' : '')}${esc(ncTitle(n))}</h2>
         ${ncStatusChip(n)} ${ncSevChip(n)} ${ncDueChip(n)}
         <div style="flex:1"></div>
-        ${owner ? `<button class="lims-btn ghost" onclick="limsGo('nc-form',{id:${jsId(n.id)}})">✏️ Edit</button>${closed ? '' : `<button class="lims-btn primary" onclick="limsGo('nc-form',{id:${jsId(n.id)},close:1})">Close it</button>`}` : ''}
+        ${owner ? `<button class="lims-btn ghost"${go('nc-form', { id: n.id })}>✏️ ${lbT('lims.edit', 'Edit')}</button>${closed ? '' : `<button class="lims-btn primary"${go('nc-form', { id: n.id, close: 1 })}>${lbT('lims.closeIt', 'Close it')}</button>`}` : ''}
       </div>
-      ${!owner && !closed ? '<div class="lims-card" style="font-size:13px;color:var(--muted);">An owner follows it up and closes it.</div>' : ''}
+      ${!owner && !closed ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">${lbT('lims.ncOwnerNote', 'An owner follows it up and closes it.')}</div>` : ''}
       <div class="lims-card">
         <div class="lims-fieldgrid">
-          ${field('Raised', fmtDT(ncRaised(n)) + (userMap[n.raisedBy] ? ' by ' + userMap[n.raisedBy] : ''))}
-          ${field('Source', n.source ? ncWord(NC_SOURCES, n.source) : n.type)}
-          ${field('Who follows it up', userMap[n.owner])}
-          ${field('Due', n.due ? fmtDate(n.due) : '')}
-          ${s ? link('Sample', 'sample', s.id, s.barcode || s.no || 'Sample') : ''}
-          ${w ? link('Worksheet', 'worksheet', w.id, w.code || 'Worksheet') : ''}
-          ${i ? link('Instrument', 'instrument', i.id, i.name || 'Instrument') : ''}
-          ${t ? link('Test', 'test', t.id, (t.code ? t.code + ' · ' : '') + (t.name || '')) : ''}
-          ${field('What happened', n.detail || (n.ref && n.ref !== ncTitle(n) ? n.ref : ''), true)}
-          ${field('Immediate action', n.immediateAction, true)}
-          ${field('Cause', n.cause, true)}
-          ${field('Corrective action', n.correctiveAction, true)}
-          ${field('Check that it worked', n.effective, true)}
-          ${closed ? field('Closed', fmtDT(n.closedAt) + (userMap[n.closedBy] ? ' by ' + userMap[n.closedBy] : '')) : ''}
+          ${field(lbT('lims.raised', 'Raised'), by(fmtDT(ncRaised(n)), userMap[n.raisedBy]))}
+          ${field(lbT('lims.source', 'Source'), n.source ? ncWord(NC_SOURCES, n.source) : n.type)}
+          ${field(lbT('lims.whoFollowsUp', 'Who follows it up'), userMap[n.owner])}
+          ${field(lbT('lims.due', 'Due'), n.due ? fmtDate(n.due) : '')}
+          ${s ? link(lbT('lims.sample', 'Sample'), 'sample', s.id, s.barcode || s.no || 'Sample') : ''}
+          ${w ? link(lbT('lims.worksheet', 'Worksheet'), 'worksheet', w.id, w.code || 'Worksheet') : ''}
+          ${i ? link(lbT('lims.instrument', 'Instrument'), 'instrument', i.id, i.name || 'Instrument') : ''}
+          ${t ? link(lbT('lims.test', 'Test'), 'test', t.id, (t.code ? t.code + ' · ' : '') + (t.name || '')) : ''}
+          ${field(lbT('lims.whatHappened', 'What happened'), n.detail || (n.ref && n.ref !== ncTitle(n) ? n.ref : ''), true)}
+          ${field(lbT('lims.immediateAction', 'Immediate action'), n.immediateAction, true)}
+          ${field(lbT('lims.cause', 'Cause'), n.cause, true)}
+          ${field(lbT('lims.correctiveAction', 'Corrective action'), n.correctiveAction, true)}
+          ${field(lbT('lims.checkItWorked', 'Check that it worked'), n.effective, true)}
+          ${closed ? field(lbT('lims.closed', 'Closed'), by(fmtDT(n.closedAt), userMap[n.closedBy])) : ''}
         </div>
       </div>
     `;
@@ -4192,35 +4254,35 @@
     const users = (await DB.all('users')).filter(u => u.active !== false || (old && String(u.id) === String(old.owner))).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     const s = p.sampleId != null ? await DB.get('samples', p.sampleId) : null, w = p.worksheetId != null ? await DB.get('worksheets', p.worksheetId) : null;
     const i = p.instrumentId != null ? await DB.get('instruments', p.instrumentId) : null, t = p.testId != null ? await DB.get('tests', p.testId) : null;
-    const links = [s ? 'Sample ' + (s.barcode || s.no || '') : '', w ? 'Worksheet ' + (w.code || '') : '', i ? 'Instrument ' + (i.name || '') : '', t ? 'Test ' + (t.code || t.name || '') : ''].filter(Boolean);
+    const links = [s ? tt('lims.sample', 'Sample') + ' ' + (s.barcode || s.no || '') : '', w ? tt('lims.worksheet', 'Worksheet') + ' ' + (w.code || '') : '', i ? tt('lims.instrument', 'Instrument') + ' ' + (i.name || '') : '', t ? tt('lims.test', 'Test') + ' ' + (t.code || t.name || '') : ''].filter(Boolean);
     const closing = !!old && !!S.params.close, status = closing ? 'closed' : ncState(old);
-    const sel = (id2, list, v) => `<select id="${id2}" class="lims-search">${list.map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select>`;
+    const sel = (id2, list, v) => `<select id="${id2}" class="lims-search">${list.map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${esc(tt(x[2], x[1]))}</option>`).join('')}</select>`;
     const area = (id2, v, ph) => `<textarea id="${id2}" class="lims-search" rows="3" placeholder="${esc(ph)}">${esc(v || '')}</textarea>`;
     root.innerHTML = `
       ${crumbs}
-      <div class="lims-toolbar"><h2 class="lims-title">${old ? (closing ? 'Close ' : 'Edit ') + esc(old.no || 'nonconformance') : 'Raise a nonconformance'}</h2></div>
-      ${!old ? '<div class="lims-card" style="font-size:13px;color:var(--muted);">Fill in what you know now: once it is raised, only an owner can change it.</div>' : ''}
-      ${closing ? '<div class="lims-card" style="font-size:13px;">To close it, record the corrective action and the check that it worked.</div>' : ''}
+      <div class="lims-toolbar"><h2 class="lims-title">${old ? esc(closing ? lbF('lims.closeNamed', 'Close {name}', { name: old.no || 'nonconformance' }) : lbF('lims.editNamed', 'Edit {name}', { name: old.no || 'nonconformance' })) : lbT('lims.raiseNc', 'Raise a nonconformance')}</h2></div>
+      ${!old ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">${lbT('lims.ncNewNote', 'Fill in what you know now: once it is raised, only an owner can change it.')}</div>` : ''}
+      ${closing ? `<div class="lims-card" style="font-size:13px;">${lbT('lims.ncCloseNote', 'To close it, record the corrective action and the check that it worked.')}</div>` : ''}
       <div class="lims-card">
         <div class="lims-fieldgrid">
-          <div class="lims-field lims-field-wide"><label>What went wrong, in a few words *</label><input id="ncf_title" class="lims-search" value="${esc(p.title || (old ? ncTitle(old) : ''))}" placeholder="e.g. CRM out of range on WS-…"></div>
-          <div class="lims-field"><label>Source</label>${sel('ncf_source', NC_SOURCES, p.source || 'other')}</div>
-          <div class="lims-field"><label>Severity</label>${sel('ncf_severity', NC_SEVERITY, NC_SEVERITY.some(x => x[0] === p.severity) ? p.severity : 'minor')}</div>
-          ${links.length ? `<div class="lims-field lims-field-wide"><label>About</label><div>${links.map(x => chip(x, 'neutral')).join(' ')}</div></div>` : ''}
-          <div class="lims-field lims-field-wide"><label>What happened *</label>${area('ncf_detail', p.detail || (old && !old.detail ? old.ref : ''), 'What was found, where and when')}</div>
-          <div class="lims-field lims-field-wide"><label>Immediate action</label>${area('ncf_immediate', p.immediateAction, 'What was done at once (results held back, instrument taken out of use, …)')}</div>
-          <div class="lims-field lims-field-wide"><label>Cause</label>${area('ncf_cause', p.cause, 'Why it happened, once known')}</div>
-          <div class="lims-field lims-field-wide"><label>Corrective action</label>${area('ncf_corrective', p.correctiveAction, 'What is done so it doesn’t happen again')}</div>
-          <div class="lims-field"><label>Who follows it up</label><select id="ncf_owner" class="lims-search"><option value="">— not chosen —</option>${users.map(u => `<option value="${esc(u.id)}"${p.owner != null && String(p.owner) === String(u.id) ? ' selected' : ''}>${esc(u.name || u.id)}</option>`).join('')}</select></div>
-          <div class="lims-field"><label>Due</label><input id="ncf_due" type="date" class="lims-search" value="${esc(String(dateOf(p.due) || '').slice(0, 10))}"></div>
-          ${old ? `<div class="lims-field"><label>Status</label>${sel('ncf_status', NC_STATUS, status)}</div>
-          <div class="lims-field lims-field-wide"><label>Check that it worked${closing ? ' *' : ''}</label>${area('ncf_effective', old.effective, 'How it was checked that the action worked, and when')}</div>` : ''}
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.ncWhatWrong', 'What went wrong, in a few words')} *</label><input id="ncf_title" class="lims-search" value="${esc(p.title || (old ? ncTitle(old) : ''))}" placeholder="e.g. CRM out of range on WS-…"></div>
+          <div class="lims-field"><label>${lbT('lims.source', 'Source')}</label>${sel('ncf_source', NC_SOURCES, p.source || 'other')}</div>
+          <div class="lims-field"><label>${lbT('lims.severity', 'Severity')}</label>${sel('ncf_severity', NC_SEVERITY, NC_SEVERITY.some(x => x[0] === p.severity) ? p.severity : 'minor')}</div>
+          ${links.length ? `<div class="lims-field lims-field-wide"><label>${lbT('lims.about', 'About')}</label><div>${links.map(x => chip(x, 'neutral')).join(' ')}</div></div>` : ''}
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.whatHappened', 'What happened')} *</label>${area('ncf_detail', p.detail || (old && !old.detail ? old.ref : ''), 'What was found, where and when')}</div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.immediateAction', 'Immediate action')}</label>${area('ncf_immediate', p.immediateAction, 'What was done at once (results held back, instrument taken out of use, …)')}</div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.cause', 'Cause')}</label>${area('ncf_cause', p.cause, 'Why it happened, once known')}</div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.correctiveAction', 'Corrective action')}</label>${area('ncf_corrective', p.correctiveAction, 'What is done so it doesn’t happen again')}</div>
+          <div class="lims-field"><label>${lbT('lims.whoFollowsUp', 'Who follows it up')}</label><select id="ncf_owner" class="lims-search"><option value="">${lbT('lims.notChosen', '— not chosen —')}</option>${users.map(u => `<option value="${esc(u.id)}"${p.owner != null && String(p.owner) === String(u.id) ? ' selected' : ''}>${esc(u.name || u.id)}</option>`).join('')}</select></div>
+          <div class="lims-field"><label>${lbT('lims.due', 'Due')}</label><input id="ncf_due" type="date" class="lims-search" value="${esc(String(dateOf(p.due) || '').slice(0, 10))}"></div>
+          ${old ? `<div class="lims-field"><label>${lbT('lims.status', 'Status')}</label>${sel('ncf_status', NC_STATUS, status)}</div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.checkItWorked', 'Check that it worked')}${closing ? ' *' : ''}</label>${area('ncf_effective', old.effective, 'How it was checked that the action worked, and when')}</div>` : ''}
         </div>
       </div>
       <div class="lims-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveNc(${old ? jsId(old.id) : 'null'})">💾 ${old ? (closing ? 'Close it' : 'Save') : 'Raise it'}</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveNc', old ? old.id : null)}>💾 ${old ? (closing ? lbT('lims.closeIt', 'Close it') : lbT('lims.save', 'Save')) : lbT('lims.raiseIt', 'Raise it')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
@@ -4304,6 +4366,10 @@
     return out;
   }
   const NAMES_ONLY_NOTE = 'Full Personnel records are for owners. You see your own record and the team’s names.';
+  const lbActive = (u) => chip(u.active ? tt('lims.active', 'Active') : tt('lims.inactive', 'Inactive'), u.active ? 'ok' : 'neutral');
+  // A competency's status in the screen's words (the select's, and the chip on the person's page)
+  const LB_COMP = { none: ['lims.compNone', 'Not authorised'], training: ['lims.inTraining', 'In training'], witnessed: ['lims.compWitnessed', 'Witnessed'], authorised: ['lims.compAuthorised', 'Authorised'] };
+  const lbComp = (st) => LB_COMP[st] ? tt(LB_COMP[st][0], LB_COMP[st][1]) : String(st || '—');
   async function renderPersonnel(root) {
     const users = await DB.all('users');
     const cms = await DB.all('competencies');
@@ -4312,35 +4378,40 @@
     const own = limsCanSignOff(), namesOnly = users.some(u => u._namesOnly);
     const sorted = users.slice().sort((a, b) => ((!a.active) - (!b.active)) || String(a.name || '').localeCompare(String(b.name || '')));
     const code = (id) => testMap[id] ? (testMap[id].code || testMap[id].name) : '?';
+    // H8: the name, role or e-mail; 50 at a time
+    const found = listFind('personnel', sorted, u => u._namesOnly ? String(u.name || '') : [u.name, u.role, u.email].join(' '));
+    const page = listPage('personnel', found);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Personnel',view:'personnel'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.personnel', 'Personnel'),view:'personnel'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Personnel & Competency <span class="lims-count">${users.length}</span></h2>
-        ${own?`<button class="lims-btn primary" onclick="limsGo('person-form',{})">➕ Add operator</button>`:''}
+        <h2 class="lims-title">${lbT('lims.personnelCompetency', 'Personnel & Competency')} <span class="lims-count">${esc(lbCount('personnel', found.length, users.length))}</span></h2>
+        ${listSearch('personnel', tt('lims.searchPersonnel', 'Search name, role or e-mail'))}
+        ${own?`<button class="lims-btn primary"${go('person-form')}>➕ ${lbT('lims.addOperator', 'Add operator')}</button>`:''}
       </div>
-      ${namesOnly ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">${esc(NAMES_ONLY_NOTE)}</div>` : ''}
+      ${namesOnly ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">${lbT('lims.namesOnlyNote', NAMES_ONLY_NOTE)}</div>` : ''}
       <table class="lims-table">
-        <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Authorised tests</th><th>In training</th><th>Status</th><th></th></tr></thead>
-        <tbody>${sorted.length ? sorted.map(u => {
-          if (u._namesOnly) return `<tr><td><strong>${esc(u.name)}</strong></td><td colspan="4" style="color:var(--muted);">—</td><td>${chip(u.active?'active':'inactive', u.active?'ok':'neutral')}</td><td></td></tr>`;
-          const go = `onclick="limsGo('person',{id:${jsId(u.id)}})"`;
+        ${lbHead([['lims.name', 'Name'], ['lims.role', 'Role'], ['lims.email', 'Email'], ['lims.authorisedTests', 'Authorised tests'], ['lims.inTraining', 'In training'], ['lims.status', 'Status'], ''])}
+        <tbody>${page.rows.map(u => {
+          if (u._namesOnly) return `<tr><td><strong>${esc(u.name)}</strong></td><td colspan="4" style="color:var(--muted);">—</td><td>${lbActive(u)}</td><td></td></tr>`;
           const rows = recCompRows(cms, u.id);
           const auth = rows.filter(c => c.state === 'authorised' || c.state === 'lapsed');
           const train = rows.filter(c => c.state === 'training' || c.state === 'witnessed');
-          return `<tr>
-            <td ${go}><strong>${esc(u.name)}</strong></td>
-            <td ${go}>${chip(u.role,'neutral')}</td>
-            <td ${go}>${esc(u.email)}</td>
-            <td ${go}>${auth.length?auth.map(c=>c.state === 'lapsed' ? `<span title="Review overdue: lapsed">${chip(code(c.testId) + ' lapsed','fail')}</span>` : chip(code(c.testId),'ok')).join(' '):'—'}</td>
-            <td ${go}>${train.length?train.map(c=>chip(code(c.testId),'warn')).join(' '):'—'}</td>
-            <td ${go}>${chip(u.active?'active':'inactive', u.active?'ok':'neutral')}</td>
+          const named = (k, en) => esc(lbF(k, en, { name: u.name }));
+          return `<tr${go('person', { id: u.id })}>
+            <td><strong>${esc(u.name)}</strong></td>
+            <td>${chip(u.role,'neutral')}</td>
+            <td>${esc(u.email)}</td>
+            <td>${auth.length?auth.map(c=>c.state === 'lapsed' ? `<span title="${lbT('lims.reviewOverdueLapsed', 'Review overdue: lapsed')}">${chip(lbF('lims.codeLapsed', '{code} lapsed', { code: code(c.testId) }),'fail')}</span>` : chip(code(c.testId),'ok')).join(' '):'—'}</td>
+            <td>${train.length?train.map(c=>chip(code(c.testId),'warn')).join(' '):'—'}</td>
+            <td>${lbActive(u)}</td>
             <td style="white-space:nowrap;">
-              ${own?`<button class="lims-btn ghost" title="Edit" onclick="event.stopPropagation();limsGo('person-form',{id:${jsId(u.id)}})">✏️</button>
-              ${u.active ? `<button class="lims-btn ghost" title="Remove, or make inactive" onclick="event.stopPropagation();limsDeleteUser(${jsId(u.id)})">🗑️</button>` : ''}`:''}
+              ${own?`<button class="lims-btn ghost" title="${named('lims.editNamed', 'Edit {name}')}"${go('person-form', { id: u.id })}>✏️</button>
+              ${u.active ? `<button class="lims-btn ghost" title="${named('lims.removeOrInactiveNamed', 'Remove {name}, or make inactive')}"${act('limsDeleteUser', u.id)}>🗑️</button>` : ''}`:''}
             </td>
           </tr>`;
-        }).join('') : '<tr><td colspan="7" class="lims-empty">No operators yet' + (own ? ' — click ➕ Add operator to create one' : '. An owner adds them.') + '</td></tr>'}</tbody>
+        }).join('') || listNone('personnel', 7, esc(own ? lbF('lims.noOperatorsAdd', 'No operators yet — click {add} to create one', { add: '➕ ' + tt('lims.addOperator', 'Add operator') }) : tt('lims.noOperatorsOwner', 'No operators yet. An owner adds them.')))}</tbody>
       </table>
+      ${page.more}
     `;
   }
 
@@ -4350,15 +4421,15 @@
     const isNew = id == null;
     const u = !isNew ? (await DB.get('users', id)) : { id:'', name:'', role:'analyst', email:'', signature:'', active:true };
     if (!u) { root.innerHTML = `<div class="lims-empty">Person not found</div>`; return; }
-    const crumbs = breadcrumb([{label:'LIMS',view:'hub'},{label:'Personnel',view:'personnel'},{label:isNew?'Add operator':'Edit '+u.name,view:'person-form'}]);
+    const crumbs = breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.personnel', 'Personnel'),view:'personnel'},{label:isNew?tt('lims.addOperator', 'Add operator'):lbF('lims.editNamed', 'Edit {name}', { name: u.name }),view:'person-form'}]);
     if (u._namesOnly || !limsCanSignOff()) { root.innerHTML = crumbs + `<div class="lims-card"><div class="lims-empty">${esc(u._namesOnly ? NAMES_ONLY_NOTE : 'Only an owner can change Personnel records.')}</div></div>`; return; }
     const roles = [
-      { v:'admin',      label:'Admin (full access)' },
-      { v:'authoriser', label:'Authoriser (signs off reports)' },
-      { v:'reviewer',   label:'Reviewer (reviews results)' },
-      { v:'analyst',    label:'Analyst (enters results)' },
-      { v:'sampler',    label:'Sampler (collects samples)' },
-      { v:'viewer',     label:'Viewer (read-only)' }
+      { v:'admin',      label:tt('lims.roleAdmin', 'Admin (full access)') },
+      { v:'authoriser', label:tt('lims.roleAuthoriser', 'Authoriser (signs off reports)') },
+      { v:'reviewer',   label:tt('lims.roleReviewer', 'Reviewer (reviews results)') },
+      { v:'analyst',    label:tt('lims.roleAnalyst', 'Analyst (enters results)') },
+      { v:'sampler',    label:tt('lims.roleSampler', 'Sampler (collects samples)') },
+      { v:'viewer',     label:tt('lims.roleViewer', 'Viewer (read-only)') }
     ];
     // The competency editor is for a saved operator (it needs an id): a new one is saved first, then opened again.
     const tests = await DB.all('tests');
@@ -4371,69 +4442,70 @@
     let row = 0;
     const competencyEditor = isNew ? `
       <div class="lims-card">
-        <div class="lims-section-title">Competencies</div>
-        <p style="color:#6b7684;font-size:13px;margin:0;">Save the operator first, then come back to set their authorised tests, training status, and review dates.</p>
+        <div class="lims-section-title">${lbT('lims.competencies', 'Competencies')}</div>
+        <p style="color:#6b7684;font-size:13px;margin:0;">${lbT('lims.compSaveFirst', 'Save the operator first, then come back to set their authorised tests, training status, and review dates.')}</p>
       </div>
     ` : `
       <div class="lims-card">
-        <div class="lims-section-title">Competency matrix</div>
+        <div class="lims-section-title">${lbT('lims.competencyMatrix', 'Competency matrix')}</div>
         <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">Set what each operator is authorised to perform. <strong>Authorised</strong> = signed off; <strong>In training</strong> = working towards competency under supervision; <strong>Witnessed</strong> = recently observed performing the test. An authorised test whose review is overdue is <strong>lapsed</strong> until it is reviewed. Only the rows you change are saved, signed by you.</p>
         <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <button class="lims-btn ghost" type="button" onclick="document.querySelectorAll('.cf_status').forEach(s=>s.value='authorised');">Mark all authorised</button>
-          <button class="lims-btn ghost" type="button" onclick="document.querySelectorAll('.cf_status').forEach(s=>s.value='training');">Mark all in training</button>
-          <button class="lims-btn ghost" type="button" onclick="document.querySelectorAll('.cf_status').forEach(s=>s.value='none');">Clear all</button>
+          <button class="lims-btn ghost" type="button"${act('limsCompMarkAll', 'authorised')}>${lbT('lims.markAllAuthorised', 'Mark all authorised')}</button>
+          <button class="lims-btn ghost" type="button"${act('limsCompMarkAll', 'training')}>${lbT('lims.markAllTraining', 'Mark all in training')}</button>
+          <button class="lims-btn ghost" type="button"${act('limsCompMarkAll', 'none')}>${lbT('lims.clearAll', 'Clear all')}</button>
         </div>
         <div style="max-height:480px;overflow-y:auto;border:1px solid var(--border,rgba(0,0,0,0.08));padding:10px;border-radius:8px;">
           ${cats.length ? cats.map(cat=>`
             <div style="margin-bottom:14px;">
               <div style="font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.7;margin-bottom:6px;">${esc(cat)}</div>
               <table class="lims-table compact" style="margin:0;">
-                <thead><tr><th style="width:32%;">Test</th><th>Status</th><th>Assessed</th><th>Next review</th></tr></thead>
+                <thead><tr><th style="width:32%;">${lbT('lims.test', 'Test')}</th><th>${lbT('lims.status', 'Status')}</th><th>${lbT('lims.assessed', 'Assessed')}</th><th>${lbT('lims.nextReview', 'Next review')}</th></tr></thead>
                 <tbody>
                   ${shown.filter(t=>recCat(t)===cat).sort(recByName).map(t=>{
                     const c = compByTest[String(t.id)] || { status:'none', assessed:'', nextReview:'' };
                     const k = c.id ? limsCompetence([c], c.userId, c.testId) : null, r = row++;
-                    const note = !k ? '' : k.state === 'lapsed' ? chip('Lapsed: review overdue','fail') : (k.state === 'authorised' && k.review.state === 'soon') ? chip('Review in ' + k.review.days + 'd','warn') : (k.state === 'authorised' && k.review.state === 'missing') ? chip('No review date','warn') : '';
+                    const note = !k ? '' : k.state === 'lapsed' ? chip(tt('lims.lapsedReviewOverdue', 'Lapsed: review overdue'),'fail') : (k.state === 'authorised' && k.review.state === 'soon') ? chip(lbF('lims.reviewInN', 'Review in {n}d', { n: k.review.days }),'warn') : (k.state === 'authorised' && k.review.state === 'missing') ? chip(tt('lims.noReviewDate', 'No review date'),'warn') : '';
+                    const tn = (t.code == null ? '' : String(t.code)) + ' · ' + (t.name == null ? '' : String(t.name)), forT = (key, en) => esc(lbF(key, en, { test: tn }));
                     return `<tr>
                       <td><strong>${esc(t.code)}</strong> · ${esc(t.name)}${recRetiredChip(t)}</td>
                       <td>
-                        <select id="cfS-${r}" class="lims-search cf_status" data-row="${r}" data-test-id="${esc(t.id)}" data-existing-id="${esc(c.id||'')}" style="padding:6px 8px;font-size:13px;">
-                          <option value="none"       ${c.status==='none'      ?'selected':''}>Not authorised</option>
-                          <option value="training"   ${c.status==='training'  ?'selected':''}>In training</option>
-                          <option value="witnessed"  ${c.status==='witnessed' ?'selected':''}>Witnessed</option>
-                          <option value="authorised" ${c.status==='authorised'?'selected':''}>Authorised</option>
+                        <select id="cfS-${r}" class="lims-search cf_status" data-row="${r}" data-test-id="${esc(t.id)}" data-existing-id="${esc(c.id||'')}" aria-label="${forT('lims.statusFor', 'Status for {test}')}" style="padding:6px 8px;font-size:13px;">
+                          <option value="none"       ${c.status==='none'      ?'selected':''}>${esc(lbComp('none'))}</option>
+                          <option value="training"   ${c.status==='training'  ?'selected':''}>${esc(lbComp('training'))}</option>
+                          <option value="witnessed"  ${c.status==='witnessed' ?'selected':''}>${esc(lbComp('witnessed'))}</option>
+                          <option value="authorised" ${c.status==='authorised'?'selected':''}>${esc(lbComp('authorised'))}</option>
                         </select>${note ? '<div style="margin-top:4px;">' + note + '</div>' : ''}
                       </td>
-                      <td><input type="date" id="cfA-${r}" class="lims-search cf_assessed" data-test-id="${esc(t.id)}" value="${esc(String(c.assessed||'').slice(0,10))}" max="${localDay()}" style="padding:6px 8px;font-size:13px;"></td>
-                      <td><input type="date" id="cfR-${r}" class="lims-search cf_review" data-test-id="${esc(t.id)}" value="${esc(String(c.nextReview||'').slice(0,10))}" style="padding:6px 8px;font-size:13px;"></td>
+                      <td><input type="date" id="cfA-${r}" class="lims-search cf_assessed" data-test-id="${esc(t.id)}" value="${esc(String(c.assessed||'').slice(0,10))}" max="${localDay()}" aria-label="${forT('lims.assessedFor', 'Assessed for {test}')}" style="padding:6px 8px;font-size:13px;"></td>
+                      <td><input type="date" id="cfR-${r}" class="lims-search cf_review" data-test-id="${esc(t.id)}" value="${esc(String(c.nextReview||'').slice(0,10))}" aria-label="${forT('lims.nextReviewFor', 'Next review for {test}')}" style="padding:6px 8px;font-size:13px;"></td>
                     </tr>`;
                   }).join('')}
                 </tbody>
               </table>
             </div>
-          `).join('') : '<div style="opacity:0.6;font-size:13px;">No tests in catalogue yet — add some under Tests first.</div>'}
+          `).join('') : `<div style="opacity:0.6;font-size:13px;">${lbT('lims.noTestsYetAdd', 'No tests in catalogue yet — add some under Tests first.')}</div>`}
         </div>
       </div>
     `;
 
     root.innerHTML = `
       ${crumbs}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add new operator':'Edit '+esc(u.name)}</h2></div>
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew ? lbT('lims.addNewOperator', 'Add new operator') : esc(lbF('lims.editNamed', 'Edit {name}', { name: u.name }))}</h2></div>
       <div class="lims-card">
-        <div class="lims-section-title">Operator details</div>
+        <div class="lims-section-title">${lbT('lims.operatorDetails', 'Operator details')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field lims-field-wide"><label>Full name *</label><input id="pf_name" class="lims-search" value="${esc(u.name)}" placeholder="e.g. Dr. J. Smith"></div>
-          <div class="lims-field"><label>Role *</label>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.fullName', 'Full name')} *</label><input id="pf_name" class="lims-search" value="${esc(u.name)}" placeholder="e.g. Dr. J. Smith"></div>
+          <div class="lims-field"><label>${lbT('lims.role', 'Role')} *</label>
             <select id="pf_role" class="lims-search">
-              ${roles.map(r=>`<option value="${esc(r.v)}" ${u.role===r.v?'selected':''}>${r.label}</option>`).join('')}
+              ${roles.map(r=>`<option value="${esc(r.v)}" ${u.role===r.v?'selected':''}>${esc(r.label)}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Signature initials</label><input id="pf_sig" class="lims-search" value="${esc(u.signature)}" placeholder="e.g. JS" maxlength="6"></div>
-          <div class="lims-field"><label>Email *</label><input id="pf_email" type="email" class="lims-search" value="${esc(u.email)}" placeholder="user@company.com"></div>
-          <div class="lims-field"><label>Status</label>
+          <div class="lims-field"><label>${lbT('lims.sigInitials', 'Signature initials')}</label><input id="pf_sig" class="lims-search" value="${esc(u.signature)}" placeholder="e.g. JS" maxlength="6"></div>
+          <div class="lims-field"><label>${lbT('lims.email', 'Email')} *</label><input id="pf_email" type="email" class="lims-search" value="${esc(u.email)}" placeholder="user@company.com"></div>
+          <div class="lims-field"><label>${lbT('lims.status', 'Status')}</label>
             <select id="pf_active" class="lims-search">
-              <option value="1" ${u.active?'selected':''}>Active</option>
-              <option value="0" ${!u.active?'selected':''}>Inactive</option>
+              <option value="1" ${u.active?'selected':''}>${lbT('lims.active', 'Active')}</option>
+              <option value="0" ${!u.active?'selected':''}>${lbT('lims.inactive', 'Inactive')}</option>
             </select>
           </div>
         </div>
@@ -4442,12 +4514,14 @@
       ${competencyEditor}
       <div class="lims-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveUser(${isNew?'null':jsId(u.id)})">💾 Save operator${isNew?'':' &amp; competencies'}</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveUser', isNew ? null : u.id)}>💾 ${isNew ? lbT('lims.saveOperator', 'Save operator') : lbT('lims.saveOperatorComps', 'Save operator & competencies')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
   }
+  // The competency matrix's buttons: every test's status set at once (saved with the form, as a change made by hand is)
+  window.limsCompMarkAll = function (status) { document.querySelectorAll('.cf_status').forEach(function (s) { s.value = status; }); };
 
   window.limsSaveUser = async function(existingId) {
     if (saveStopped(existingId, 'personnel')) return;
@@ -4540,8 +4614,8 @@
   async function renderPersonDetail(root) {
     const u = await DB.get('users', S.params.id);
     if (!u) { root.innerHTML = `<div class="lims-empty">Person not found</div>`; return; }
-    const crumbs = breadcrumb([{label:'LIMS',view:'hub'},{label:'Personnel',view:'personnel'},{label:u.name,view:'person',params:{id:u.id}}]);
-    if (u._namesOnly) { root.innerHTML = crumbs + `<div class="lims-toolbar"><h2 class="lims-title">${esc(u.name)}</h2></div><div class="lims-card" style="font-size:13px;color:var(--muted);">${esc(NAMES_ONLY_NOTE)}</div>`; return; }
+    const crumbs = breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.personnel', 'Personnel'),view:'personnel'},{label:u.name,view:'person',params:{id:u.id}}]);
+    if (u._namesOnly) { root.innerHTML = crumbs + `<div class="lims-toolbar"><h2 class="lims-title">${esc(u.name)}</h2></div><div class="lims-card" style="font-size:13px;color:var(--muted);">${lbT('lims.namesOnlyNote', NAMES_ONLY_NOTE)}</div>`; return; }
     const all = await DB.all('competencies');
     const cms = all.filter(c=>String(c.userId)===String(u.id));
     const tests = await DB.all('tests');
@@ -4552,29 +4626,29 @@
       ${crumbs}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(u.name)}</h2>${chip(u.role,'neutral')}
-        ${limsCanSignOff()?`<button class="lims-btn primary" onclick="limsGo('person-form',{id:${jsId(u.id)}})">✏️ Edit</button>`:''}
+        ${limsCanSignOff()?`<button class="lims-btn primary"${go('person-form', { id: u.id })}>✏️ ${lbT('lims.edit', 'Edit')}</button>`:''}
       </div>
       ${lapsed ? `<div class="lims-card" style="border-left:4px solid #e53935;">${lapsed === 1 ? 'One authorisation has' : lapsed + ' authorisations have'} lapsed: the review is overdue. ${esc(u.name || 'This person')} shouldn’t sign results for ${lapsed === 1 ? 'that test' : 'those tests'} until reviewed.</div>` : ''}
       <div class="lims-card">
-        <div class="lims-section-title">Contact</div>
+        <div class="lims-section-title">${lbT('lims.contact', 'Contact')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field"><label>Email</label><div>${esc(u.email)}</div></div>
-          <div class="lims-field"><label>Signature initials</label><div>${esc(u.signature)}</div></div>
-          <div class="lims-field"><label>Role</label><div>${esc(u.role)}</div></div>
-          <div class="lims-field"><label>Status</label><div>${chip(u.active?'active':'inactive', u.active?'ok':'neutral')}</div></div>
+          <div class="lims-field"><label>${lbT('lims.email', 'Email')}</label><div>${esc(u.email)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.sigInitials', 'Signature initials')}</label><div>${esc(u.signature)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.role', 'Role')}</label><div>${esc(u.role)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.status', 'Status')}</label><div>${lbActive(u)}</div></div>
         </div>
       </div>
       <div class="lims-card">
-        <div class="lims-section-title">Competency matrix</div>
+        <div class="lims-section-title">${lbT('lims.competencyMatrix', 'Competency matrix')}</div>
         <table class="lims-table compact">
-          <thead><tr><th>Test</th><th>Status</th><th>Assessed</th><th>Next review</th><th>Assessor</th></tr></thead>
+          ${lbHead([['lims.test', 'Test'], ['lims.status', 'Status'], ['lims.assessed', 'Assessed'], ['lims.nextReview', 'Next review'], ['lims.assessor', 'Assessor']])}
           <tbody>${cms.slice().sort((a, b) => recByName(testMap[a.testId] || {}, testMap[b.testId] || {})).map(c=>{ const k = limsCompetence([c], u.id, c.testId); return `<tr>
             <td><strong>${esc(testMap[c.testId]?testMap[c.testId].code:'—')}</strong> ${esc(testMap[c.testId]?testMap[c.testId].name:'')}${recRetiredChip(testMap[c.testId])}</td>
-            <td>${k.state === 'lapsed' ? chip('Lapsed: review overdue','fail') : chip(c.status, c.status==='authorised'?'ok':(c.status==='training'?'warn':'neutral'))}</td>
+            <td>${k.state === 'lapsed' ? chip(tt('lims.lapsedReviewOverdue', 'Lapsed: review overdue'),'fail') : chip(lbComp(c.status), c.status==='authorised'?'ok':(c.status==='training'?'warn':'neutral'))}</td>
             <td>${fmtDate(c.assessed)}</td>
-            <td>${fmtDate(c.nextReview)}${c.status === 'authorised' && k.state !== 'lapsed' ? ' ' + recDueChip(c.nextReview, 30, { missing: 'No review date', ok: 'OK' }) : ''}</td>
+            <td>${fmtDate(c.nextReview)}${c.status === 'authorised' && k.state !== 'lapsed' ? ' ' + lbDue(c.nextReview, 30, { missing: tt('lims.noReviewDate', 'No review date'), ok: tt('lims.ok', 'OK') }) : ''}</td>
             <td>${esc(userMap[c.assessor]||'—')}</td>
-          </tr>`; }).join('') || '<tr><td colspan="5">No competencies assigned</td></tr>'}</tbody>
+          </tr>`; }).join('') || `<tr><td colspan="5">${lbT('lims.noCompetencies', 'No competencies assigned')}</td></tr>`}</tbody>
         </table>
       </div>
     `;
@@ -4587,34 +4661,40 @@
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
     const own = limsCanSignOff();
     const sorted = docs.slice().sort((a, b) => ((a.status === 'retired') - (b.status === 'retired')) || String(a.code || a.title || '').localeCompare(String(b.code || b.title || '')));
+    const canAdd = limsCanAddResult();
+    // H8: the code, title, type or status; 50 at a time
+    const found = listFind('documents', sorted, d => [d.code, d.title, d.type, statusWord(d.status), userMap[d.owner]].join(' '));
+    const page = listPage('documents', found);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Documents',view:'documents'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.documents', 'Documents'),view:'documents'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Controlled Documents <span class="lims-count">${docs.filter(d => d.status !== 'retired').length}</span></h2>
-        ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('document-form',{})">➕ Add document</button>`:''}
+        <h2 class="lims-title">${lbT('lims.controlledDocuments', 'Controlled Documents')} <span class="lims-count">${esc(lbCount('documents', found.length, sorted.length, docs.filter(d => d.status !== 'retired').length))}</span></h2>
+        ${listSearch('documents', tt('lims.searchDocuments', 'Search code, title, type or status'))}
+        ${canAdd?`<button class="lims-btn primary"${go('document-form')}>➕ ${lbT('lims.addDocument', 'Add document')}</button>`:''}
       </div>
       <table class="lims-table">
-        <thead><tr><th>Title</th><th>Type</th><th>Version</th><th>Effective</th><th>Review by</th><th>Owner</th><th>Status</th><th></th></tr></thead>
-        <tbody>${sorted.length ? sorted.map(d => {
-          const revChip = d.status === 'retired' ? '' : recDueChip(d.review, 90, { missing: 'No date', overdue: 'Overdue', soon: 'Due' });
+        ${lbHead([['lims.title', 'Title'], ['lims.type', 'Type'], ['lims.version', 'Version'], ['lims.effective', 'Effective'], ['lims.reviewBy', 'Review by'], ['lims.owner', 'Owner'], ['lims.status', 'Status'], ''])}
+        <tbody>${page.rows.map(d => {
+          const revChip = d.status === 'retired' ? '' : lbDue(d.review, 90, { missing: tt('lims.noDate', 'No date'), overdue: tt('lims.overdue', 'Overdue'), soon: tt('lims.dueNd', 'Due {n}d') });
           const hasContent = d.content && String(d.content).trim().length > 0;
-          const go = `onclick="limsGo('document',{id:${jsId(d.id)}})"`;
-          return `<tr>
-            <td ${go}><strong>${esc(d.title)}</strong>${hasContent?' <span style="font-size:11px;opacity:0.6;">📄</span>':''}</td>
-            <td ${go}>${esc(d.type)}</td>
-            <td ${go}>${esc(d.ver)}</td>
-            <td ${go}>${fmtDate(d.effective)}</td>
-            <td ${go}>${fmtDate(d.review)} ${revChip}</td>
-            <td ${go}>${esc(userMap[d.owner]||'—')}</td>
-            <td ${go}>${chip(statusWord(d.status), d.status==='approved'?'ok':d.status==='retired'?'neutral':'warn')}${d.draft?'<div style="font-size:11px;color:var(--muted);">Revision drafted</div>':''}</td>
+          const named = (k, en) => esc(lbF(k, en, { name: d.title }));
+          return `<tr${go('document', { id: d.id })}>
+            <td><strong>${esc(d.title)}</strong>${hasContent?' <span style="font-size:11px;opacity:0.6;">📄</span>':''}</td>
+            <td>${esc(d.type)}</td>
+            <td>${esc(d.ver)}</td>
+            <td>${fmtDate(d.effective)}</td>
+            <td>${fmtDate(d.review)} ${revChip}</td>
+            <td>${esc(userMap[d.owner]||'—')}</td>
+            <td>${chip(statusWord(d.status), d.status==='approved'?'ok':d.status==='retired'?'neutral':'warn')}${d.draft?`<div style="font-size:11px;color:var(--muted);">${lbT('lims.revisionDrafted', 'Revision drafted')}</div>`:''}</td>
             <td style="white-space:nowrap;">
-              ${hasContent?`<button class="lims-btn ghost" onclick="event.stopPropagation();limsDocumentPdf(${jsId(d.id)})">🖨️</button>`:''}
-              ${own && d.status !== 'retired'?`<button class="lims-btn ghost" title="Edit" onclick="event.stopPropagation();limsGo('document-form',{id:${jsId(d.id)}})">✏️</button>
-              <button class="lims-btn ghost" title="${d.status === 'draft' ? 'Remove the draft' : 'Retire'}" onclick="event.stopPropagation();limsDeleteDocument(${jsId(d.id)})">🗑️</button>`:''}
+              ${hasContent?`<button class="lims-btn ghost" title="${named('lims.printPdfNamed', 'Print {name} as a PDF')}"${act('limsDocumentPdf', d.id)}>🖨️</button>`:''}
+              ${own && d.status !== 'retired'?`<button class="lims-btn ghost" title="${named('lims.editNamed', 'Edit {name}')}"${go('document-form', { id: d.id })}>✏️</button>
+              <button class="lims-btn ghost" title="${d.status === 'draft' ? named('lims.removeDraftNamed', 'Remove the draft {name}') : named('lims.retireNamed', 'Retire {name}')}"${act('limsDeleteDocument', d.id)}>🗑️</button>`:''}
             </td>
           </tr>`;
-        }).join('') : '<tr><td colspan="8" class="lims-empty">No documents yet' + (limsCanAddResult() ? ' — click ➕ Add document to register one.' : '.') + '</td></tr>'}</tbody>
+        }).join('') || listNone('documents', 8, esc(canAdd ? lbF('lims.noDocumentsAdd', 'No documents yet — click {add} to register one.', { add: '➕ ' + tt('lims.addDocument', 'Add document') }) : tt('lims.noDocuments', 'No documents yet.')))}</tbody>
       </table>
+      ${page.more}
     `;
   }
 
@@ -4984,11 +5064,11 @@
     const has = id != null && id !== '';
     const c = has ? await DB.get('clients', id) : null;
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Customers',view:'clients'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.customers', 'Customers'),view:'clients'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${c ? esc(c.name) : lbT('lims.customers', 'Customers')}</h2></div>
       <div class="lims-card">
-        <div class="lims-section-title">${c ? esc(c.name) : 'Customers'}</div>
-        <p style="margin:0 0 10px;">Customers are kept in the Customers app on the Home screen${c ? '. It opens at this customer.' : '.'}</p>
-        <button class="lims-btn primary" onclick="limsOpenCustomers(${has ? jsId(c ? c.id : id) : 'null'})">Open Customers</button>
+        <p style="margin:0 0 10px;">${c ? lbT('lims.customersAppAt', 'Customers are kept in the Customers app on the Home screen. It opens at this customer.') : lbT('lims.customersApp', 'Customers are kept in the Customers app on the Home screen.')}</p>
+        <button class="lims-btn primary"${act('limsOpenCustomers', has ? (c ? c.id : id) : null)}>${lbT('lims.openCustomers', 'Open Customers')}</button>
       </div>
     `;
     if (!S.params._toCustomers) { S.params._toCustomers = 1; limsOpenCustomers(has ? (c ? c.id : id) : null); }
@@ -5152,72 +5232,107 @@
   };
 
   /* ---------- ADMIN ---------- */
+  // The audit trail: its newest 80 events read at first (auditRows), 200 older ones more each time they're asked for; shown 50 at
+  // a time. How many are read is kept with the list's search (listOf), so it starts again at 80 when LIMS is opened again.
+  const AUDIT_READ = 80, AUDIT_MORE = 200;
   async function renderAdmin(root) {
     const users = await DB.all('users');
-    const trail = await auditRows(80), audit = trail.rows;
+    const auditRead = listOf('audit').read || AUDIT_READ;
+    const trail = await auditRows(auditRead), audit = trail.rows;
     const own = limsCanSignOff();
     const labAddr = own && limsHasAccount() ? await limsLabAddress() : '';
     const unsaved = setAsideCount();
+    // H8: the users by name, role, e-mail or initials; the audit trail by who, what, the record or the change; 50 at a time
+    const usersFound = listFind('adminUsers', users, u => [u.name, u.role, u.email, u.signature].join(' '));
+    const usersPage = listPage('adminUsers', usersFound);
+    const auditFound = listFind('audit', audit, a => [fmtDT(a.ts), a.user, a.action, a.entity, a.entityId, auditDetail(a)].join(' '));
+    const auditPage = listPage('audit', auditFound);
+    // every event read is on the screen, and there can be older ones (as many were read as asked for): Show older events
+    const auditOlder = !auditPage.more && audit.length >= auditRead
+      ? `<div class="lims-listmore"><button class="lims-btn"${act('limsAuditOlder', auditFound.length)}>${lbT('lims.showOlderEvents', 'Show older events')}</button></div>` : '';
+    const countIf = (key, found, all) => listQuery(key) ? ` <span class="lims-count">${esc(lbCount(key, found, all))}</span>` : '';
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Admin',view:'admin'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">Administration</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.admin', 'Admin'),view:'admin'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${lbT('lims.administration', 'Administration')}</h2></div>
 
       <div class="lims-card">
-        <div class="lims-section-title">Signed in</div>
+        <div class="lims-section-title">${lbT('lims.signedIn', 'Signed in')}</div>
         <p style="font-size:13px;margin:0;">Results entered, reviewed and authorised on this phone are signed <strong>${esc(S.currentUser?S.currentUser.name:'')}</strong>${limsHasAccount()
           ? ', the account signed in. Someone else reviews or authorises a result by signing in on their own account.'
           : '. This phone isn’t signed in to an account, so it has only this one user: a result you review or authorise yourself says so.'}</p>
       </div>
 
       ${setAsideApi() ? `<div class="lims-card">
-        <div class="lims-section-title">Changes not saved</div>
-        <p style="font-size:13px;margin:0 0 8px;">${unsaved ? unsaved + ' change' + (unsaved === 1 ? '' : 's') + ' the server refused ' + (unsaved === 1 ? 'is' : 'are') + ' kept on this phone.' : 'Every change made on this phone reached the server.'}</p>
-        <button class="lims-btn" onclick="limsGo('setaside')">Open the list</button>
+        <div class="lims-section-title">${lbT('lims.changesNotSaved', 'Changes not saved')}</div>
+        <p style="font-size:13px;margin:0 0 8px;">${esc(unsaved === 1 ? tt('lims.unsavedOne', '1 change the server refused is kept on this phone.') : unsaved ? lbF('lims.unsavedN', '{n} changes the server refused are kept on this phone.', { n: unsaved }) : tt('lims.unsavedNone', 'Every change made on this phone reached the server.'))}</p>
+        <button class="lims-btn"${go('setaside')}>${lbT('lims.openTheList', 'Open the list')}</button>
       </div>` : ''}
 
       <div class="lims-card">
         <div class="lims-section-title" style="display:flex;justify-content:space-between;align-items:center;">
-          <span>Users</span>
-          ${own?`<button class="lims-btn primary" onclick="limsGo('person-form',{})">➕ Add user</button>`:''}
+          <span>${lbT('lims.users', 'Users')}${countIf('adminUsers', usersFound.length, users.length)}</span>
+          ${own?`<button class="lims-btn primary"${go('person-form')}>➕ ${lbT('lims.addUser', 'Add user')}</button>`:''}
         </div>
+        <div class="lims-toolbar">${listSearch('adminUsers', tt('lims.searchPersonnel', 'Search name, role or e-mail'))}</div>
         <table class="lims-table compact">
-          <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Signature</th><th>Active</th><th></th></tr></thead>
-          <tbody>${users.map(u=>`<tr>
+          ${lbHead([['lims.name', 'Name'], ['lims.role', 'Role'], ['lims.email', 'Email'], ['lims.signature', 'Signature'], ['lims.active', 'Active'], ''])}
+          <tbody>${usersPage.rows.map(u=>`<tr>
             <td>${esc(u.name)}</td>
             <td>${chip(u.role,'neutral')}</td>
             <td>${esc(u.email)}</td>
             <td>${esc(u.signature)}</td>
-            <td>${chip(u.active?'yes':'no', u.active?'ok':'neutral')}</td>
+            <td>${chip(u.active ? tt('lims.yes', 'Yes') : tt('lims.no', 'No'), u.active?'ok':'neutral')}</td>
             <td style="white-space:nowrap;">
-              ${own?`<button class="lims-btn ghost" onclick="limsGo('person-form',{id:'${escJs(u.id)}'})">✏️</button>
-              <button class="lims-btn ghost" onclick="limsDeleteUser('${escJs(u.id)}')">🗑️</button>`:''}
+              ${own?`<button class="lims-btn ghost" title="${esc(lbF('lims.editNamed', 'Edit {name}', { name: u.name }))}"${go('person-form', { id: u.id })}>✏️</button>
+              <button class="lims-btn ghost" title="${esc(lbF('lims.removeOrInactiveNamed', 'Remove {name}, or make inactive', { name: u.name }))}"${act('limsDeleteUser', u.id)}>🗑️</button>`:''}
             </td>
-          </tr>`).join('')}</tbody>
+          </tr>`).join('') || listNone('adminUsers', 6, lbT('lims.noUsers', 'No users yet'))}</tbody>
         </table>
+        ${usersPage.more}
       </div>
 
       ${own && limsHasAccount() ? `<div class="lims-card">
-        <div class="lims-section-title">Certificates</div>
-        <div class="lims-field lims-field-wide"><label>Laboratory address (printed on every certificate)</label><input id="limsLabAddr" class="lims-search" maxlength="300" placeholder="Street, town, postal code" value="${esc(labAddr)}"></div>
-        <button class="lims-btn" style="margin-top:8px;" onclick="limsSaveLabAddress()">Save</button>
+        <div class="lims-section-title">${lbT('lims.certificates', 'Certificates')}</div>
+        <div class="lims-field lims-field-wide"><label>${lbT('lims.labAddress', 'Laboratory address (printed on every certificate)')}</label><input id="limsLabAddr" class="lims-search" maxlength="300" placeholder="Street, town, postal code" value="${esc(labAddr)}"></div>
+        <button class="lims-btn" style="margin-top:8px;"${act('limsAdminSaveAddress')}>${lbT('lims.save', 'Save')}</button>
       </div>` : ''}
 
       <div class="lims-card">
-        <div class="lims-section-title">Audit trail (last 80 events)</div>
+        <div class="lims-section-title">${esc(lbF('lims.auditLastN', 'Audit trail (last {n} events)', { n: auditRead }))}${countIf('audit', auditFound.length, audit.length)}</div>
         <p style="color:var(--muted);font-size:12px;margin:0 0 8px;">${trail.cloud?'Everyone in your company, from the server. The time and the person are the server’s. “Note” rows are the app’s own notes beside them.':'This phone’s own entries only: the server’s list isn’t available now.'}</p>
+        <div class="lims-toolbar">${listSearch('audit', tt('lims.searchAudit', 'Search who, what, record or change'))}</div>
         <table class="lims-table compact">
-          <thead><tr><th>Time</th><th>Who</th><th>What</th><th>Record</th><th>Change</th></tr></thead>
-          <tbody>${audit.map(a=>`<tr${a.note?' style="color:var(--muted);"':''}><td>${fmtDT(a.ts)}${a.unsent?' '+chip('not sent yet','warn'):''}</td><td>${esc(a.user)}</td><td>${esc(a.action)}${a.note?' <span style="font-size:11px;">(note)</span>':''}</td><td>${esc(a.entity)} <span style="font-size:11px;color:var(--muted);">${esc(a.entityId)}</span></td><td>${esc(auditDetail(a))}</td></tr>`).join('') || '<tr><td colspan="5">No events</td></tr>'}</tbody>
+          ${lbHead([['lims.time', 'Time'], ['lims.who', 'Who'], ['lims.what', 'What'], ['lims.record', 'Record'], ['lims.change', 'Change']])}
+          <tbody>${auditPage.rows.map(a=>`<tr${a.note?' style="color:var(--muted);"':''}><td>${fmtDT(a.ts)}${a.unsent?' '+chip(tt('lims.notSentYet', 'not sent yet'),'warn'):''}</td><td>${esc(a.user)}</td><td>${esc(a.action)}${a.note?` <span style="font-size:11px;">${lbT('lims.noteParen', '(note)')}</span>`:''}</td><td>${esc(a.entity)} <span style="font-size:11px;color:var(--muted);">${esc(a.entityId)}</span></td><td>${esc(auditDetail(a))}</td></tr>`).join('') || listNone('audit', 5, lbT('lims.noEvents', 'No events'))}</tbody>
         </table>
+        ${auditPage.more}${auditOlder}
       </div>
 
       ${own?`<div class="lims-card">
-        <div class="lims-section-title">⚠️ Danger zone</div>
-        <button class="lims-btn warn" onclick="limsResetDB()">Clear local LIMS data</button>
+        <div class="lims-section-title">⚠️ ${lbT('lims.dangerZone', 'Danger zone')}</div>
+        <button class="lims-btn warn"${act('limsResetDB')}>${lbT('lims.clearLocalData', 'Clear local LIMS data')}</button>
         <p style="font-size:12px;color:#6b7684;margin-top:8px;">${limsHasAccount() ? 'Removes the LIMS data cached on this device. Your organisation\'s cloud records are not deleted and reload when you reopen the app.' : 'Removes the LIMS data on this device. Without an account nothing is kept in the cloud, so it can’t be brought back.'}</p>
       </div>`:''}
     `;
   }
+  // Show older events: 200 more read from the server (or this phone), and the next 50 of them shown
+  window.limsAuditOlder = function (shown) {
+    const st = listOf('audit');
+    st.read = (st.read || AUDIT_READ) + AUDIT_MORE;
+    st.n = Math.max(st.n, (Number(shown) || 0) + LIST_PAGE);
+    const box = limsBox();
+    render(box ? box.scrollTop : 0);
+  };
+  // The laboratory address saved (limsSaveLabAddress): once the server has it, the field counts as saved, so leaving the page
+  // doesn't ask about it (J5)
+  window.limsAdminSaveAddress = async function () {
+    await window.limsSaveLabAddress();
+    const el = document.getElementById('limsLabAddr'), org = window.HG_PROFILE && window.HG_PROFILE.organisation_id;
+    if (!el || !org) return;
+    let kept = null;
+    try { kept = localStorage.getItem('hg_lab_address:' + org); } catch (_) {}
+    if (kept != null && kept === String(el.value || '').trim().slice(0, 300)) el.defaultValue = el.value;
+  };
 
   // The history of a record and its parts, as the server recorded it (B3), newest first: into the element elId
   const histCache = new Map();
@@ -5317,66 +5432,69 @@
     const rows = Math.min(10, Math.max(4, choices.length + 2));
     const pass = (c) => c && c.pass === true ? 'pass' : c && c.pass === false ? 'fail' : 'none';
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Tests',view:'tests'},{label:isNew?'Add test':'Edit '+(t.code||t.name),view:'test-form'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add new test':'Edit '+esc(t.code)+' — '+esc(t.name)}</h2>${recRetiredChip(t)}</div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.tests', 'Tests'),view:'tests'},{label:isNew?tt('lims.addTest', 'Add test'):lbF('lims.editNamed', 'Edit {name}', { name: t.code||t.name }),view:'test-form'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew ? lbT('lims.addNewTest', 'Add new test') : esc(lbF('lims.editNamed', 'Edit {name}', { name: (t.code == null ? '' : String(t.code)) + ' — ' + (t.name == null ? '' : String(t.name)) }))}</h2>${recRetiredChip(t)}</div>
       <div class="lims-card">
-        <div class="lims-section-title">Test details</div>
+        <div class="lims-section-title">${lbT('lims.testDetails', 'Test details')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field"><label>Code *</label><input id="tf_code" class="lims-search" value="${esc(t.code)}" placeholder="e.g. PH"></div>
-          <div class="lims-field lims-field-wide"><label>Name *</label><input id="tf_name" class="lims-search" value="${esc(t.name)}" placeholder="e.g. pH at 25 °C"></div>
-          <div class="lims-field"><label>Category</label>
+          <div class="lims-field"><label>${lbT('lims.code', 'Code')} *</label><input id="tf_code" class="lims-search" value="${esc(t.code)}" placeholder="e.g. PH"></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.name', 'Name')} *</label><input id="tf_name" class="lims-search" value="${esc(t.name)}" placeholder="e.g. pH at 25 °C"></div>
+          <div class="lims-field"><label>${lbT('lims.category', 'Category')}</label>
             <select id="tf_category" class="lims-search">
               ${cats.map(c=>`<option value="${esc(c)}" ${recCat(t)===c?'selected':''}>${esc(c)}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Result</label>
-            <select id="tf_resultType" class="lims-search" onchange="document.getElementById('tf_choiceBox').style.display=this.value==='choice'?'':'none'">
-              <option value="number" ${!choice?'selected':''}>A number</option>
-              <option value="choice" ${choice?'selected':''}>A choice (e.g. not offensive / offensive)</option>
+          <div class="lims-field"><label>${lbT('lims.result', 'Result')}</label>
+            <select id="tf_resultType" class="lims-search"${on('change', 'limsTestFormType', EL)}>
+              <option value="number" ${!choice?'selected':''}>${lbT('lims.resultNumber', 'A number')}</option>
+              <option value="choice" ${choice?'selected':''}>${lbT('lims.resultChoice', 'A choice (e.g. not offensive / offensive)')}</option>
             </select>
           </div>
-          <div class="lims-field"><label>Unit</label><input id="tf_unit" class="lims-search" value="${esc(t.unit)}" placeholder="e.g. pH, mg/L, NTU"></div>
-          <div class="lims-field"><label>Method</label><input id="tf_method" class="lims-search" value="${esc(t.method)}" placeholder="e.g. SANS 1828:2017"></div>
-          <div class="lims-field"><label>Method version</label><input id="tf_methodVer" class="lims-search" value="${esc(t.methodVer)}" placeholder="e.g. 2017"></div>
+          <div class="lims-field"><label>${lbT('lims.unit', 'Unit')}</label><input id="tf_unit" class="lims-search" value="${esc(t.unit)}" placeholder="e.g. pH, mg/L, NTU"></div>
+          <div class="lims-field"><label>${lbT('lims.method', 'Method')}</label><input id="tf_method" class="lims-search" value="${esc(t.method)}" placeholder="e.g. SANS 1828:2017"></div>
+          <div class="lims-field"><label>${lbT('lims.methodVersion', 'Method version')}</label><input id="tf_methodVer" class="lims-search" value="${esc(t.methodVer)}" placeholder="e.g. 2017"></div>
           <div class="lims-field"><label>LOD</label><input id="tf_lod" class="lims-search" value="${esc(t.lod==null?'':t.lod)}" placeholder="Limit of detection"></div>
           <div class="lims-field"><label>LOQ</label><input id="tf_loq" class="lims-search" value="${esc(t.loq==null?'':t.loq)}" placeholder="Limit of quantitation"></div>
-          <div class="lims-field"><label>Uncertainty ± U (k = 2)</label><input id="tf_mu" class="lims-search" value="${esc(t.mu==null?'':t.mu)}" placeholder="e.g. 0.1, or 5 %: printed with each result"></div>
-          <div class="lims-field"><label>Working range</label><input id="tf_range" class="lims-search" value="${esc(t.range)}" placeholder="e.g. 0.1 – 10 mg/L"></div>
-          <div class="lims-field"><label>Spec min (SANS 241)</label><input id="tf_specMin" type="number" step="any" class="lims-search" value="${esc(t.specMin!=null?t.specMin:'')}" placeholder="optional"></div>
-          <div class="lims-field"><label>Spec max (SANS 241)</label><input id="tf_specMax" type="number" step="any" class="lims-search" value="${esc(t.specMax!=null?t.specMax:'')}" placeholder="optional"></div>
-          <div class="lims-field"><label>SANS 241 risk class</label>
+          <div class="lims-field"><label>${lbT('lims.uncertainty', 'Uncertainty ± U (k = 2)')}</label><input id="tf_mu" class="lims-search" value="${esc(t.mu==null?'':t.mu)}" placeholder="e.g. 0.1, or 5 %: printed with each result"></div>
+          <div class="lims-field"><label>${lbT('lims.workingRange', 'Working range')}</label><input id="tf_range" class="lims-search" value="${esc(t.range)}" placeholder="e.g. 0.1 – 10 mg/L"></div>
+          <div class="lims-field"><label>${lbT('lims.specMinSans', 'Spec min (SANS 241)')}</label><input id="tf_specMin" type="number" step="any" class="lims-search" value="${esc(t.specMin!=null?t.specMin:'')}" placeholder="optional"></div>
+          <div class="lims-field"><label>${lbT('lims.specMaxSans', 'Spec max (SANS 241)')}</label><input id="tf_specMax" type="number" step="any" class="lims-search" value="${esc(t.specMax!=null?t.specMax:'')}" placeholder="optional"></div>
+          <div class="lims-field"><label>${lbT('lims.sansRiskClass', 'SANS 241 risk class')}</label>
             <select id="tf_sans241" class="lims-search">
-              ${sansClasses.map(c=>`<option value="${esc(c)}" ${(t.sans241||'')===c?'selected':''}>${esc(c||'— none —')}</option>`).join('')}
+              ${sansClasses.map(c=>`<option value="${esc(c)}" ${(t.sans241||'')===c?'selected':''}>${c ? esc(c) : lbT('lims.noneDashed', '— none —')}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Turnaround (days)</label><input id="tf_tat" type="number" min="0" step="1" class="lims-search" value="${esc(t.tat!=null?t.tat:1)}"></div>
-          <div class="lims-field"><label>Holding time (hours)</label><input id="tf_holdHours" type="number" min="0" step="any" class="lims-search" value="${esc(t.holdHours!=null?t.holdHours:'')}" placeholder="Most hours from sampling to analysis"></div>
-          <div class="lims-field"><label>Accredited${limsLab().accredited ? ' (SANAS)' : ''}</label>
+          <div class="lims-field"><label>${lbT('lims.turnaroundDays', 'Turnaround (days)')}</label><input id="tf_tat" type="number" min="0" step="1" class="lims-search" value="${esc(t.tat!=null?t.tat:1)}"></div>
+          <div class="lims-field"><label>${lbT('lims.holdingHours', 'Holding time (hours)')}</label><input id="tf_holdHours" type="number" min="0" step="any" class="lims-search" value="${esc(t.holdHours!=null?t.holdHours:'')}" placeholder="Most hours from sampling to analysis"></div>
+          <div class="lims-field"><label>${lbT('lims.accredited', 'Accredited')}${limsLab().accredited ? ' (SANAS)' : ''}</label>
             <select id="tf_accredited" class="lims-search">
-              <option value="false" ${!t.accredited?'selected':''}>No</option>
-              <option value="true"  ${ t.accredited?'selected':''}>Yes</option>
+              <option value="false" ${!t.accredited?'selected':''}>${lbT('lims.no', 'No')}</option>
+              <option value="true"  ${ t.accredited?'selected':''}>${lbT('lims.yes', 'Yes')}</option>
             </select>
           </div>
         </div>
         <div id="tf_choiceBox" style="${choice?'':'display:none;'}margin-top:14px;">
-          <div class="lims-section-title">Choices</div>
+          <div class="lims-section-title">${lbT('lims.choices', 'Choices')}</div>
           <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">A result is one of these. Say which pass the standard, which fail it, and which aren’t judged. Leave a row empty to leave it out.</p>
           ${Array.from({ length: rows }, (_, k) => { const c = choices[k] || null; return `<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-            <input id="tf_choice${k}" class="lims-search" aria-label="Choice ${k + 1}" value="${esc(c ? c.text : '')}" placeholder="${k === 0 ? 'e.g. Not offensive' : k === 1 ? 'e.g. Offensive' : 'Another choice'}" style="flex:1;min-width:160px;">
-            <select id="tf_choicePass${k}" class="lims-search" aria-label="Choice ${k + 1}: against the standard" style="width:auto;">
-              <option value="pass" ${pass(c)==='pass'?'selected':''}>Passes</option>
-              <option value="fail" ${pass(c)==='fail'?'selected':''}>Fails</option>
-              <option value="none" ${pass(c)==='none'?'selected':''}>Not judged</option>
+            <input id="tf_choice${k}" class="lims-search" aria-label="${esc(lbF('lims.choiceN', 'Choice {n}', { n: k + 1 }))}" value="${esc(c ? c.text : '')}" placeholder="${k === 0 ? 'e.g. Not offensive' : k === 1 ? 'e.g. Offensive' : 'Another choice'}" style="flex:1;min-width:160px;">
+            <select id="tf_choicePass${k}" class="lims-search" aria-label="${esc(lbF('lims.choiceNPass', 'Choice {n}: against the standard', { n: k + 1 }))}" style="width:auto;">
+              <option value="pass" ${pass(c)==='pass'?'selected':''}>${lbT('lims.passes', 'Passes')}</option>
+              <option value="fail" ${pass(c)==='fail'?'selected':''}>${lbT('lims.fails', 'Fails')}</option>
+              <option value="none" ${pass(c)==='none'?'selected':''}>${lbT('lims.notJudged', 'Not judged')}</option>
             </select>
           </div>`; }).join('')}
         </div>
         <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveTest(${isNew?'null':jsId(t.id)})">💾 Save test</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveTest', isNew ? null : t.id)}>💾 ${lbT('lims.saveTest', 'Save test')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
   }
+
+  // The test form's Result: the choices are shown for a choice
+  window.limsTestFormType = function (sel) { const box = document.getElementById('tf_choiceBox'); if (box && sel) box.style.display = sel.value === 'choice' ? '' : 'none'; };
 
   window.limsSaveTest = async function(existingId) {
     if (saveStopped(existingId, 'a test')) return;
@@ -5517,42 +5635,42 @@
     const shown = allTests.filter(t => !t.retired || linkedTests.has(String(t.id)));
     const today = localDay();
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Instruments',view:'instruments'},{label:isNew?'Add instrument':'Edit '+i.name,view:'instrument-form'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add new instrument':'Edit '+esc(i.name)}</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.instruments', 'Instruments'),view:'instruments'},{label:isNew?tt('lims.addInstrument', 'Add instrument'):lbF('lims.editNamed', 'Edit {name}', { name: i.name }),view:'instrument-form'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew ? lbT('lims.addNewInstrument', 'Add new instrument') : esc(lbF('lims.editNamed', 'Edit {name}', { name: i.name }))}</h2></div>
       <div class="lims-card">
-        <div class="lims-section-title">Instrument details</div>
+        <div class="lims-section-title">${lbT('lims.instrumentDetails', 'Instrument details')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field lims-field-wide"><label>Name *</label><input id="if_name" class="lims-search" value="${esc(i.name)}" placeholder="e.g. pH Meter — Bench"></div>
-          <div class="lims-field"><label>Model</label><input id="if_model" class="lims-search" value="${esc(i.model)}" placeholder="e.g. Hanna HI-5522"></div>
-          <div class="lims-field"><label>Serial number</label><input id="if_serial" class="lims-search" value="${esc(i.serial)}" placeholder="e.g. HI25501"></div>
-          <div class="lims-field"><label>Location</label><input id="if_location" class="lims-search" value="${esc(i.location)}" placeholder="e.g. Lab A — Bench 1"></div>
-          <div class="lims-field"><label>Calibration interval (days) *</label><input id="if_calIntDays" type="number" min="1" step="1" class="lims-search" value="${esc(i.calIntDays||90)}"></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.name', 'Name')} *</label><input id="if_name" class="lims-search" value="${esc(i.name)}" placeholder="e.g. pH Meter — Bench"></div>
+          <div class="lims-field"><label>${lbT('lims.model', 'Model')}</label><input id="if_model" class="lims-search" value="${esc(i.model)}" placeholder="e.g. Hanna HI-5522"></div>
+          <div class="lims-field"><label>${lbT('lims.serialNumber', 'Serial number')}</label><input id="if_serial" class="lims-search" value="${esc(i.serial)}" placeholder="e.g. HI25501"></div>
+          <div class="lims-field"><label>${lbT('lims.location', 'Location')}</label><input id="if_location" class="lims-search" value="${esc(i.location)}" placeholder="e.g. Lab A — Bench 1"></div>
+          <div class="lims-field"><label>${lbT('lims.calIntervalDays', 'Calibration interval (days)')} *</label><input id="if_calIntDays" type="number" min="1" step="1" class="lims-search" value="${esc(i.calIntDays||90)}"></div>
           ${cals.length ? `
-          <div class="lims-field"><label>Last calibration</label><div>${fmtDate(st.lastCal)}</div></div>
-          <div class="lims-field"><label>Next calibration</label><div>${fmtDate(st.nextCal)} ${instChip(st)}</div></div>
-          <div class="lims-field lims-field-wide"><div style="font-size:12px;color:var(--muted);">These dates come from its calibration records. Log a calibration on the instrument’s page to change them.</div></div>` : `
-          <div class="lims-field"><label>Last calibration</label><input id="if_lastCal" type="date" class="lims-search" max="${today}" value="${esc(String(i.lastCal||'').slice(0,10))}"></div>
-          <div class="lims-field"><label>Next calibration</label><input id="if_nextCal" type="date" class="lims-search" value="${esc(String(i.nextCal||'').slice(0,10))}"><div style="font-size:12px;color:var(--muted);margin-top:4px;">Empty: the interval on from the last calibration. Once a calibration is logged, the dates come from its records.</div></div>`}
-          <div class="lims-field"><label>Status</label>
+          <div class="lims-field"><label>${lbT('lims.lastCalibration', 'Last calibration')}</label><div>${fmtDate(st.lastCal)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.nextCalibration', 'Next calibration')}</label><div>${fmtDate(st.nextCal)} ${instChip(st)}</div></div>
+          <div class="lims-field lims-field-wide"><div style="font-size:12px;color:var(--muted);">${lbT('lims.instDatesNote', 'These dates come from its calibration records. Log a calibration on the instrument’s page to change them.')}</div></div>` : `
+          <div class="lims-field"><label>${lbT('lims.lastCalibration', 'Last calibration')}</label><input id="if_lastCal" type="date" class="lims-search" max="${today}" value="${esc(String(i.lastCal||'').slice(0,10))}"></div>
+          <div class="lims-field"><label>${lbT('lims.nextCalibration', 'Next calibration')}</label><input id="if_nextCal" type="date" class="lims-search" value="${esc(String(i.nextCal||'').slice(0,10))}"><div style="font-size:12px;color:var(--muted);margin-top:4px;">${lbT('lims.instNextCalHint', 'Empty: the interval on from the last calibration. Once a calibration is logged, the dates come from its records.')}</div></div>`}
+          <div class="lims-field"><label>${lbT('lims.status', 'Status')}</label>
             <select id="if_status" class="lims-search">
-              <option value="active"  ${!i.status||i.status==='active' ?'selected':''}>Active</option>
-              <option value="paused"  ${i.status==='paused' ?'selected':''}>Paused (out of service)</option>
-              <option value="retired" ${i.status==='retired'?'selected':''}>Retired</option>
+              <option value="active"  ${!i.status||i.status==='active' ?'selected':''}>${lbT('lims.active', 'Active')}</option>
+              <option value="paused"  ${i.status==='paused' ?'selected':''}>${lbT('lims.inst.pausedLong', 'Paused (out of service)')}</option>
+              <option value="retired" ${i.status==='retired'?'selected':''}>${lbT('lims.retired', 'Retired')}</option>
             </select>
           </div>
         </div>
-        <div class="lims-section-title" style="margin-top:18px;">Linked tests</div>
-        <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">Tick which catalogue tests this instrument is used for.</p>
+        <div class="lims-section-title" style="margin-top:18px;">${lbT('lims.linkedTests', 'Linked tests')}</div>
+        <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">${lbT('lims.linkedTestsNote', 'Tick which catalogue tests this instrument is used for.')}</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:280px;overflow-y:auto;border:1px solid var(--border,rgba(0,0,0,0.08));padding:10px;border-radius:8px;">
           ${shown.length ? shown.slice().sort((a, b) => (recCats(shown).indexOf(recCat(a)) - recCats(shown).indexOf(recCat(b))) || recByName(a, b)).map(t => `
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
               <input type="checkbox" class="if_test" value="${esc(t.id)}" ${linkedTests.has(String(t.id))?'checked':''}>
-              <span><strong>${esc(t.code)}</strong> · ${esc(t.name)}${t.retired ? ' (retired)' : ''}</span>
-            </label>`).join('') : '<div style="opacity:0.6;font-size:12px;">No tests in catalogue yet — add some under Tests first.</div>'}
+              <span><strong>${esc(t.code)}</strong> · ${esc(t.name)}${t.retired ? ' ' + lbT('lims.retiredParen', '(retired)') : ''}</span>
+            </label>`).join('') : `<div style="opacity:0.6;font-size:12px;">${lbT('lims.noTestsYetAdd', 'No tests in catalogue yet — add some under Tests first.')}</div>`}
         </div>
         <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveInstrument(${isNew?'null':jsId(i.id)})">💾 Save instrument</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveInstrument', isNew ? null : i.id)}>💾 ${lbT('lims.saveInstrument', 'Save instrument')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
@@ -5641,45 +5759,46 @@
       : revising ? Object.assign({}, rec, rec.draft || { ver: nextVer(rec.ver), effective: '' }) : rec;
     const users = await DB.all('users');
     const types = ['SOP','QM','Form','Policy','Work Instruction','Method','Quality Manual','Other'];
+    const docName = revising ? lbF('lims.reviseNamed', 'Revise {name}', { name: d.code||d.title }) : lbF('lims.editNamed', 'Edit {name}', { name: d.code||d.title });
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Documents',view:'documents'},{label:isNew?'Add document':(revising?'Revise ':'Edit ')+(d.code||d.title),view:'document-form'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add controlled document':(revising?'Revise ':'Edit ')+esc(d.code||d.title)}</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.documents', 'Documents'),view:'documents'},{label:isNew?tt('lims.addDocument', 'Add document'):docName,view:'document-form'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew ? lbT('lims.addControlledDocument', 'Add controlled document') : esc(docName)}</h2></div>
       ${revising ? `<div class="lims-card" style="border-left:4px solid var(--warn-ink,#9A6400);font-size:13px;">Version ${esc(rec.ver||'—')} is approved and stays in use. This is the next version: it is a draft until an owner approves it.</div>` : ''}
-      ${isNew || (rec && rec.status === 'draft') ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">A new document is a draft. An owner approves it on its page; it prints marked DRAFT until then.</div>` : ''}
+      ${isNew || (rec && rec.status === 'draft') ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">${lbT('lims.docDraftNote', 'A new document is a draft. An owner approves it on its page; it prints marked DRAFT until then.')}</div>` : ''}
       <div class="lims-card">
-        <div class="lims-section-title">Document details</div>
+        <div class="lims-section-title">${lbT('lims.documentDetails', 'Document details')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field"><label>Code</label><input id="df_code" class="lims-search" value="${esc(d.code)}" placeholder="e.g. SOP-001"></div>
-          <div class="lims-field lims-field-wide"><label>Title *</label><input id="df_title" class="lims-search" value="${esc(d.title)}" placeholder="e.g. Sample receipt and chain of custody"></div>
-          <div class="lims-field"><label>Type</label>
+          <div class="lims-field"><label>${lbT('lims.code', 'Code')}</label><input id="df_code" class="lims-search" value="${esc(d.code)}" placeholder="e.g. SOP-001"></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.title', 'Title')} *</label><input id="df_title" class="lims-search" value="${esc(d.title)}" placeholder="e.g. Sample receipt and chain of custody"></div>
+          <div class="lims-field"><label>${lbT('lims.type', 'Type')}</label>
             <select id="df_type" class="lims-search">
               ${types.map(t=>`<option value="${esc(t)}" ${d.type===t?'selected':''}>${t}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Version</label><input id="df_ver" class="lims-search" value="${esc(d.ver)}" placeholder="e.g. 1.0"></div>
-          <div class="lims-field"><label>Review by</label><input id="df_review" type="date" class="lims-search" value="${esc(String(d.review||'').slice(0,10))}"></div>
-          <div class="lims-field"><label>Owner</label>
+          <div class="lims-field"><label>${lbT('lims.version', 'Version')}</label><input id="df_ver" class="lims-search" value="${esc(d.ver)}" placeholder="e.g. 1.0"></div>
+          <div class="lims-field"><label>${lbT('lims.reviewBy', 'Review by')}</label><input id="df_review" type="date" class="lims-search" value="${esc(String(d.review||'').slice(0,10))}"></div>
+          <div class="lims-field"><label>${lbT('lims.owner', 'Owner')}</label>
             <select id="df_owner" class="lims-search">
-              <option value="">— unassigned —</option>
+              <option value="">${lbT('lims.unassigned', '— unassigned —')}</option>
               ${users.map(u=>`<option value="${esc(u.id)}" ${d.owner===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}
             </select>
           </div>
         </div>
       </div>
       <div class="lims-card">
-        <div class="lims-section-title">Document content</div>
+        <div class="lims-section-title">${lbT('lims.documentContent', 'Document content')}</div>
         <p style="color:#6b7684;font-size:12px;margin:0 0 6px;">
           <strong>Light formatting:</strong>
           <code>## Heading</code> · <code>### Sub-heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- bullet</code> · <code>1. numbered</code> · blank line = new paragraph
         </p>
         <textarea id="df_content" class="lims-search"
           style="width:100%;min-height:340px;font-family:inherit;line-height:1.5;padding:12px;font-size:14px;resize:vertical;"
-          placeholder="## Purpose&#10;Describe what this SOP covers.&#10;&#10;## Scope&#10;Who and what it applies to.&#10;&#10;## Procedure&#10;1. First step&#10;2. Second step&#10;3. Third step&#10;&#10;## References&#10;- SANS 241:2015&#10;- ISO/IEC 17025">${esc(d.content||'')}</textarea>
+          placeholder="## Purpose&#10;Describe what this SOP covers.&#10;&#10;## Scope&#10;Who and what it applies to.&#10;&#10;## Procedure&#10;1. First step&#10;2. Second step&#10;3. Third step&#10;&#10;## References&#10;- SANS 241:2015&#10;- ISO/IEC 17025" aria-label="${lbT('lims.documentContent', 'Document content')}">${esc(d.content||'')}</textarea>
       </div>
       <div class="lims-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveDocument(${isNew?'null':jsId(rec.id)})">💾 ${revising ? 'Save the revision' : 'Save document'}</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveDocument', isNew ? null : rec.id)}>💾 ${revising ? lbT('lims.saveRevision', 'Save the revision') : lbT('lims.saveDocument', 'Save document')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
@@ -5789,43 +5908,43 @@
     const users = await DB.all('users');
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
     const rendered = renderDocMarkdownLight(d.content || '');
-    const revChip = d.status === 'retired' ? '' : recDueChip(d.review, 90, { missing: 'No date', overdue: 'Overdue', soon: 'Due' });
-    const owner = limsCanSignOff(), id = escJs(d.id);
+    const revChip = d.status === 'retired' ? '' : lbDue(d.review, 90, { missing: tt('lims.noDate', 'No date'), overdue: tt('lims.overdue', 'Overdue'), soon: tt('lims.dueNd', 'Due {n}d') });
+    const owner = limsCanSignOff();
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Documents',view:'documents'},{label:d.code||d.title,view:'document',params:{id:d.id}}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.documents', 'Documents'),view:'documents'},{label:d.code||d.title,view:'document',params:{id:d.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(d.code?d.code+' · ':'')}${esc(d.title)}</h2>
         ${chip(statusWord(d.status), d.status==='approved'?'ok':d.status==='retired'?'neutral':'warn')}
         <div style="flex:1"></div>
-        ${d.content?`<button class="lims-btn primary" onclick="limsDocumentPdf('${id}')">🖨️ Print PDF</button>`:''}
-        ${owner && d.status==='draft'?`<button class="lims-btn" onclick="limsDocApprove('${id}')">✔ Approve</button>`:''}
-        ${owner && d.status!=='retired'?`<button class="lims-btn ghost" onclick="limsGo('document-form',{id:'${id}'})">✏️ ${d.status==='approved'?(d.draft?'Edit the revision':'Revise'):'Edit'}</button>`:''}
-        ${owner && d.status==='approved'?`<button class="lims-btn ghost" onclick="limsDocRetire('${id}')">Retire</button>`:''}
+        ${d.content?`<button class="lims-btn primary"${act('limsDocumentPdf', d.id)}>🖨️ ${lbT('lims.printPdf', 'Print PDF')}</button>`:''}
+        ${owner && d.status==='draft'?`<button class="lims-btn"${act('limsDocApprove', d.id)}>✔ ${lbT('lims.approve', 'Approve')}</button>`:''}
+        ${owner && d.status!=='retired'?`<button class="lims-btn ghost"${go('document-form', { id: d.id })}>✏️ ${d.status==='approved'?(d.draft?lbT('lims.editRevision', 'Edit the revision'):lbT('lims.revise', 'Revise')):lbT('lims.edit', 'Edit')}</button>`:''}
+        ${owner && d.status==='approved'?`<button class="lims-btn ghost"${act('limsDocRetire', d.id)}>${lbT('lims.retire', 'Retire')}</button>`:''}
       </div>
       ${d.draft ? `<div class="lims-card" style="border-left:4px solid var(--warn-ink,#9A6400);">
-        <strong>Revision ${esc(d.draft.ver||'')} drafted</strong> <span style="color:var(--muted);font-size:12px;">by ${esc(d.draft.byName||userMap[d.draft.by]||'')}, ${fmtDT(d.draft.at)}</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="lims-btn" onclick="limsDocumentPdf('${id}','draft')">🖨️ Print the draft</button>${owner?`<button class="lims-btn primary" onclick="limsDocApprove('${id}')">✔ Approve the revision</button><button class="lims-btn ghost" onclick="limsDocDropRevision('${id}')">Throw it away</button>`:''}</div>
+        <strong>${esc(lbF('lims.revisionVerDrafted', 'Revision {ver} drafted', { ver: d.draft.ver || '' }))}</strong> <span style="color:var(--muted);font-size:12px;">${esc(lbF('lims.byNameWhen', 'by {name}, {when}', { name: d.draft.byName || userMap[d.draft.by] || '', when: fmtDT(d.draft.at) }))}</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="lims-btn"${act('limsDocumentPdf', d.id, 'draft')}>🖨️ ${lbT('lims.printDraft', 'Print the draft')}</button>${owner?`<button class="lims-btn primary"${act('limsDocApprove', d.id)}>✔ ${lbT('lims.approveRevision', 'Approve the revision')}</button><button class="lims-btn ghost"${act('limsDocDropRevision', d.id)}>${lbT('lims.throwAway', 'Throw it away')}</button>`:''}</div>
       </div>` : ''}
       ${d.status==='retired' ? `<div class="lims-card" style="border-left:4px solid #888;">Retired ${fmtDate(d.retiredAt)}${d.retiredByName?' by '+esc(d.retiredByName):''}${d.retireReason?': '+esc(d.retireReason):''}</div>` : ''}
       <div class="lims-card">
         <div class="lims-fieldgrid">
-          <div class="lims-field"><label>Type</label><div>${esc(d.type)}</div></div>
-          <div class="lims-field"><label>Version</label><div>${esc(d.ver)}</div></div>
-          <div class="lims-field"><label>Effective</label><div>${d.status==='draft'?'Not approved yet':fmtDate(d.effective)}</div></div>
-          <div class="lims-field"><label>Approved</label><div>${d.approvedAt?fmtDate(d.approvedAt)+(d.approvedByName?' by '+esc(d.approvedByName):''):'—'}</div></div>
-          <div class="lims-field"><label>Review by</label><div>${fmtDate(d.review)} ${revChip}</div></div>
-          <div class="lims-field"><label>Owner</label><div>${esc(userMap[d.owner]||'—')}</div></div>
+          <div class="lims-field"><label>${lbT('lims.type', 'Type')}</label><div>${esc(d.type)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.version', 'Version')}</label><div>${esc(d.ver)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.effective', 'Effective')}</label><div>${d.status==='draft'?lbT('lims.notApprovedYet', 'Not approved yet'):fmtDate(d.effective)}</div></div>
+          <div class="lims-field"><label>${lbT('lims.approved', 'Approved')}</label><div>${d.approvedAt?(d.approvedByName?esc(lbF('lims.whenBy', '{when} by {name}', { when: fmtDate(d.approvedAt), name: d.approvedByName })):fmtDate(d.approvedAt)):'—'}</div></div>
+          <div class="lims-field"><label>${lbT('lims.reviewBy', 'Review by')}</label><div>${fmtDate(d.review)} ${revChip}</div></div>
+          <div class="lims-field"><label>${lbT('lims.owner', 'Owner')}</label><div>${esc(userMap[d.owner]||'—')}</div></div>
         </div>
       </div>
       <div class="lims-card">
-        <div class="lims-section-title">Document body</div>
+        <div class="lims-section-title">${lbT('lims.documentBody', 'Document body')}</div>
         ${d.content
           ? `<div class="hg-doc-body" style="line-height:1.6;font-size:14.5px;">${rendered}</div>`
-          : '<div class="lims-empty">No content has been written yet.</div>'}
+          : `<div class="lims-empty">${lbT('lims.noContentYet', 'No content has been written yet.')}</div>`}
       </div>
-      ${(d.versions||[]).length ? `<div class="lims-card"><div class="lims-section-title">Earlier versions</div>
-        <table class="lims-table compact"><thead><tr><th>Version</th><th>Approved</th><th>Replaced</th><th></th></tr></thead>
-        <tbody>${d.versions.map((v,i)=>`<tr><td>${esc(v.ver||'—')}</td><td>${v.approvedAt?fmtDate(v.approvedAt)+(v.approvedByName?' · '+esc(v.approvedByName):''):'—'}</td><td>${fmtDate(v.supersededAt)}</td><td>${v.content?`<button class="lims-btn ghost" onclick="limsDocumentPdf('${id}',${i})">🖨️</button>`:''}</td></tr>`).reverse().join('')}</tbody></table></div>` : ''}
+      ${(d.versions||[]).length ? `<div class="lims-card"><div class="lims-section-title">${lbT('lims.earlierVersions', 'Earlier versions')}</div>
+        <table class="lims-table compact">${lbHead([['lims.version', 'Version'], ['lims.approved', 'Approved'], ['lims.replaced', 'Replaced'], ''])}
+        <tbody>${d.versions.map((v,i)=>`<tr><td>${esc(v.ver||'—')}</td><td>${v.approvedAt?fmtDate(v.approvedAt)+(v.approvedByName?' · '+esc(v.approvedByName):''):'—'}</td><td>${fmtDate(v.supersededAt)}</td><td>${v.content?`<button class="lims-btn ghost" title="${esc(lbF('lims.printVersion', 'Print version {ver}', { ver: v.ver || '—' }))}"${act('limsDocumentPdf', d.id, i)}>🖨️</button>`:''}</td></tr>`).reverse().join('')}</tbody></table></div>` : ''}
     `;
   }
 
@@ -6011,39 +6130,39 @@
     const units    = [...new Set([...existingUnits,    'mL','L','g','kg','sachets','set','tablets','units','vials'])];
     const storages = [...new Set([...existingStorages, 'Room Temp','+4 °C','-20 °C','-80 °C','Dry','Dark, cool','Flammable cabinet','Acid cabinet','Reagent shelf'])];
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Inventory',view:'inventory'},{label:isNew?'Add reagent':'Edit '+it.name,view:'inventory-form'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add new reagent / consumable':'Edit '+esc(it.name)}</h2>${it.status === 'retired' ? chip('Out of use', 'neutral') : ''}</div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.inventory', 'Inventory'),view:'inventory'},{label:isNew?tt('lims.addReagent', 'Add reagent'):lbF('lims.editNamed', 'Edit {name}', { name: it.name }),view:'inventory-form'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew ? lbT('lims.addNewReagent', 'Add new reagent / consumable') : esc(lbF('lims.editNamed', 'Edit {name}', { name: it.name }))}</h2>${it.status === 'retired' ? chip(tt('lims.outOfUse', 'Out of use'), 'neutral') : ''}</div>
       <div class="lims-card">
-        <div class="lims-section-title">Reagent details</div>
+        <div class="lims-section-title">${lbT('lims.reagentDetails', 'Reagent details')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field lims-field-wide"><label>Name *</label><input id="rf_name" class="lims-search" value="${esc(it.name)}" placeholder="e.g. pH Buffer 7.00"></div>
-          <div class="lims-field"><label>Lot / batch</label><input id="rf_lot" class="lims-search" value="${esc(it.lot)}" placeholder="e.g. PH7-2025-118"></div>
-          <div class="lims-field"><label>Supplier</label><input id="rf_supplier" class="lims-search" value="${esc(it.supplier)}" placeholder="e.g. Hanna, Hach, Merck"></div>
-          <div class="lims-field"><label>Received</label><input id="rf_received" type="date" class="lims-search" max="${localDay()}" value="${esc(String(dateOf(it.received)||'').slice(0,10))}"></div>
-          <div class="lims-field"><label>Expiry</label><input id="rf_expiry" type="date" class="lims-search" value="${esc(String(dateOf(it.expiry)||'').slice(0,10))}"></div>
-          <div class="lims-field"><label>Quantity</label><input id="rf_qty" type="number" step="any" min="0" class="lims-search" value="${esc(it.qty!=null?it.qty:0)}"></div>
-          <div class="lims-field"><label>Unit</label>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.name', 'Name')} *</label><input id="rf_name" class="lims-search" value="${esc(it.name)}" placeholder="e.g. pH Buffer 7.00"></div>
+          <div class="lims-field"><label>${lbT('lims.lotBatch', 'Lot / batch')}</label><input id="rf_lot" class="lims-search" value="${esc(it.lot)}" placeholder="e.g. PH7-2025-118"></div>
+          <div class="lims-field"><label>${lbT('lims.supplier', 'Supplier')}</label><input id="rf_supplier" class="lims-search" value="${esc(it.supplier)}" placeholder="e.g. Hanna, Hach, Merck"></div>
+          <div class="lims-field"><label>${lbT('lims.received', 'Received')}</label><input id="rf_received" type="date" class="lims-search" max="${localDay()}" value="${esc(String(dateOf(it.received)||'').slice(0,10))}"></div>
+          <div class="lims-field"><label>${lbT('lims.expiry', 'Expiry')}</label><input id="rf_expiry" type="date" class="lims-search" value="${esc(String(dateOf(it.expiry)||'').slice(0,10))}"></div>
+          <div class="lims-field"><label>${lbT('lims.quantity', 'Quantity')}</label><input id="rf_qty" type="number" step="any" min="0" class="lims-search" value="${esc(it.qty!=null?it.qty:0)}"></div>
+          <div class="lims-field"><label>${lbT('lims.unit', 'Unit')}</label>
             <select id="rf_unit" class="lims-search">
               ${units.map(u=>`<option value="${esc(u)}" ${it.unit===u?'selected':''}>${esc(u)}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Min stock (re-order trigger)</label><input id="rf_min" type="number" step="any" min="0" class="lims-search" value="${esc(it.min!=null?it.min:0)}"></div>
-          <div class="lims-field"><label>Storage</label>
+          <div class="lims-field"><label>${lbT('lims.minStock', 'Min stock (re-order trigger)')}</label><input id="rf_min" type="number" step="any" min="0" class="lims-search" value="${esc(it.min!=null?it.min:0)}"></div>
+          <div class="lims-field"><label>${lbT('lims.storage', 'Storage')}</label>
             <select id="rf_storage" class="lims-search">
               ${storages.map(s=>`<option value="${esc(s)}" ${it.storage===s?'selected':''}>${esc(s)}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Certificate of Analysis on file</label>
+          <div class="lims-field"><label>${lbT('lims.coaOnFile', 'Certificate of Analysis on file')}</label>
             <select id="rf_coa" class="lims-search">
-              <option value="false" ${!it.coa?'selected':''}>No</option>
-              <option value="true"  ${ it.coa?'selected':''}>Yes</option>
+              <option value="false" ${!it.coa?'selected':''}>${lbT('lims.no', 'No')}</option>
+              <option value="true"  ${ it.coa?'selected':''}>${lbT('lims.yes', 'Yes')}</option>
             </select>
           </div>
-          <div class="lims-field lims-field-wide"><label>Notes</label><input id="rf_notes" class="lims-search" value="${esc(it.notes||'')}" placeholder="Anything operators should know"></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.notes', 'Notes')}</label><input id="rf_notes" class="lims-search" value="${esc(it.notes||'')}" placeholder="Anything operators should know"></div>
         </div>
         <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveInventory(${isNew?'null':jsId(it.id)})">💾 Save reagent</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveInventory', isNew ? null : it.id)}>💾 ${lbT('lims.saveReagent', 'Save reagent')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
         <p style="font-size:12px;color:#6b7684;margin-top:10px;">When stock drops below the min, it'll show a "Low stock" chip on the Inventory list and trigger an alert on the LIMS Dashboard. When expiry is within 30 days, the same happens with a yellow "Expires in Xd" chip.</p>
       </div>
@@ -6145,25 +6264,30 @@
     const tests = await DB.all('tests');
     const testMap = Object.fromEntries(tests.map(t=>[String(t.id),t]));
     const own = limsCanSignOff();
+    // H8: the name, the description or a test's code; 50 at a time
+    const found = listFind('profiles', profiles, p => [p.name, p.description, recProfileTests(p, testMap).map(t => t.code).join(' ')].join(' '));
+    const page = listPage('profiles', found);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Test Profiles',view:'profiles'}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.profiles', 'Test Profiles'),view:'profiles'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Test Profiles <span class="lims-count">${profiles.length}</span></h2>
-        ${own?`<button class="lims-btn primary" onclick="limsGo('profile-form',{})">➕ Add profile</button>`:''}
+        <h2 class="lims-title">${lbT('lims.profiles', 'Test Profiles')} <span class="lims-count">${esc(lbCount('profiles', found.length, profiles.length))}</span></h2>
+        ${listSearch('profiles', tt('lims.searchProfiles', 'Search name, description or test code'))}
+        ${own?`<button class="lims-btn primary"${go('profile-form')}>➕ ${lbT('lims.addProfile', 'Add profile')}</button>`:''}
       </div>
       <table class="lims-table">
-        <thead><tr><th>Name</th><th>Description</th><th>Tests</th><th></th></tr></thead>
-        <tbody>${profiles.length ? profiles.map(p=>{ const go = `onclick="limsGo('profile',{id:${jsId(p.id)}})"`, ts = recProfileTests(p, testMap), live = ts.filter(t => !t.retired).length, gone = ts.length - live; return `
-          <tr>
-            <td ${go}><strong>${esc(p.name)}</strong></td>
-            <td ${go}>${esc(p.description||'')}</td>
-            <td ${go}>${esc(live)} test${live === 1 ? '' : 's'}${gone ? ` <span style="font-size:11px;color:var(--muted);">(${gone} retired, left out)</span>` : ''}</td>
+        ${lbHead([['lims.name', 'Name'], ['lims.description', 'Description'], ['lims.tests', 'Tests'], ''])}
+        <tbody>${page.rows.map(p=>{ const ts = recProfileTests(p, testMap), live = ts.filter(t => !t.retired).length, gone = ts.length - live, named = (k, en) => esc(lbF(k, en, { name: p.name })); return `
+          <tr${go('profile', { id: p.id })}>
+            <td><strong>${esc(p.name)}</strong></td>
+            <td>${esc(p.description||'')}</td>
+            <td>${esc(live === 1 ? tt('lims.oneTest', '1 test') : lbF('lims.nTests', '{n} tests', { n: live }))}${gone ? ` <span style="font-size:11px;color:var(--muted);">${esc(lbF('lims.nRetiredLeftOut', '({n} retired, left out)', { n: gone }))}</span>` : ''}</td>
             <td style="white-space:nowrap;">
-              ${own?`<button class="lims-btn ghost" title="Edit" onclick="event.stopPropagation();limsGo('profile-form',{id:${jsId(p.id)}})">✏️</button>
-              <button class="lims-btn ghost" title="Remove" onclick="event.stopPropagation();limsDeleteTestProfile(${jsId(p.id)})">🗑️</button>`:''}
+              ${own?`<button class="lims-btn ghost" title="${named('lims.editNamed', 'Edit {name}')}"${go('profile-form', { id: p.id })}>✏️</button>
+              <button class="lims-btn ghost" title="${named('lims.removeNamed', 'Remove {name}')}"${act('limsDeleteTestProfile', p.id)}>🗑️</button>`:''}
             </td>
-          </tr>`; }).join('') : '<tr><td colspan="4" class="lims-empty">No profiles yet' + (own ? ' — click ➕ Add profile to bundle some tests together.' : '. An owner adds them.') + '</td></tr>'}</tbody>
+          </tr>`; }).join('') || listNone('profiles', 4, esc(own ? lbF('lims.noProfilesAdd', 'No profiles yet — click {add} to bundle some tests together.', { add: '➕ ' + tt('lims.addProfile', 'Add profile') }) : tt('lims.noProfilesOwner', 'No profiles yet. An owner adds them.')))}</tbody>
       </table>
+      ${page.more}
     `;
   }
 
@@ -6174,27 +6298,27 @@
     const testMap = Object.fromEntries(tests.map(t=>[String(t.id),t]));
     const linked = recProfileTests(p, testMap).sort(recByName), live = linked.filter(t => !t.retired).length;
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Test Profiles',view:'profiles'},{label:p.name,view:'profile',params:{id:p.id}}])}
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.profiles', 'Test Profiles'),view:'profiles'},{label:p.name,view:'profile',params:{id:p.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(p.name)}</h2>
-        ${limsCanSignOff()?`<button class="lims-btn primary" onclick="limsGo('profile-form',{id:${jsId(p.id)}})">✏️ Edit</button>`:''}
+        ${limsCanSignOff()?`<button class="lims-btn primary"${go('profile-form', { id: p.id })}>✏️ ${lbT('lims.edit', 'Edit')}</button>`:''}
       </div>
       <div class="lims-card">
-        <div class="lims-section-title">Description</div>
+        <div class="lims-section-title">${lbT('lims.description', 'Description')}</div>
         <div>${esc(p.description||'—')}</div>
       </div>
       <div class="lims-card">
-        <div class="lims-section-title">Tests in this profile (${live})</div>
+        <div class="lims-section-title">${esc(lbF('lims.testsInProfileN', 'Tests in this profile ({n})', { n: live }))}</div>
         <table class="lims-table compact">
-          <thead><tr><th>Code</th><th>Name</th><th>Method</th><th>Unit</th><th>Risk class</th></tr></thead>
+          ${lbHead([['lims.code', 'Code'], ['lims.name', 'Name'], ['lims.method', 'Method'], ['lims.unit', 'Unit'], ['lims.riskClass', 'Risk class']])}
           <tbody>${linked.length ? linked.map(t=>`
-            <tr onclick="limsGo('test',{id:${jsId(t.id)}})">
+            <tr${go('test', { id: t.id })}>
               <td><strong>${esc(t.code)}</strong></td>
-              <td>${esc(t.name)}${t.retired ? ' ' + chip('Retired: left out of new work', 'neutral') : ''}</td>
+              <td>${esc(t.name)}${t.retired ? ' ' + chip(tt('lims.retiredLeftOut', 'Retired: left out of new work'), 'neutral') : ''}</td>
               <td>${esc(t.method)}</td>
               <td>${esc(t.unit)}</td>
               <td>${esc(t.sans241||'—')}</td>
-            </tr>`).join('') : '<tr><td colspan="5" class="lims-empty">No tests in this profile yet.</td></tr>'}</tbody>
+            </tr>`).join('') : `<tr><td colspan="5" class="lims-empty">${lbT('lims.noTestsInProfile', 'No tests in this profile yet.')}</td></tr>`}</tbody>
         </table>
       </div>
     `;
@@ -6211,19 +6335,19 @@
     const shown = tests.filter(t => !t.retired || linked.has(String(t.id)));
     const cats = recCats(shown);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Test Profiles',view:'profiles'},{label:isNew?'Add profile':'Edit '+p.name,view:'profile-form'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add test profile':'Edit '+esc(p.name)}</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:tt('lims.profiles', 'Test Profiles'),view:'profiles'},{label:isNew?tt('lims.addProfile', 'Add profile'):lbF('lims.editNamed', 'Edit {name}', { name: p.name }),view:'profile-form'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew ? lbT('lims.addTestProfile', 'Add test profile') : esc(lbF('lims.editNamed', 'Edit {name}', { name: p.name }))}</h2></div>
       <div class="lims-card">
-        <div class="lims-section-title">Profile details</div>
+        <div class="lims-section-title">${lbT('lims.profileDetails', 'Profile details')}</div>
         <div class="lims-fieldgrid">
-          <div class="lims-field lims-field-wide"><label>Name *</label><input id="pf_name" class="lims-search" value="${esc(p.name)}" placeholder="e.g. Potable water — full SANS 241"></div>
-          <div class="lims-field lims-field-wide"><label>Description</label><input id="pf_description" class="lims-search" value="${esc(p.description)}" placeholder="When to use this profile"></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.name', 'Name')} *</label><input id="pf_name" class="lims-search" value="${esc(p.name)}" placeholder="e.g. Potable water — full SANS 241"></div>
+          <div class="lims-field lims-field-wide"><label>${lbT('lims.description', 'Description')}</label><input id="pf_description" class="lims-search" value="${esc(p.description)}" placeholder="When to use this profile"></div>
         </div>
-        <div class="lims-section-title" style="margin-top:18px;">Tests in this profile *</div>
-        <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">Tick all the tests that should run when this profile is selected on a sample.</p>
+        <div class="lims-section-title" style="margin-top:18px;">${lbT('lims.testsInProfile', 'Tests in this profile')} *</div>
+        <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">${lbT('lims.profileTestsNote', 'Tick all the tests that should run when this profile is selected on a sample.')}</p>
         <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <button class="lims-btn ghost" type="button" onclick="document.querySelectorAll('.pf_test').forEach(c=>c.checked=true);">Select all</button>
-          <button class="lims-btn ghost" type="button" onclick="document.querySelectorAll('.pf_test').forEach(c=>c.checked=false);">Clear all</button>
+          <button class="lims-btn ghost" type="button"${act('limsProfileTick', true)}>${lbT('lims.selectAll', 'Select all')}</button>
+          <button class="lims-btn ghost" type="button"${act('limsProfileTick', false)}>${lbT('lims.clearAll', 'Clear all')}</button>
         </div>
         <div style="max-height:380px;overflow-y:auto;border:1px solid var(--border,rgba(0,0,0,0.08));padding:10px;border-radius:8px;">
           ${cats.map(cat=>`
@@ -6233,19 +6357,21 @@
                 ${shown.filter(t=>recCat(t)===cat).sort(recByName).map(t=>`
                   <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
                     <input type="checkbox" class="pf_test" value="${esc(t.id)}" ${linked.has(String(t.id))?'checked':''}>
-                    <span><strong>${esc(t.code)}</strong> · ${esc(t.name)}${t.retired ? ' (retired: untick to take it out)' : ''}</span>
+                    <span><strong>${esc(t.code)}</strong> · ${esc(t.name)}${t.retired ? ' ' + lbT('lims.retiredUntick', '(retired: untick to take it out)') : ''}</span>
                   </label>`).join('')}
               </div>
             </div>
-          `).join('') || '<div style="opacity:0.6;">No tests in catalogue yet — add some under Tests first.</div>'}
+          `).join('') || `<div style="opacity:0.6;">${lbT('lims.noTestsYetAdd', 'No tests in catalogue yet — add some under Tests first.')}</div>`}
         </div>
         <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveTestProfile(${isNew?'null':jsId(p.id)})">💾 Save profile</button>
-          <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
+          <button class="lims-btn primary"${act('limsSaveTestProfile', isNew ? null : p.id)}>💾 ${lbT('lims.saveProfile', 'Save profile')}</button>
+          <button class="lims-btn ghost"${act('limsBack')}>${lbT('lims.cancel', 'Cancel')}</button>
         </div>
       </div>
     `;
   }
+  // The profile form's Select all and Clear all: every test ticked, or none (saved with the form)
+  window.limsProfileTick = function (on) { document.querySelectorAll('.pf_test').forEach(function (c) { c.checked = !!on; }); };
 
   window.limsSaveTestProfile = async function(existingId) {
     if (saveStopped(existingId, 'a test profile')) return;
