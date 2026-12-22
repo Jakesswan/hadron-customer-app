@@ -253,7 +253,7 @@
         'lims.admin':                 'Admin',
         'lims.activeSamples':         'Active samples',
         'lims.pendingReview':         'Pending review',
-        'lims.calOverdue':            'Cal overdue/due',
+        'lims.calOverdue':            'Cal overdue or due',
         'lims.openNCs':               'Open NCs / CAPAs',
         'lims.addClient':             'Add client',
         'lims.addOperator':           'Add operator',

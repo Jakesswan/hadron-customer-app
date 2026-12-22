@@ -1110,7 +1110,7 @@
       <div class="lims-kpis">
         <div class="lims-kpi" onclick="limsGo('samples',{filter:'active'})"><div class="v">${active}</div><div class="l">${esc(tt('lims.activeSamples','Active samples'))}</div></div>
         <div class="lims-kpi" onclick="limsGo('results',{filter:'pending-review'})"><div class="v">${pending}</div><div class="l">${esc(tt('lims.pendingReview','Pending review'))}</div></div>
-        <div class="lims-kpi" onclick="limsGo('instruments',{filter:'cal-due'})"><div class="v">${overdueCals}</div><div class="l">${esc(tt('lims.calOverdue','Cal overdue/due'))}</div></div>
+        <div class="lims-kpi" onclick="limsGo('instruments',{filter:'cal-due'})"><div class="v">${overdueCals}</div><div class="l">${esc(tt('lims.calOverdue','Cal overdue or due'))}</div></div>
         <div class="lims-kpi" onclick="limsGo('ncs')"><div class="v">${openNCs}</div><div class="l">${esc(tt('lims.openNCs','Open NCs / CAPAs'))}</div></div>
       </div>
 
@@ -1710,11 +1710,21 @@
   }
   // Three letters of the lab's name (I3: "HAD" was on every lab's stickers): Hadron's HAD; LAB when the name has fewer than three.
   // (Always three: a worksheet's code is cut from a sample number.)
+  // Before the profile has loaded (an offline start), the letters this phone last used for this account, so Hadron's samples stay
+  // HAD-… and another lab's keep its own.
+  const PREFIX_KEY = 'hg-lims-prefix';
   function samplePrefix() {
+    const p = window.HG_PROFILE || null, loaded = !!(p && p.organisation_id);
+    let who = null; try { who = (p && p.id) || localStorage.getItem('hg-last-uid'); } catch (_) {}
+    if (!loaded) {
+      try { const k = JSON.parse(localStorage.getItem(PREFIX_KEY) || 'null'); if (k && who && k.uid === who && /^[A-Z]{3}$/.test(k.prefix || '')) return k.prefix; } catch (_) {}
+    }
     const lab = limsLab();
-    if (lab.accredited) return 'HAD';
-    const letters = String(lab.name || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
-    return letters.length >= 3 ? letters.slice(0, 3) : 'LAB';
+    let out = 'LAB';
+    if (lab.accredited) out = 'HAD';
+    else { const letters = String(lab.name || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase(); if (letters.length >= 3) out = letters.slice(0, 3); }
+    if (loaded && who) { try { localStorage.setItem(PREFIX_KEY, JSON.stringify({ uid: who, prefix: out })); } catch (_) {} }
+    return out;
   }
 
   async function renderSampleForm(root) {
@@ -3401,14 +3411,18 @@
   async function renderInstruments(root) {
     const list = await DB.all('instruments'), cals = await DB.all('calibrations');
     const own = limsCanSignOff();
+    // From the dashboard's "Cal overdue or due" figure ({ filter: 'cal-due' }): only the instruments in use that need a calibration
+    const due = S.params && S.params.filter === 'cal-due';
     const rows = list.map(i => ({ i, st: limsInstrumentState(i, cals) }))
+      .filter(x => !due || ['overdue', 'failed', 'soon', 'missing'].indexOf(x.st.state) >= 0)
       .sort((a, b) => (INST_ORDER[a.st.state] - INST_ORDER[b.st.state]) || String(a.st.nextCal || '9999').localeCompare(String(b.st.nextCal || '9999')) || String(a.i.name || '').localeCompare(String(b.i.name || '')));
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Instruments',view:'instruments'}])}
       <div class="lims-toolbar">
-        <h2 class="lims-title">Instruments <span class="lims-count">${list.filter(i => i.status !== 'retired').length}</span></h2>
+        <h2 class="lims-title">Instruments <span class="lims-count">${due ? rows.length : list.filter(i => i.status !== 'retired').length}</span></h2>
         ${own?`<button class="lims-btn primary" onclick="limsGo('instrument-form',{})">➕ Add instrument</button>`:''}
       </div>
+      ${due ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">Showing the instruments that need a calibration: overdue, failed, due within 14 days or with no date. <a href="#" onclick="event.preventDefault();limsGo('instruments')">Show all</a></p>` : ''}
       <table class="lims-table">
         <thead><tr><th>Instrument</th><th>Model</th><th>Serial</th><th>Location</th><th>Cal interval</th><th>Last cal</th><th>Next cal</th><th>Status</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map(({ i, st }) => {
