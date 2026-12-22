@@ -368,6 +368,32 @@ as $$
    where lc.id = p_id and public.current_org() is not null and c.portal_org = public.current_org()
 $$;
 
+-- The results those certificates printed, for Trends: one row per result on each sample's latest certificate (p_since: issued
+-- from then on), newest first.
+create or replace function public.hg_portal_results(p_since timestamptz default null)
+returns jsonb language sql stable security definer set search_path = public
+as $$
+  select coalesce(jsonb_agg(r order by r ->> 'issued_at' desc), '[]'::jsonb) from (
+    select jsonb_build_object('certificate', lc.id, 'coa_no', lc.coa_no, 'issued_at', lc.issued_at, 'lab', o.name, 'customer', c.name,
+             'sample_no', s.sample_no, 'barcode', lc.content -> 'sample' ->> 'barcode', 'description', lc.content -> 'sample' ->> 'description',
+             'point', lc.content -> 'sample' ->> 'point', 'sampled_at', coalesce(lc.content -> 'sample' ->> 'sampledAt', s.sampled_at::text),
+             'test_id', x ->> 'testId', 'code', x ->> 'code', 'name', x ->> 'name', 'value_text', x ->> 'valueText', 'unit', x ->> 'unit',
+             'min', x -> 'min', 'max', x -> 'max', 'flag', x ->> 'flag') as r
+      from public.customers c
+      join public.samples s on s.organisation_id = c.organisation_id and s.customer_id = c.id and s.deleted_at is null
+      join public.lab_certificates lc on lc.organisation_id = s.organisation_id and lc.sample_id = s.id
+      join public.organisations o on o.id = c.organisation_id
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(lc.content -> 'rows') = 'array' then lc.content -> 'rows' else '[]'::jsonb end) x
+     where public.current_org() is not null and c.portal_org = public.current_org() and c.deleted_at is null
+       and not exists (select 1 from public.lab_certificates l2
+                        where l2.organisation_id = lc.organisation_id and l2.sample_id = lc.sample_id and l2.revision > lc.revision)
+       and (p_since is null or lc.issued_at >= p_since)
+     order by lc.issued_at desc
+     limit 5000) q
+$$;
+
+revoke execute on function public.hg_portal_results(timestamptz) from public, anon;
+grant execute on function public.hg_portal_results(timestamptz) to authenticated;
 revoke execute on function public.hg_portal_code(boolean) from public, anon;
 revoke execute on function public.hg_portal_link(text, text) from public, anon;
 revoke execute on function public.hg_portal_unlink(text) from public, anon;
