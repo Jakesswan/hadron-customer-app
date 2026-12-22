@@ -2745,7 +2745,7 @@
     const i = t ? resInfo(null, t) : { code: '', name: String(opts.testId || '') };
     const note = entryNote(ctx, false);
     host.innerHTML = `<div class="lims-entry-grid" id="${esc(gid)}">
-      <div class="lims-section-title">Results: ${esc(i.code)} ${esc(i.name)}</div>
+      <div class="lims-section-title">Results: ${esc([i.code, i.name].filter((x, k, all) => x && (k === 0 || String(x).toLowerCase() !== String(all[0] || '').toLowerCase())).join(' '))}</div>
       ${note ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${note}</p>` : ''}
       ${editable && t && !isChoiceTest(t) ? `<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${ENTRY_HINT}</p>` : ''}
       <table class="lims-table compact">

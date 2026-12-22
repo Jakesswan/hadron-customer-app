@@ -1953,7 +1953,11 @@
         .lims-card { background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 14px; }
         body.dark .lims-card { background: #1A222F; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
 
-        .lims-detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+        /* (minmax(0, …): a wide table or form in one column scrolls in its own box, at every width, instead of pushing the page
+           past the window, where it was cut off between about 770 and 1170 px) */
+        .lims-detail-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+        .lims-detail-grid > *, .lims-dashgrid > * { min-width: 0; }
+        .lims-table-wrap { overflow-x: auto; max-width: 100%; }
         @media (max-width: 820px) { .lims-detail-grid { grid-template-columns: 1fr; } }
         .lims-detail-main { display: flex; flex-direction: column; gap: 14px; }
         .lims-detail-side { display: flex; flex-direction: column; gap: 14px; }
@@ -1961,7 +1965,7 @@
         .lims-field-wide { grid-column: span 2; }
         @media (max-width: 560px) { .lims-field-wide { grid-column: span 1; } }
 
-        .lims-dashgrid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+        .lims-dashgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
         @media (max-width: 900px) { .lims-dashgrid { grid-template-columns: 1fr; } }
         .lims-dashcard { background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
         body.dark .lims-dashcard { background: #1A222F; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
