@@ -54,7 +54,8 @@
 
   // A result's value as it is written ("<0.001", ">2000"): the number and its "<" or ">" are kept apart on the row.
   function valueText(row) {
-    if (row.value == null) return null;
+    // A choice result ("Absent", D7) has no number: its text is what was found (value_num stays empty)
+    if (row.value == null) { const t = typeof row.text === 'string' ? row.text.trim() : ''; return t || null; }
     const q = row.qualifier === '<' || row.qualifier === '>' ? row.qualifier : '';
     // The figures as the analyst typed them (v193: "7.10" stays 7.10), when they are the same number as the value
     const typed = typeof row.text === 'string' ? row.text.trim() : '';
@@ -80,12 +81,16 @@
   // ── Mappers: local row → cloud row ──────────────────────
   // Every cloud row gets organisation_id stamped on it from the current profile.
   function mapOut(localStore, row, orgId) {
+    if (!row || row._namesOnly) return null;   // a name-only Personnel record (F11) is never sent
     // deleted_at: null — a write from this app means the record is live: it brings back a record marked
     // deleted (migration 0019). Older apps send no deleted_at, so their stale re-sends can't undo a delete.
     // (Needs the column, migration 0018.)
     const base = { id: row.id, organisation_id: orgId, payload: Object.assign({}, row, { device: deviceId() }), deleted_at: null };
     switch (localStore) {
       case 'clients':
+        // The customer portal link (portal_org, 0030) is the server's: set and cleared only through its own functions, so it is
+        // never sent, not in a column and not in the payload. notes, archived and the contact fields go as they are.
+        delete base.payload.portalOrg; delete base.payload.portal_org;
         return Object.assign(base, {
           name:          row.name || row.client || 'Unknown',
           contact_name:  row.contact || row.contactName || null,
@@ -165,6 +170,14 @@
       if (localStore === 'clients') {
         obj.source = cloudRow.source || obj.source || 'app';
         if (cloudRow.external_id) obj.external_id = cloudRow.external_id;
+        // What the payload lacks, the columns give (a row written by something other than this app)
+        if (obj.name == null && obj.client == null && cloudRow.name != null) obj.name = cloudRow.name;
+        if (obj.contact == null && obj.contactName == null && cloudRow.contact_name != null) obj.contact = cloudRow.contact_name;
+        if (obj.email == null && cloudRow.contact_email != null) obj.email = cloudRow.contact_email;
+        if (obj.phone == null && cloudRow.contact_phone != null) obj.phone = cloudRow.contact_phone;
+        if (obj.address == null && cloudRow.address != null) obj.address = cloudRow.address;
+        if (obj.notes == null && cloudRow.notes != null) obj.notes = cloudRow.notes;
+        portalOf(obj, cloudRow);
       }
       // A sample's or result's status is the status column's: that is what the server checks (0010, 0021, 0024) and, from 0028, copies
       // into the payload. A payload written with another status (by an older app, or any member's insert) mustn't make a result or a
@@ -178,10 +191,10 @@
         // NOTE: the LIMS client model uses `contact` (not contactName) everywhere
         // (lims.js render/form/COA). ERP customers arrive payload-less and hit this
         // branch, so contact_name MUST map to `contact` or the contact person is lost.
-        return { id: cloudRow.id, name: cloudRow.name, contact: cloudRow.contact_name,
+        return portalOf({ id: cloudRow.id, name: cloudRow.name, contact: cloudRow.contact_name,
                  email: cloudRow.contact_email, phone: cloudRow.contact_phone,
                  address: cloudRow.address, notes: cloudRow.notes,
-                 source: cloudRow.source || 'app', external_id: cloudRow.external_id || null };
+                 source: cloudRow.source || 'app', external_id: cloudRow.external_id || null }, cloudRow);
       case 'samples':
         return { id: cloudRow.id, clientId: cloudRow.customer_id, siteId: cloudRow.site_id,
                  no: cloudRow.sample_no, barcode: cloudRow.sample_no, received: cloudRow.created_at, matrix: cloudRow.matrix, point: cloudRow.sample_point,
@@ -190,16 +203,25 @@
                  custody: [] };
       case 'results': {
         const vt = cloudRow.value_text == null ? null : String(cloudRow.value_text).trim(), q = (!!vt && (vt.charAt(0) === '<' || vt.charAt(0) === '>')) ? vt.charAt(0) : '';
-        const bare = q ? vt.slice(1).trim() : vt;
-        return { id: cloudRow.id, sampleId: cloudRow.sample_id, testId: cloudRow.test_code,
-                 testName: cloudRow.test_name, value: (bare && isFinite(bare)) ? Number(bare) : bare, qualifier: q, unit: cloudRow.units,
+        const bare = q ? vt.slice(1).trim() : vt, num = !!bare && isFinite(bare);
+        // A choice result ("Absent", D7) has no number: value null, and its text is the choice
+        const res = { id: cloudRow.id, sampleId: cloudRow.sample_id, testId: cloudRow.test_code,
+                 testName: cloudRow.test_name, value: num ? Number(bare) : (bare ? null : bare), qualifier: num ? q : '', unit: cloudRow.units,
                  method: cloudRow.method, sansClass: cloudRow.sans241_class,
                  flag: cloudRow.pass_fail === 'pass' ? 'ok' : cloudRow.pass_fail === 'fail' ? 'fail' : 'none',
                  status: cloudRow.status, analyst: cloudRow.recorded_by, entered: cloudRow.recorded_at };
+        if (bare && !num) res.text = vt;
+        return res;
       }
       default:
         return { id: cloudRow.id };
     }
+  }
+  // A customer linked to its own organisation in the portal (0030): shown as linked here (portalOrg), read-only.
+  function portalOf(obj, cloudRow) {
+    delete obj.portal_org;
+    if (cloudRow && cloudRow.portal_org) obj.portalOrg = cloudRow.portal_org; else delete obj.portalOrg;
+    return obj;
   }
 
   // The keys a record can have on this phone. The cloud's ids are text; a record imported from Excel before v170 with a
@@ -270,7 +292,10 @@
     if (op === 'put') {
       // One-way bridge: never push an ERP-owned client back to the cloud.
       if (store === 'clients' && payload && payload.source === 'erp') return;
-      const cloudRow = mapOut(store, payload, orgId), key = cloudTable + ':' + cloudRow.id, mine = changedAt.get(key);
+      if (!payload || payload._namesOnly) return;   // a name-only Personnel record (F11) is never sent
+      const cloudRow = mapOut(store, payload, orgId);
+      if (!cloudRow) return;
+      const key = cloudTable + ':' + cloudRow.id, mine = changedAt.get(key);
       // fire-and-forget — HG_DB queues offline writes itself. It answers with the server's row once the server has it, else with the
       // row it was given, which is then in the queue (or out of it, sent, when the server gave no row back).
       const sent = Promise.resolve(window.HG_DB[cloudTable].upsert(cloudRow)).then(function (back) {
@@ -290,23 +315,59 @@
       if (sending.size > 200) sending.delete(sending.keys().next().value);
     } else if (op === 'del') {
       const id = payload;
+      if (store === 'users' && namesOnly.has(String(id))) { namesOnly.delete(String(id)); return; }   // (a name-only record: this phone's only)
       window.HG_DB[cloudTable].remove(id).catch(() => {});
     }
   }
 
   // Every row of a table for this organisation (all pages), or null when the read failed: then nobody
   // can tell what the server has. (An HG_DB without listAll: one read, where a failure looks empty.)
-  async function fetchAll(cloudTable) {
+  // since (an ISO time): only the rows changed since then (H3).
+  async function fetchAll(cloudTable, since) {
     const api = window.HG_DB[cloudTable];
-    if (typeof api.listAll === 'function') return api.listAll({ organisation_id: state.orgId });
+    if (typeof api.listAll === 'function') return since ? api.listAll({ organisation_id: state.orgId }, { since: since }) : api.listAll({ organisation_id: state.orgId });
+    if (since) return null;   // (can't ask for what changed: the whole table)
     try { return await api.list({ organisation_id: state.orgId }); } catch (_) { return null; }
   }
 
+  // ── Pulls of what changed only (H3) ─────────────────────
+  // Per table, for this organisation, account and role: the newest updated_at a pull that completed has seen (0029 sets it on every
+  // change, removals included). The next pull asks only for the rows changed since then, less a few minutes (a change committed late
+  // can carry an earlier time). A whole table is read again at the first pull of each start, when there is no mark, when the table is
+  // empty on this phone, after "Clear local LIMS data" (resetMarks), after a refusal (hg:sync:flushed) and when the role changes.
+  const OVERLAP_MS = 5 * 60000;
+  let marks = {}, marksKey = '';
+  function marksNow() {
+    const p = window.HG_PROFILE || {};
+    const k = (state.orgId || '') + '|' + (p.id || '') + '|' + (p.role || '');
+    if (k !== marksKey) { marks = {}; marksKey = k; }
+    return marks;
+  }
+  function resetMarks() { marks = {}; marksKey = ''; }
+  function storeEmpty(store) {
+    const db = window.HG_LIMS_DB;
+    return new Promise(function (resolve) {
+      try {
+        const os = typeof db.tx === 'function' ? db.tx(store) : null;
+        if (os && typeof os.count === 'function') {
+          const r = os.count();
+          r.onsuccess = function () { resolve(!r.result); };
+          r.onerror = function () { resolve(true); };
+          return;
+        }
+      } catch (_) {}
+      Promise.resolve(typeof db.all === 'function' ? db.all(store) : []).then(function (rows) { resolve(!rows || !rows.length); }, function () { resolve(true); });
+    });
+  }
+
   // ── Pull-down on session start ──────────────────────────
-  async function pullAll(only) {   // only: the stores to pull (default all)
+  // only: the stores to pull (default all). opts.full: whole tables (true), or only what changed (false). Default: what changed for a
+  // pull of every store, whole tables for a pull of some (lims.js asks for those to see the server's copy of particular records).
+  async function pullAll(only, opts) {
     if (!state.orgId || !window.HG_LIMS_DB || !window.HG_DB) return;
-    const stores = only || Object.keys(TABLE_MAP);
-    let pulled = 0, removed = 0, erpClients = 0;
+    const stores = only || Object.keys(TABLE_MAP), startedAt = Date.now(), m = marksNow();
+    const full = (opts && opts.full != null) ? !!opts.full : !!only;
+    let pulled = 0, removed = 0, erpClients = 0, usersRead = false, usersWhole = false;
     const byStore = {};
     // A record changed on this phone whose change hasn't reached the server yet (e.g. edited offline)
     // keeps its local copy: overwriting it with the server's older copy would lose the change. Checked
@@ -320,11 +381,23 @@
       const cloudTable = TABLE_MAP[store];
       try {
         const pending = pendingNow(), readFrom = changeNo;
-        delete state.serverIds[store];
-        const rows = await fetchAll(cloudTable);
-        if (!rows) { console.warn('[HG_LIMS_SYNC] pull failed for', store); continue; }   // (and nothing is pushed for it: pushAllOnce)
-        state.serverIds[store] = new Set(rows.map(function (r) { return r && r.id; }));
-        if (!rows.length) continue;
+        let since = null;
+        if (!full && m[store] && !(await storeEmpty(store))) since = new Date(m[store] - OVERLAP_MS).toISOString();
+        let rows = since ? await fetchAll(cloudTable, since) : null;
+        if (!rows) {   // the whole table (also when the short read failed)
+          since = null;
+          delete state.serverIds[store];
+          rows = await fetchAll(cloudTable, null);
+        }
+        if (!rows) { delete m[store]; console.warn('[HG_LIMS_SYNC] pull failed for', store); continue; }   // (and nothing is pushed for it: pushAllOnce)
+        // What the server has (pushAllOnce): a whole table's ids; a short read only adds to them (the rest are there all the same)
+        if (!since) state.serverIds[store] = new Set(rows.map(function (r) { return r && r.id; }));
+        else if (state.serverIds[store]) rows.forEach(function (r) { if (r && r.id != null) state.serverIds[store].add(r.id); });
+        if (store === 'users') { usersRead = true; usersWhole = !since; }
+        let newest = 0;
+        rows.forEach(function (r) { const t = r && r.updated_at ? Date.parse(r.updated_at) : NaN; if (t > newest) newest = t; });
+        const setMark = function () { if (newest > (m[store] || 0) && marksNow() === m) m[store] = newest; };
+        if (!rows.length) { setMark(); continue; }
         pendingNow().forEach(function (k) { pending.add(k); });
         await pause(async () => {
           for (const r of rows) {
@@ -349,14 +422,21 @@
             const local = mapIn(store, r);
             await window.HG_LIMS_DB.putLocal(store, local);
             await dropTwin(store, local.id);
+            if (store === 'users') namesOnly.delete(String(local.id));   // (a full record now)
             pulled++;
             byStore[store] = (byStore[store] || 0) + 1;
             if (store === 'clients' && local.source === 'erp') erpClients++;
           }
         });
+        setMark();
       } catch (e) {
         console.warn('[HG_LIMS_SYNC] pull failed for', store, e);
       }
+    }
+    if (!only) coveredFrom = Math.max(coveredFrom, startedAt);   // (H7: a catch-up asked for before this began is done)
+    let team = false;
+    if (stores.indexOf('users') !== -1 || stores.indexOf('competencies') !== -1) {
+      try { team = await teamPass(usersRead, usersWhole); } catch (e) { console.warn('[HG_LIMS_SYNC] team names', e); }
     }
     // Visibility: what actually came down, and how many clients are ERP-bridged.
     console.info('[HG_LIMS_SYNC] pull complete —', pulled, 'rows', byStore, '| deleted on the server:', removed, '| ERP customers:', erpClients);
@@ -365,10 +445,74 @@
     if (erpLinked && erpClients === 0 && stores.indexOf('clients') !== -1) {
       console.warn('[HG_LIMS_SYNC] this Tenant is ERP-linked but 0 ERP customers were pulled — check the ERP→App push / erp-ingest.');
     }
-    if (pulled > 0 || removed > 0) {
+    if (pulled > 0 || removed > 0 || team) {
       // Trigger LIMS re-render so newly-pulled data shows up.
       try { window.limsRerender && window.limsRerender(); } catch (_) {}
     }
+  }
+
+  // ── Team names for operators and viewers (F11) ──────────
+  // After 0030 an operator or viewer reads only their own Personnel record(s) (same id, or same e-mail) and competencies. Other people's
+  // full records and competencies kept on this phone from before (or from when this account was an owner) go, unless a change to one
+  // is still waiting to be sent. A name-only record stands for each other person ({ id, name, active, _namesOnly: true }; the names from
+  // hg_team_names, online), so that ids still show as names; it is never sent. An owner's full pull replaces them with full records.
+  const namesOnly = new Set();   // the ids of the name-only records on this phone
+  let teamAsked = 0;
+  function isOwner() { const r = (window.HG_PROFILE && window.HG_PROFILE.role) || ''; return r === 'admin' || r === 'customer_admin'; }
+  async function teamPass(usersRead, usersWhole) {
+    const db = window.HG_LIMS_DB, p = window.HG_PROFILE || {}, org = state.orgId;
+    if (!db || !org || typeof db.all !== 'function' || typeof db.putLocal !== 'function') return false;
+    let users = [];
+    try { users = (await db.all('users')) || []; } catch (_) { return false; }
+    let changed = false;
+    const drop = async function (s, id) { try { await db.delLocal(s, id); changed = true; } catch (_) {} };
+    if (isOwner()) {
+      // The whole Personnel table has just been read: a name-only record still here is of someone the server no longer has
+      if (usersWhole) for (const u of users) if (u && u._namesOnly && state.orgId === org) { await drop('users', u.id); namesOnly.delete(String(u.id)); }
+      return changed;
+    }
+    let pending = new Set();
+    try { pending = window.HG_DB._pendingKeys ? window.HG_DB._pendingKeys() : pending; } catch (_) {}
+    const email = String(p.email || '').trim().toLowerCase();
+    const mine = function (u) { return (p.id && String(u.id) === String(p.id)) || (!!email && String(u.email || '').trim().toLowerCase() === email); };
+    const myIds = new Set(p.id ? [String(p.id)] : []);
+    for (const u of users) {
+      if (!u) continue;
+      if (u._namesOnly) { namesOnly.add(String(u.id)); continue; }
+      if (mine(u)) { myIds.add(String(u.id)); continue; }
+      if (pending.has('lims_personnel:' + u.id) || state.orgId !== org) continue;
+      try { await db.putLocal('users', { id: u.id, name: u.name || '', active: u.active !== false, _namesOnly: true }); namesOnly.add(String(u.id)); changed = true; } catch (_) {}
+    }
+    let comps = [];
+    try { comps = (await db.all('competencies')) || []; } catch (_) {}
+    for (const c of comps) {
+      if (!c || myIds.has(String(c.userId)) || pending.has('lims_competencies:' + c.id) || state.orgId !== org) continue;
+      await drop('competencies', c.id);
+    }
+    // The team's names from the server: online only, and a failure changes nothing
+    const sb = window.HG_SUPA;
+    if (!usersRead || !sb || typeof sb.rpc !== 'function' || navigator.onLine === false || window.__hgOfflineSession) return changed;
+    if (!usersWhole && Date.now() - teamAsked < 600000) return changed;
+    let res = null;
+    try { res = await Promise.race([sb.rpc('hg_team_names'), new Promise(function (r) { setTimeout(function () { r(null); }, 10000); })]); } catch (_) { res = null; }
+    const list = (res && !res.error && Array.isArray(res.data)) ? res.data : null;
+    if (!list || state.orgId !== org || isOwner()) return changed;
+    teamAsked = Date.now();
+    let now = [];
+    try { now = (await db.all('users')) || []; } catch (_) { return changed; }
+    const full = new Set(), stubs = new Map(), inTeam = new Set();
+    now.forEach(function (u) { if (!u) return; if (u._namesOnly) stubs.set(String(u.id), u); else full.add(String(u.id)); });
+    for (const t of list) {
+      if (!t || t.id == null) continue;
+      const id = String(t.id);
+      inTeam.add(id);
+      if (full.has(id)) continue;
+      const stub = { id: t.id, name: String(t.name || ''), active: t.active !== false, _namesOnly: true }, had = stubs.get(id);
+      if (had && had.name === stub.name && had.active === stub.active) continue;
+      try { await db.putLocal('users', stub); namesOnly.add(id); changed = true; } catch (_) {}
+    }
+    for (const entry of stubs) if (!inTeam.has(entry[0])) { await drop('users', entry[1].id); namesOnly.delete(entry[0]); }   // (no longer in the team)
+    return changed;
   }
 
   // ── Push-up: drain any local rows not yet on the server ──
@@ -399,6 +543,7 @@
         const rows = await window.HG_LIMS_DB.all(store);
         for (const r of rows) {
           if (!r || onServer.has(String(r.id))) continue;   // the cloud's ids are text (a record imported with a number as its ID)
+          if (r._namesOnly) continue;   // a name-only Personnel record (F11) is never sent
           // One-way bridge: ERP-owned clients are read-only here, never pushed up.
           if (store === 'clients' && r && r.source === 'erp') continue;
           if (!mayAdd(store, r)) continue;
@@ -407,6 +552,7 @@
           if (window.HG_DB._pendingKeys && window.HG_DB._pendingKeys().has(cloudTable + ':' + r.id)) continue;
           if (await window.HG_DB[cloudTable].get(String(r.id))) continue;
           const cloudRow = mapOut(store, r, state.orgId);
+          if (!cloudRow) continue;
           window.HG_DB[cloudTable].upsert(cloudRow).catch(() => {});
           pushed++;
         }
@@ -425,9 +571,11 @@
   // books a sample in): this phone's copy goes back to that step and is sent again.
   const LAB_FIRST_STEP = /^(A result is saved first|An operator books a sample in|A new sample can't be)/;
   // Any other lab change the server refused for good (42501: an authorised result or sample changed by a late write, 0024; an
-  // operator's change or delete, 0010; a change made to a copy older than the server's, or to a rejected result, 0028): the record
-  // is on the server as it was, and this phone shows that again. It isn't removed here: only 0021's refusals above are.
-  const LAB_TABLES = /^(samples|sample_results|lims_\w+)$/;
+  // operator's change or delete, 0010; a change made to a copy older than the server's, or to a rejected result, 0028; a change to a
+  // customer this account may not make): the record is on the server as it was, and this phone shows that again (the whole table is
+  // read: a pull of what changed wouldn't bring back a record the server hasn't changed). It isn't removed here: only 0021's refusals
+  // above are.
+  const LAB_TABLES = /^(samples|sample_results|customers|lims_\w+)$/;
   document.addEventListener('hg:sync:flushed', function (e) {
     const items = (e && e.detail && Array.isArray(e.detail.deadItems)) ? e.detail.deadItems : [];
     const ids = items.filter(function (it) { return it && it.table === 'sample_results' && it.code === '42501' && it.id && LAB_KEPT.test(String(it.reason || '')); })
@@ -465,7 +613,7 @@
       // ...and the server's results again. 0021's check runs on every insert, an upsert of a result already on the server too: an
       // operator's Review or Authorise of one is refused in the same words. Such a result comes back as the server has it, and so
       // does the result standing in the way of a refused second one (the pop-up: "this phone now shows the result that is there").
-      try { await pullAll(again); } catch (_) {}
+      try { await pullAll(again, { full: true }); } catch (_) {}
       try { window.limsRerender && window.limsRerender(); } catch (_) {}
     })();
   });
@@ -483,14 +631,48 @@
 
   // ── Realtime subscriptions ──────────────────────────────
   function tearDownSubscriptions() {
+    rtGen++;   // (what the channels let go of now say about themselves no longer counts)
     state.subscriptions.forEach(unsub => { try { unsub(); } catch (_) {} });
     state.subscriptions = [];
+  }
+
+  // ── Catching up after a drop (H7) ───────────────────────
+  // Realtime misses what changed while a channel was down. When one comes back after an error, a time-out or a close, when the
+  // browser comes back online, and when the app comes back to the screen after a few minutes away: one pull of what changed (H3),
+  // a moment later, so that the channels coming back together (and the online event with them) make one pull, not a burst.
+  const CATCH_DELAY = 1500, CATCH_GAP = 20000, AWAY_MS = 3 * 60000;
+  let catchTimer = 0, catchAsked = 0, catchRun = null, lastCatch = 0, coveredFrom = 0, hiddenAt = 0, rtGen = 0;
+  function catchUp() {
+    if (!state.ready || !state.pulled || !state.orgId) return;
+    if (!catchAsked) catchAsked = Date.now();
+    if (!catchTimer) catchTimer = setTimeout(catchFire, CATCH_DELAY);
+  }
+  function catchFire() {
+    catchTimer = 0;
+    if (!catchAsked || !state.ready || !state.pulled || !state.orgId) { catchAsked = 0; return; }
+    if (coveredFrom >= catchAsked) { catchAsked = 0; return; }   // a whole pull that began since has caught up
+    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || window.__hgOfflineSession) return;   // (the online event asks again)
+    if (activeRun || catchRun) { catchTimer = setTimeout(catchFire, CATCH_DELAY); return; }
+    const wait = lastCatch + CATCH_GAP - Date.now();
+    if (wait > 0) { catchTimer = setTimeout(catchFire, wait); return; }
+    lastCatch = Date.now(); catchAsked = 0;
+    catchRun = pullAll().then(function () { lastPull = Date.now(); }, function () {}).then(function () {
+      catchRun = null;
+      if (catchAsked && !catchTimer) catchTimer = setTimeout(catchFire, CATCH_DELAY);
+    });
   }
 
   function subscribeAll() {
     tearDownSubscriptions();
     if (!window.HG_DB) return;
+    const gen = rtGen;
     Object.entries(TABLE_MAP).forEach(([store, cloudTable]) => {
+      let down = false;
+      const status = function (s) {
+        if (gen !== rtGen) return;
+        if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') down = true;
+        else if (s === 'SUBSCRIBED' && down) { down = false; catchUp(); }
+      };
       const unsub = window.HG_DB[cloudTable].subscribe(async (payload) => {
         try {
           if (payload.eventType === 'DELETE') {
@@ -527,7 +709,7 @@
         } catch (e) {
           console.warn('[HG_LIMS_SYNC] realtime apply failed', e);
         }
-      });
+      }, status);
       state.subscriptions.push(unsub);
     });
   }
@@ -535,7 +717,7 @@
   // ── Boot ────────────────────────────────────────────────
   // Once per signed-in user and organisation: the profile is loaded again on every return to the app, and each start pulled every
   // lab record again and joined 14 channels again. Back after a while (10 minutes), the records are read again; the channels stay.
-  let activeKey = null, activeRun = null, lastPull = 0;
+  let activeKey = null, activeRun = null, lastPull = 0, activeRole = null;
   function activate() {
     const profile = window.HG_PROFILE;
     if (!profile || !profile.organisation_id) {
@@ -545,6 +727,14 @@
     const key = (profile.id || '') + '|' + profile.organisation_id;
     if (activeRun) return activeRun;
     if (key === activeKey && state.ready && state.orgId === profile.organisation_id) {
+      // The account's role changed (an owner now, or no longer): every table is read whole again (F11: the full Personnel records,
+      // or the names only)
+      const role = profile.role || '';
+      if (role !== activeRole) {
+        activeRole = role;
+        activeRun = pullAll(null, { full: true }).then(function () { lastPull = Date.now(); }, function () {}).finally(function () { activeRun = null; });
+        return activeRun;
+      }
       if (Date.now() - lastPull < 600000) return Promise.resolve();
       activeRun = pullAll().then(function () { lastPull = Date.now(); }, function () {}).finally(function () { activeRun = null; });
       return activeRun;
@@ -556,6 +746,7 @@
     state.orgId = profile.organisation_id;
     state.ready = true;
     state.pulled = false;
+    activeRole = profile.role || '';
 
     // Wait for the LIMS DB facade to be exposed by lims.js (defer-script timing).
     let waited = 0;
@@ -585,7 +776,9 @@
       return;
     }
 
-    await pullAll();
+    // The name-only Personnel records already on this phone (F11): never sent, also before the pull has looked at them
+    try { ((await window.HG_LIMS_DB.all('users')) || []).forEach(function (u) { if (u && u._namesOnly) namesOnly.add(String(u.id)); }); } catch (_) {}
+    await pullAll(null, { full: true });   // (the first pull of a start reads every table whole, H3)
     lastPull = Date.now();
     state.pulled = true;   // (this session has the server's copy: the standard tests' update may run, lims.js SEED)
     activeKey = key;
@@ -599,7 +792,12 @@
     state.orgId = null;
     state.pulled = false;
     activeKey = null;
+    activeRole = null;
     tearDownSubscriptions();
+    resetMarks();
+    if (catchTimer) { clearTimeout(catchTimer); catchTimer = 0; }
+    catchAsked = 0; teamAsked = 0;
+    namesOnly.clear();
   }
 
   // Public API
@@ -613,6 +811,7 @@
     valueText,
     deviceId,
     mapIn,
+    resetMarks,   // after "Clear local LIMS data": the next pull reads every table whole (H3)
     state
   };
 
@@ -622,5 +821,13 @@
   document.addEventListener('hg:profile:loaded', () => activate());
   document.addEventListener('hg:auth:changed', (e) => {
     if (!e.detail || !e.detail.session) deactivate();
+  });
+  // H7: back online, or back on the screen after a few minutes away: one pull of what changed
+  if (typeof window.addEventListener === 'function') window.addEventListener('online', function () { catchUp(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (away >= AWAY_MS) catchUp();
   });
 })();
