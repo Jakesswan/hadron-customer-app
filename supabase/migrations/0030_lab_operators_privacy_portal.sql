@@ -11,8 +11,9 @@
 --     work (samples, results, worksheets, certificates) and their own entries.
 --  5. The customer portal (I1): a customer's account is linked to the customer's record at a lab with a code the
 --     customer's owner makes (hg_portal_code, 7 days) and the lab's owner enters (hg_portal_link). The linked account
---     then reads the certificates the lab issued for that customer (hg_portal_certificates, hg_portal_certificate) and
---     nothing else of the lab's; either side can undo the link (hg_portal_unlink, hg_portal_leave).
+--     then reads the certificates the lab issued for that customer (hg_portal_certificates, hg_portal_certificate), and
+--     for Trends the results they printed (hg_portal_results), and nothing else of the lab's; either side can undo the
+--     link (hg_portal_unlink, hg_portal_leave).
 -- Refusals use 42501, as in 0029: the phone sets the change aside, says so, and loads the server's copy again.
 
 -- ── 1. Indexes ───────────────────────────────────────────────────────────────────────────────────────────────────────
