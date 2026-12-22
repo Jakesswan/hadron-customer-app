@@ -6793,7 +6793,8 @@
             try {
                 if (window.HG_LIMS_DB && typeof window.HG_LIMS_DB.open === 'function') {
                     await window.HG_LIMS_DB.open();
-                    __srCustomers = (await window.HG_LIMS_DB.all('clients')).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+                    __srCustomers = (await window.HG_LIMS_DB.all('clients')).filter(c => c && c.archived !== true)   // an archived customer isn't offered
+                        .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
                 }
             } catch (_) {}
             const sel = document.getElementById('sr_customerId');
@@ -9349,7 +9350,7 @@
         // ── New-site modal: add a site + (optionally) several assets at once ──
         async function newSite(preCustomerId) {
             __hgAssetIdx = 0;
-            const customers = await hgLoadCustomers();
+            const customers = (await hgLoadCustomers()).filter(c => c && (c.archived !== true || c.id === preCustomerId));   // an archived customer isn't offered
             const html = `
                 <div class="hg-modal-card" onclick="event.stopPropagation();">
                     <div class="hg-modal-head">

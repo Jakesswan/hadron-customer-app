@@ -636,10 +636,8 @@
     { id:'t-tds',    code:'TDS',    name:'Total Dissolved Solids',       method:'APHA 2540-C',           methodVer:'v1.2', unit:'mg/L',       lod:5,    loq:10,   range:'0–50000',  tat:2, specMin:0, specMax:1200,  category:'Physico-chemical', accredited:true,  sans241:'Aesthetic' },
     { id:'t-turb',   code:'TURB',   name:'Turbidity',                    method:'APHA 2130-B',           methodVer:'v1.4', unit:'NTU',        lod:0.1,  loq:0.5,  range:'0–1000',   tat:1, specMin:0, specMax:1.0,   category:'Physico-chemical', accredited:true,  sans241:'Operational' },
     { id:'t-colour', code:'COL',    name:'Colour',                       method:'APHA 2120-C',           methodVer:'v1.0', unit:'mg/L Pt',    lod:1,    loq:5,    range:'0–500',    tat:1, specMin:0, specMax:15,    category:'Physico-chemical', accredited:true,  sans241:'Aesthetic' },
-    { id:'t-taste',  code:'TASTE',  name:'Taste',                        method:'SANS 5215 (Sensory)',   methodVer:'v1.0', unit:'TON',        lod:1,    loq:1,    range:'0–10',     tat:1, specMin:0, specMax:1,     category:'Physico-chemical', accredited:false, sans241:'Aesthetic',
-      resultType:'choice', choices:[{ text:'Not offensive', pass:true }, { text:'Offensive', pass:false }] },   // (SANS 241-1:2015 reports taste and odour as offensive or not: D7)
-    { id:'t-odour',  code:'ODOUR',  name:'Odour',                        method:'SANS 5215 (Sensory)',   methodVer:'v1.0', unit:'TON',        lod:1,    loq:1,    range:'0–10',     tat:1, specMin:0, specMax:1,     category:'Physico-chemical', accredited:false, sans241:'Aesthetic',
-      resultType:'choice', choices:[{ text:'Not offensive', pass:true }, { text:'Offensive', pass:false }] },
+    { id:'t-taste',  code:'TASTE',  name:'Taste',                        method:'SANS 5215 (Sensory)',   methodVer:'v1.0', unit:'TON',        lod:1,    loq:1,    range:'0–10',     tat:1, specMin:0, specMax:1,     category:'Physico-chemical', accredited:false, sans241:'Aesthetic' },
+    { id:'t-odour',  code:'ODOUR',  name:'Odour',                        method:'SANS 5215 (Sensory)',   methodVer:'v1.0', unit:'TON',        lod:1,    loq:1,    range:'0–10',     tat:1, specMin:0, specMax:1,     category:'Physico-chemical', accredited:false, sans241:'Aesthetic' },
 
     // ── Disinfectants & Disinfection By-Products ────────────────────────
     { id:'t-fcl',    code:'FCL',    name:'Free Chlorine',                method:'APHA 4500-Cl G',        methodVer:'v1.1', unit:'mg/L',       lod:0.02, loq:0.05, range:'0–5',      tat:1, specMin:0.2, specMax:5.0, category:'Disinfectant',     accredited:true,  sans241:'Operational' },
@@ -3058,7 +3056,7 @@
             return `<div class="lims-testcard" onclick="limsGo('qc-chart',{testId:${jsId(g.testId)},qcType:'${escJs(g.type)}'})">
               <div style="font-weight:700;">${esc(t ? t.code : g.testId)} · ${esc(t ? t.name : '')}</div>
               <div style="font-size:12px;margin-top:2px;">${esc(qcTypeWord(g.type))}${g.type === 'spike' ? ' (recovery %)' : g.type === 'duplicate' ? ' (difference %)' : ''}</div>
-              <div style="color:#6b7684;font-size:12px;margin:4px 0;">n=${s.n} · x̄=${s.mean.toFixed(2)}${unit ? ' ' + unit : ''} · s=${s.sd.toFixed(3)}</div>
+              <div style="color:#6b7684;font-size:12px;margin:4px 0;">n=${s.n} · x̄=${s.mean.toFixed(2)}${unit ? ' ' + esc(unit) : ''} · s=${s.sd.toFixed(3)}</div>
               <div class="lims-sparkline">${sparkline(vals, null, null)}</div>
             </div>`;
           }).join('')}
@@ -4307,7 +4305,7 @@
      ============================================================ */
 
   // ── TEST FORM ───────────────────────────────────────────
-  // A test's result is a number (as before) or one of a list of choices (D7: taste and odour, "Not offensive" or "Offensive"), each
+  // A test's result is a number (as before) or one of a list of choices (D7: e.g. "Absent" or "Present"), each
   // passing, failing or not judged against the standard. Holding time (C3): the most hours from sampling to analysis.
   async function renderTestForm(root) {
     const id = S.params.id != null && S.params.id !== '' ? S.params.id : null;
