@@ -54,9 +54,27 @@
 
   // A result's value as it is written ("<0.001", ">2000"): the number and its "<" or ">" are kept apart on the row.
   function valueText(row) {
-    return row.value == null ? null : (row.qualifier === '<' || row.qualifier === '>' ? row.qualifier : '') + String(row.value);
+    if (row.value == null) return null;
+    const q = row.qualifier === '<' || row.qualifier === '>' ? row.qualifier : '';
+    // The figures as the analyst typed them (v193: "7.10" stays 7.10), when they are the same number as the value
+    const typed = typeof row.text === 'string' ? row.text.trim() : '';
+    if (typed && isFinite(Number(typed)) && Number(typed) === Number(row.value)) return q + typed;
+    return q + String(row.value);
   }
   const FLAG_OUT = { ok: 'pass', fail: 'fail', none: null };
+  // This install of the app (one id per browser, kept): the server refuses a change made on another device from a copy older than
+  // its own (0029: payload._ver, the version this copy was made from, and payload.device). This phone's own changes in a row never
+  // count against each other.
+  let deviceIdCache = null;
+  function deviceId() {
+    if (deviceIdCache) return deviceIdCache;
+    try { deviceIdCache = localStorage.getItem('hg_lims_device'); } catch (_) {}
+    if (!deviceIdCache) {
+      deviceIdCache = 'd-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem('hg_lims_device', deviceIdCache); } catch (_) {}
+    }
+    return deviceIdCache;
+  }
   const iso = (v) => (v && !isNaN(new Date(v))) ? v : null;   // a date column refuses the whole row for a text that isn't one
 
   // ── Mappers: local row → cloud row ──────────────────────
@@ -65,7 +83,7 @@
     // deleted_at: null — a write from this app means the record is live: it brings back a record marked
     // deleted (migration 0019). Older apps send no deleted_at, so their stale re-sends can't undo a delete.
     // (Needs the column, migration 0018.)
-    const base = { id: row.id, organisation_id: orgId, payload: row, deleted_at: null };
+    const base = { id: row.id, organisation_id: orgId, payload: Object.assign({}, row, { device: deviceId() }), deleted_at: null };
     switch (localStore) {
       case 'clients':
         return Object.assign(base, {
@@ -98,7 +116,7 @@
           sample_id:     row.sampleId,
           test_code:     row.testId || row.code || null,
           test_name:     row.testName || null,
-          value_text:    valueText(row),
+          value_text:    valueText(row),   // (as typed, "7.10", when it was: row.text)
           value_num:     (row.value != null && !isNaN(parseFloat(row.value))) ? parseFloat(row.value) : null,
           units:         row.unit || row.units || null,
           method:        row.method || null,
@@ -127,6 +145,8 @@
   function mapIn(localStore, cloudRow) {
     const obj = mapInRow(localStore, cloudRow);
     if (!obj || typeof obj !== 'object') return obj;
+    // The version of the server's copy this record now is (0029): sent back with the next change made from it
+    if (cloudRow && cloudRow.version != null && isFinite(Number(cloudRow.version))) obj._ver = Number(cloudRow.version); else delete obj._ver;
     (LIST_FIELDS[localStore] || []).forEach(f => { if (!Array.isArray(obj[f])) obj[f] = []; });
     (RECORD_LISTS[localStore] || []).forEach(f => { obj[f] = obj[f].filter(x => x && typeof x === 'object'); });
     if (localStore === 'profiles') ['testIds', 'tests'].forEach(f => { if (obj[f] != null && !Array.isArray(obj[f])) delete obj[f]; });
@@ -250,11 +270,20 @@
     if (op === 'put') {
       // One-way bridge: never push an ERP-owned client back to the cloud.
       if (store === 'clients' && payload && payload.source === 'erp') return;
-      const cloudRow = mapOut(store, payload, orgId), key = cloudTable + ':' + cloudRow.id;
+      const cloudRow = mapOut(store, payload, orgId), key = cloudTable + ':' + cloudRow.id, mine = changedAt.get(key);
       // fire-and-forget — HG_DB queues offline writes itself. It answers with the server's row once the server has it, else with the
       // row it was given, which is then in the queue (or out of it, sent, when the server gave no row back).
       const sent = Promise.resolve(window.HG_DB[cloudTable].upsert(cloudRow)).then(function (back) {
-        if (back && back !== cloudRow) return true;
+        if (back && back !== cloudRow) {
+          // The server's copy, as it keeps it: its version, and what it sets itself (who reviewed or authorised, and when). It stands in
+          // for this phone's copy unless the record was changed here again meanwhile (that change goes up from this copy).
+          if (back.id != null && String(back.id) === String(cloudRow.id) && back.organisation_id === orgId && !back.deleted_at
+              && changedAt.get(key) === mine && state.orgId === orgId) {
+            Promise.resolve(window.HG_LIMS_DB && window.HG_LIMS_DB.putLocal(store, mapIn(store, back)))
+              .then(function () { try { window.limsRerender && window.limsRerender(); } catch (_) {} }, function () {});
+          }
+          return true;
+        }
         try { return !!window.HG_DB._pendingKeys && !window.HG_DB._pendingKeys().has(key); } catch (_) { return false; }
       }, function () { return false; });
       sending.delete(store + ':' + cloudRow.id); sending.set(store + ':' + cloudRow.id, sent);
@@ -346,6 +375,17 @@
   // Only rows the server doesn't have: the pull has just replaced the others with the server's copy, and a
   // change still on its way up is in the queue. (Until v154 every row was sent again on every start; an
   // operator or viewer may not update existing rows, so each one came back refused.)
+  // What the server lets only an owner add (0029): tests, profiles, instruments, competencies; someone else's Personnel record; a
+  // document that isn't a draft. An operator's phone doesn't send its copy of one: it would be refused at every start.
+  const OWNER_ADDS = { tests: 1, profiles: 1, instruments: 1, competencies: 1 };
+  function mayAdd(store, r) {
+    const p = window.HG_PROFILE || {}, role = p.role || '';
+    if (role === 'admin' || role === 'customer_admin') return true;
+    if (OWNER_ADDS[store]) return false;
+    if (store === 'users') return !!p.id && String(r.id) === String(p.id);
+    if (store === 'documents') return (r.status || 'draft') === 'draft';
+    return true;
+  }
   async function pushAllOnce() {
     if (!state.orgId || !window.HG_LIMS_DB || !window.HG_DB) return;
     if (((window.HG_PROFILE && window.HG_PROFILE.role) || '') === 'viewer') return;   // viewers can't add records
@@ -361,6 +401,7 @@
           if (!r || onServer.has(String(r.id))) continue;   // the cloud's ids are text (a record imported with a number as its ID)
           // One-way bridge: ERP-owned clients are read-only here, never pushed up.
           if (store === 'clients' && r && r.source === 'erp') continue;
+          if (!mayAdd(store, r)) continue;
           // Not in the pull's answer, but the queue runs alongside the pull: a row it is still sending, or that landed after the read, isn't
           // "only on this phone". Sent again it is an update, which an operator may not make: refused, and the pop-up says it wasn't saved.
           if (window.HG_DB._pendingKeys && window.HG_DB._pendingKeys().has(cloudTable + ':' + r.id)) continue;
@@ -380,6 +421,9 @@
   // operator adding one already reviewed or authorised) can never be saved from here: this phone's copy goes, so it doesn't
   // stand in for the server's result on this phone or go up again at every start. The pop-up (auth-ui) says why.
   const LAB_KEPT = /^(This sample already has a result for that test|An operator can't add a result that is already)/;
+  // A new result or sample the server takes only at its first step (0029: a result is saved, then reviewed and authorised; an operator
+  // books a sample in): this phone's copy goes back to that step and is sent again.
+  const LAB_FIRST_STEP = /^(A result is saved first|An operator books a sample in|A new sample can't be)/;
   // Any other lab change the server refused for good (42501: an authorised result or sample changed by a late write, 0024; an
   // operator's change or delete, 0010; a change made to a copy older than the server's, or to a rejected result, 0028): the record
   // is on the server as it was, and this phone shows that again. It isn't removed here: only 0021's refusals above are.
@@ -388,12 +432,36 @@
     const items = (e && e.detail && Array.isArray(e.detail.deadItems)) ? e.detail.deadItems : [];
     const ids = items.filter(function (it) { return it && it.table === 'sample_results' && it.code === '42501' && it.id && LAB_KEPT.test(String(it.reason || '')); })
       .map(function (it) { return it.id; });
+    const firstStep = items.filter(function (it) { return it && it.code === '42501' && it.id && it.kind === 'upsert' && LAB_FIRST_STEP.test(String(it.reason || '')); });
     const again = Object.keys(TABLE_MAP).filter(function (store) {
       return LAB_TABLES.test(TABLE_MAP[store]) && items.some(function (it) { return it && it.table === TABLE_MAP[store] && it.code === '42501'; });
     });
     if (!again.length || !window.HG_LIMS_DB) return;
     (async function () {
-      for (const id of ids) for (const k of localKeys(id)) { try { await window.HG_LIMS_DB.delLocal('results', k); } catch (_) {} }
+      // Only when the server really has a result for that test (a live one, in this organisation, that isn't this one): else this phone
+      // keeps its result, and says so (the pop-up).
+      for (const id of ids) {
+        let mine = null;
+        try { mine = await window.HG_LIMS_DB.get('results', id); } catch (_) {}
+        if (mine && !(await serverHasOther(mine))) continue;
+        for (const k of localKeys(id)) { try { await window.HG_LIMS_DB.delLocal('results', k); } catch (_) {} }
+      }
+      for (const it of firstStep) {
+        const store = it.table === 'sample_results' ? 'results' : it.table === 'samples' ? 'samples' : null;
+        if (!store || typeof window.HG_LIMS_DB.put !== 'function') continue;
+        let rec = null;
+        try { rec = await window.HG_LIMS_DB.get(store, it.id); } catch (_) {}
+        if (!rec) continue;
+        if (store === 'results') {
+          if (rec.status === 'entered' || rec.status === 'pending-review') continue;
+          ['reviewer','reviewed','reviewerName','selfReviewed','authoriser','authorised','authoriserName','authoriserSig','selfAuthorised'].forEach(function (k) { delete rec[k]; });
+          rec.status = 'entered';
+        } else {
+          if (rec.status === 'received') continue;
+          rec.status = 'received';
+        }
+        try { await window.HG_LIMS_DB.put(store, rec); } catch (_) {}
+      }
       // ...and the server's results again. 0021's check runs on every insert, an upsert of a result already on the server too: an
       // operator's Review or Authorise of one is refused in the same words. Such a result comes back as the server has it, and so
       // does the result standing in the way of a refused second one (the pop-up: "this phone now shows the result that is there").
@@ -401,6 +469,17 @@
       try { window.limsRerender && window.limsRerender(); } catch (_) {}
     })();
   });
+
+  // Has the server a live result for this one's sample and test, other than this one? (unknown: false)
+  async function serverHasOther(r) {
+    const api = window.HG_DB && window.HG_DB.sample_results;
+    if (!api || typeof api.listAll !== 'function' || !state.orgId || !r || r.sampleId == null) return false;
+    let rows = null;
+    try { rows = await api.listAll({ organisation_id: state.orgId, sample_id: String(r.sampleId), test_code: String(r.testId || '') }); } catch (_) {}
+    return Array.isArray(rows) && rows.some(function (x) {
+      return x && String(x.id) !== String(r.id) && !x.deleted_at && x.organisation_id === state.orgId && (x.status || '') !== 'rejected';
+    });
+  }
 
   // ── Realtime subscriptions ──────────────────────────────
   function tearDownSubscriptions() {
@@ -415,8 +494,11 @@
       const unsub = window.HG_DB[cloudTable].subscribe(async (payload) => {
         try {
           if (payload.eventType === 'DELETE') {
-            const id = payload.old?.id;
-            if (id) for (const k of localKeys(id)) await pause(() => window.HG_LIMS_DB.delLocal(store, k));
+            // A row really deleted (a removal is a mark: it comes as a change). Only one of this organisation's: the event carries the
+            // key, which for the LIMS tables includes the organisation (0029); for samples, results and clients it is the id alone, and
+            // another organisation's record with the same id mustn't go from this phone.
+            const old = payload.old || {}, id = old.id;
+            if (id && old.organisation_id && old.organisation_id === state.orgId) for (const k of localKeys(id)) await pause(() => window.HG_LIMS_DB.delLocal(store, k));
           } else {
             const row = payload.new;
             if (!row) return;
@@ -451,14 +533,29 @@
   }
 
   // ── Boot ────────────────────────────────────────────────
-  async function activate() {
+  // Once per signed-in user and organisation: the profile is loaded again on every return to the app, and each start pulled every
+  // lab record again and joined 14 channels again. Back after a while (10 minutes), the records are read again; the channels stay.
+  let activeKey = null, activeRun = null, lastPull = 0;
+  function activate() {
     const profile = window.HG_PROFILE;
     if (!profile || !profile.organisation_id) {
       console.info('[HG_LIMS_SYNC] no organisation_id on profile — sync paused.');
-      return;
+      return Promise.resolve();
     }
+    const key = (profile.id || '') + '|' + profile.organisation_id;
+    if (activeRun) return activeRun;
+    if (key === activeKey && state.ready && state.orgId === profile.organisation_id) {
+      if (Date.now() - lastPull < 600000) return Promise.resolve();
+      activeRun = pullAll().then(function () { lastPull = Date.now(); }, function () {}).finally(function () { activeRun = null; });
+      return activeRun;
+    }
+    activeRun = start(profile, key).finally(function () { activeRun = null; });
+    return activeRun;
+  }
+  async function start(profile, key) {
     state.orgId = profile.organisation_id;
     state.ready = true;
+    state.pulled = false;
 
     // Wait for the LIMS DB facade to be exposed by lims.js (defer-script timing).
     let waited = 0;
@@ -471,6 +568,7 @@
       const watcher = setInterval(() => {
         if (window.HG_LIMS_DB) {
           clearInterval(watcher);
+          activeKey = null;
           activate();
         }
       }, 2000);
@@ -488,6 +586,9 @@
     }
 
     await pullAll();
+    lastPull = Date.now();
+    state.pulled = true;   // (this session has the server's copy: the standard tests' update may run, lims.js SEED)
+    activeKey = key;
     pushAllOnce();    // drain local-only rows up to the cloud
     subscribeAll();
     document.dispatchEvent(new CustomEvent('hg:lims:synced'));
@@ -496,6 +597,8 @@
   function deactivate() {
     state.ready = false;
     state.orgId = null;
+    state.pulled = false;
+    activeKey = null;
     tearDownSubscriptions();
   }
 
@@ -507,6 +610,9 @@
     pullAll,
     pushAllOnce,
     whenSent,
+    valueText,
+    deviceId,
+    mapIn,
     state
   };
 

@@ -133,25 +133,49 @@
     if (sb && org && navigator.onLine !== false && !window.__hgOfflineSession) {
       try {
         const res = await Promise.race([
-          sb.from('audit_log').select('id, entity_table, entity_id, action, payload, created_at').eq('organisation_id', org).order('created_at', { ascending: false }).limit(limit),
+          sb.from('audit_log').select('id, user_id, entity_table, entity_id, action, payload, created_at').eq('organisation_id', org).order('created_at', { ascending: false }).limit(limit),
           new Promise((r) => setTimeout(() => r(null), 4000))
         ]);
         if (res && !res.error && Array.isArray(res.data)) cloud = res.data;
       } catch (_) {}
     }
     if (!cloud) return { rows: local, cloud: false };
-    const rows = cloud.map((c) => {
-      const p = (c.payload && typeof c.payload === 'object') ? c.payload : {};
-      return { id: c.id, ts: p.at || c.created_at, user: p.by || '', action: c.action, entity: p.entity || c.entity_table, entityId: c.entity_id, before: p.before, after: p.after };
-    });
+    const rows = cloud.map(auditFromServer);
     const have = new Set(rows.map((r) => String(r.id)));
     let waiting = new Set();
     try { waiting = window.HG_DB._pendingKeys ? window.HG_DB._pendingKeys() : waiting; } catch (_) {}
     local.forEach((a) => { if (!have.has(String(a.id))) rows.push(Object.assign({}, a, { unsent: waiting.has('audit_log:' + a.id) })); });
     return { rows: rows.sort(newest).slice(0, limit), cloud: true };
   }
+  // An entry as the server keeps it (B2, B3): its time and who, the server's. The server writes its own entry for every change to the
+  // lab's records (src server: what changed, field by field); the app's entries are notes beside them (src app).
+  const ENTITY_OF = { samples:'sample', sample_results:'result', customers:'client', lims_tests:'test', lims_test_profiles:'profile', lims_worksheets:'worksheet',
+    lims_instruments:'instrument', lims_inventory:'inventory', lims_documents:'document', lims_personnel:'user', lims_competencies:'competency', lims_calibrations:'calibration',
+    lims_ncs:'nc', lims_quotes:'quote', lab_certificates:'certificate' };
+  function teamName(uid) {
+    if (!uid) return '';
+    try { const org = window.HG_PROFILE && window.HG_PROFILE.organisation_id; const list = JSON.parse(localStorage.getItem('hg_lims_team:' + (org || '')) || '[]'); const m = list.find(x => x && x.id === uid); return (m && m.name) || ''; } catch (_) { return ''; }
+  }
+  function auditFromServer(c) {
+    const p = (c.payload && typeof c.payload === 'object') ? c.payload : {};
+    const server = p.src === 'server';
+    return { id: c.id, ts: c.created_at || p.at, user: (server ? p.by : teamName(c.user_id) || p.by) || teamName(c.user_id) || '', action: c.action,
+      entity: server ? (ENTITY_OF[c.entity_table] || c.entity_table) : (p.entity || ENTITY_OF[c.entity_table] || c.entity_table), entityId: c.entity_id,
+      server, note: !server, before: p.before, after: p.after, change: server ? p : null };
+  }
   // What changed, in a few words: a result's old and new value, a status, a reason.
   function auditDetail(a) {
+    if (a.server && a.change) {
+      const p = a.change, out = [], cols = (p.columns && typeof p.columns === 'object') ? p.columns : {}, pl = (p.payload && typeof p.payload === 'object') ? p.payload : {};
+      const v = (x) => x == null || x === '' ? '—' : (typeof x === 'object' ? (x.cut ? '(long text)' : JSON.stringify(x)) : String(x));
+      if (Array.isArray(cols.value_text)) out.push('value ' + v(cols.value_text[0]) + ' → ' + v(cols.value_text[1]));
+      if (Array.isArray(p.status) && p.status[0] !== p.status[1]) out.push(statusWord(p.status[0]) + ' → ' + statusWord(p.status[1]));
+      if (p.coa_no) out.push('certificate ' + p.coa_no);
+      const keys = (a.action === 'UPDATE' || a.action === 'STATUS') ? Object.keys(pl).filter(k => !/^(reviewed|authorised|reviewerName|authoriserName|custody|amended|amendedBy|amendments|changeReason)$/.test(k)) : [];
+      if (keys.length) out.push('changed: ' + keys.slice(0, 6).join(', ') + (keys.length > 6 ? '…' : ''));
+      if (p.reason) out.push(String(p.reason));
+      return out.join(' · ');
+    }
     const b = (a.before && typeof a.before === 'object') ? a.before : {}, n = (a.after && typeof a.after === 'object') ? a.after : {};
     const val = (o) => o.value == null ? '' : resText(o) + (o.unit ? ' ' + o.unit : '');
     const out = [];
@@ -177,7 +201,14 @@
   const dateOf = (v) => { const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\d{5}(\.\d+)?$/.test(v) ? +v : NaN); return (isFinite(n) && n > 20000 && n < 2958466) ? new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10) : v; };
   window.limsDateOf = dateOf;   // the QR Builder's reagent label (qr-app.js)
   const fmtDT = (iso) => { if(!iso) return '—'; const d=new Date(iso); return isNaN(d) ? '—' : fmtDate(iso) + ', ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); };
-  const daysBetween = (a,b) => Math.round((new Date(b)-new Date(a))/86400000);
+  // Calendar days from a to b (a due date "today" is 0 all day; it was a day early after 14:00). A date alone ("2026-12-25") is that
+  // day here, not midnight in Greenwich.
+  const dayNo = (v) => {
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { const p = v.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; }
+    const d = v instanceof Date ? v : new Date(v);
+    return isNaN(d) ? NaN : Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  };
+  const daysBetween = (a,b) => dayNo(b) - dayNo(a);
   const daysFromNow = (iso) => daysBetween(new Date(), iso);
   // This phone's own day and time, as a date and a datetime-local field take them (toISOString gives UTC: two hours early here)
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -196,6 +227,25 @@
   }
 
   function chip(text, cls) { return `<span class="lims-chip ${cls||'neutral'}">${esc(text)}</span>`; }
+  // A status in words ("Waiting for review", not PENDING-REVIEW)
+  const STATUS_WORDS = { received:'Received', 'in-progress':'In progress', 'under-review':'Under review', authorised:'Authorised', released:'Released',
+    reported:'Reported', rejected:'Rejected', entered:'Entered', pending:'Entered', 'pending-review':'Waiting for review', reviewed:'Reviewed — to authorise',
+    open:'Open', closed:'Closed', draft:'Draft', approved:'Approved', retired:'Retired', active:'Active', inactive:'Inactive', urgent:'Urgent', routine:'Routine' };
+  const statusWord = (st) => STATUS_WORDS[st] || (st ? String(st).charAt(0).toUpperCase() + String(st).slice(1).replace(/-/g, ' ') : '—');
+  // Text a PDF can print. Its fonts have the Western European letters only: anything else (CaCO₃, SO₄²⁻, ≈, →, Ł, ✓) turned the whole
+  // line to rubbish. Subscript and superscript figures become plain ones, a few signs are spelt out, an accented letter loses its accent.
+  const PDF_MAP = { '≤':'<=', '≥':'>=', '≈':'~', '→':'->', '←':'<-', '↑':'up', '↓':'down', '✓':'OK', '✔':'OK', '✗':'X', '✘':'X', '−':'-', 'μ':'µ',
+    '⁺':'+', '⁻':'-', '⁰':'0', '⁴':'4', '⁵':'5', '⁶':'6', '⁷':'7', '⁸':'8', '⁹':'9', 'Ł':'L', 'ł':'l', 'Đ':'D', 'đ':'d', 'ı':'i', '\u00A0':' ', '\u2009':' ', '\u202F':' ', '\t':' ', '℃':'°C' };
+  function pdfSafe(v) {
+    return (v == null ? '' : String(v)).replace(/[^\n\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201A\u201C\u201D\u201E\u2020\u2021\u2022\u2026\u2030\u20AC\u2122]/g, (c) => {
+      if (PDF_MAP[c] != null) return PDF_MAP[c];
+      const n = c.charCodeAt(0);
+      if (n >= 0x2080 && n <= 0x2089) return String(n - 0x2080);
+      const base = c.normalize('NFD').charAt(0);
+      return /[\x20-\x7E\xA0-\xFF]/.test(base) ? base : '?';
+    });
+  }
+  window.limsPdfSafe = pdfSafe;
 
   // ERP bridge: when this Tenant is linked to the ERP, Clients are mastered there
   // and are read-only in the App. Returns false for standalone Tenants, so their
@@ -280,16 +330,27 @@
   /* ---------- Results: values, limits, judging ---------- */
   // A limit as a number; none set (null, '' from an old import, text) = null.
   const limNum = (v) => { if (v == null || String(v).trim() === '') return null; const n = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.')); return isFinite(n) ? n : null; };
-  // "0 – 10", "≤ 5", "≥ 0.2", or "—" without a limit. pdf: the PDF's font has no ≤ and ≥.
+  // "6.5 – 8.5", "≤ 10", "≥ 0.2", "Not detected" (a maximum of 0: an organism), or "—" without a limit. A minimum of 0 is no limit (a
+  // concentration or a count can't be below it): "0 – 10" is "≤ 10". pdf: the PDF's font has no ≤ and ≥.
   function specText(min, max, pdf) {
     min = limNum(min); max = limNum(max);
+    if (min === 0) min = null;
+    if (max === 0 && min == null) return 'Not detected';
     if (min != null && max != null) return min + ' – ' + max;
     if (max != null) return (pdf ? 'max ' : '≤ ') + max;
     if (min != null) return (pdf ? 'min ' : '≥ ') + min;
     return '—';
   }
-  // A result as it is written: "0.004", "<0.001", ">2000".
-  const resText = (r) => (!r || r.value == null || r.value === '') ? '' : (r.qualifier === '<' || r.qualifier === '>' ? r.qualifier : '') + r.value;
+  // Is there a limit to judge by? (a minimum of 0 alone is none)
+  const hasLimit = (min, max) => { min = limNum(min); max = limNum(max); return (min != null && min !== 0) || max != null; };
+  // A result as it is written: "0.004", "<0.001", ">2000", with the figures the analyst typed ("7.10" stays 7.10). The same text the
+  // server keeps (lims-sync valueText): a certificate is checked against it.
+  const resText = (r) => {
+    if (!r || r.value == null || r.value === '') return '';
+    const q = (r.qualifier === '<' || r.qualifier === '>' ? r.qualifier : '');
+    const typed = typeof r.text === 'string' ? r.text.trim() : '';
+    return q + (typed && isFinite(Number(typed)) && Number(typed) === Number(r.value) ? typed : String(r.value));
+  };
   // What an analyst typed: "0.004", "0,004", "<0.001", ">2000" (or < or > chosen next to the field). { q, n } or { error }.
   function parseResult(text, q) {
     let t = String(text == null ? '' : text).trim();
@@ -304,7 +365,7 @@
     if (!isFinite(n)) return { error: 'Enter a number, or < or > and a number (for example <0.001 or >2000)' };
     if (q === '<' && n <= 0) return { error: 'After < comes the reporting limit, above 0' };
     if (q === '>' && n < 0) return { error: 'After > comes the most the method can measure, 0 or more (for example >2000)' };
-    return { q, n };
+    return { q, n, text: t.replace(/^\+/, '') };
   }
   const isMicro = (t) => !!t && (/microb/i.test(t.category || '') || /\b(cfu|pfu|mpn|oocysts|cysts)\b/i.test(t.unit || ''));
   // A test that starts at 0, a concentration or a count (its minimum is 0, or its working range starts at 0): a reading below 0 is
@@ -339,14 +400,16 @@
   // when the unit has changed since), and a certificate says so.
   const hasSnap = (r) => !!r && 'specMin' in r;
   const snapOf = (t) => ({ testCode: t.code || '', testName: t.name || t.code || '', method: t.method || '', methodVer: t.methodVer || '', unit: t.unit || '',
-    specMin: limNum(t.specMin), specMax: limNum(t.specMax), sansClass: sansOf(t.id, t.sans241), micro: isMicro(t), accredited: !!t.accredited });
+    specMin: limNum(t.specMin), specMax: limNum(t.specMax), sansClass: sansOf(t.id, t.sans241), micro: isMicro(t), accredited: !!t.accredited,
+    lod: limNum(t.lod), loq: limNum(t.loq), mu: (t.mu == null ? '' : String(t.mu).trim()) });
   function resInfo(r, t) {
     if (hasSnap(r)) return { code: r.testCode || r.testId, name: r.testName || r.testId, method: r.method || '', unit: r.unit || '', min: limNum(r.specMin), max: limNum(r.specMax), sans: sansOf(r.testId, r.sansClass), micro: !!r.micro,
-      acc: 'accredited' in r ? !!r.accredited : null };
+      acc: 'accredited' in r ? !!r.accredited : null, lod: 'lod' in r ? limNum(r.lod) : (t ? limNum(t.lod) : null), loq: 'loq' in r ? limNum(r.loq) : (t ? limNum(t.loq) : null), mu: r.mu != null ? String(r.mu) : '' };
     const c = t ? snapOf(t) : {};
     const same = !r || !r.unit || !c.unit || r.unit === c.unit;
     return { code: c.testCode || (r && r.testId) || '', name: c.testName || (r && (r.testName || r.testId)) || '', method: c.method || (r && r.method) || '', unit: (r && r.unit) || c.unit || '',
-      min: same && c.specMin != null ? c.specMin : null, max: same && c.specMax != null ? c.specMax : null, sans: same ? (c.sansClass || null) : null, micro: !!c.micro, acc: null };
+      min: same && c.specMin != null ? c.specMin : null, max: same && c.specMax != null ? c.specMax : null, sans: same ? (c.sansClass || null) : null, micro: !!c.micro, acc: null,
+      lod: same ? (c.lod == null ? null : c.lod) : null, loq: same ? (c.loq == null ? null : c.loq) : null, mu: '' };
   }
   // A result as it was judged when it was saved, never judged again by the catalogue as it is now (its limits may have changed since).
   // A result from before v189 kept no limits, and was given "ok" by a test with one limit or none too: that "ok" is a judgement only
@@ -360,7 +423,13 @@
     const f = flagOf(r, t), i = resInfo(r, t);
     if (f === 'fail') return chip('Out-of-spec', 'fail');
     if (f === 'ok') return chip('In spec', 'ok');
-    return (i.min != null || i.max != null) ? chip('Not judged', 'warn') : '—';
+    return hasLimit(i.min, i.max) ? chip('Not judged', 'warn') : '—';
+  }
+  // A result judged again from its value and the limits it was tested against (a certificate never takes a phone's stored verdict)
+  function judgeAgain(r, t) {
+    const i = resInfo(r, t), n = limNum(r && r.value);
+    if (n == null) return 'none';
+    return judge(r.qualifier === '<' || r.qualifier === '>' ? r.qualifier : '', n, i.min, i.max, i.micro);
   }
   // The result that stands for a sample's test: the latest authorised one, else the latest; a rejected one never.
   const resTime = (r) => Date.parse(r.authorised || r.entered || '') || 0;
@@ -375,11 +444,12 @@
   function qcProblem(r, worksheets) {
     const w = (worksheets || []).filter(x => x && x.test === r.testId && Array.isArray(x.samples) && x.samples.includes(r.sampleId))
       .sort((a, b) => (Date.parse(b.opened) || 0) - (Date.parse(a.opened) || 0))[0];
-    const qc = (w && Array.isArray(w.qc) ? w.qc : []).filter(q => q && typeof q === 'object');
+    const qc = (w && Array.isArray(w.qc) ? w.qc : []).filter(q => q && typeof q === 'object' && !q.void);
     const failed = qc.filter(q => q.status === 'fail'), open = qc.filter(q => q.status !== 'pass' && q.status !== 'fail');
     const types = (list) => [...new Set(list.map(q => q.type || 'QC'))].join(', ');
     if (failed.length) return { failed: true, code: w.code || w.id, what: types(failed) };
     if (open.length) return { failed: false, code: w.code || w.id, what: types(open) };
+    if (w && !qc.length) return { failed: false, code: w.code || w.id, what: 'no QC recorded' };
     return null;
   }
   // What a certificate would print, and what stands in its way: every requested test needs an authorised result, and its worksheet's
@@ -498,8 +568,10 @@
   // Bump this when the test catalogue / profile bundles change so existing
   // devices pick up the new reference data without wiping their samples,
   // clients, results or audit trail.
-  const CATALOGUE_VERSION = 4; // v3 = + Food & Beverage microbiology panel (faecal coliforms, enterococci, TPC 22°C, Pseudomonas, yeasts & moulds, C. perfringens, Legionella, Salmonella)
+  const CATALOGUE_VERSION = 5; // v3 = + Food & Beverage microbiology panel (faecal coliforms, enterococci, TPC 22°C, Pseudomonas, yeasts & moulds, C. perfringens, Legionella, Salmonella)
                                // v4 = of those, only faecal coliforms keep a SANS 241 class (the others aren't SANS 241 determinands: NOT_SANS241)
+                               // v5 = SANS 241-1:2015 corrected: cyanide 200 µg/L, manganese (aesthetic) 100 µg/L; hardness, alkalinity, calcium,
+                               //      magnesium and total THM have no SANS 241 limit; the four trihalomethanes each have theirs (migration 0029 too)
 
   /* ---------- SANS 241:2015 Drinking-Water Reference Catalogue ----------
      Specs are the SANS 241 health / aesthetic / operational maximum allowable
@@ -539,7 +611,11 @@
     { id:'t-fcl',    code:'FCL',    name:'Free Chlorine',                method:'APHA 4500-Cl G',        methodVer:'v1.1', unit:'mg/L',       lod:0.02, loq:0.05, range:'0–5',      tat:1, specMin:0.2, specMax:5.0, category:'Disinfectant',     accredited:true,  sans241:'Operational' },
     { id:'t-mchla',  code:'MCHLA',  name:'Monochloramine',               method:'APHA 4500-Cl G',        methodVer:'v1.0', unit:'mg/L',       lod:0.05, loq:0.1,  range:'0–5',      tat:1, specMin:0, specMax:3.0,   category:'Disinfectant',     accredited:false, sans241:'Chronic health' },
     { id:'t-cl2',    code:'CLO2',   name:'Chlorine Dioxide (residual)',  method:'DPD-Glycine APHA 4500', methodVer:'v1.0', unit:'mg/L',       lod:0.05, loq:0.1,  range:'0–5',      tat:1, specMin:0.2, specMax:0.8, category:'Disinfectant',     accredited:false, sans241:'Operational' },
-    { id:'t-thm',    code:'THM',    name:'Total Trihalomethanes',        method:'APHA 6232-B (GC-ECD)',  methodVer:'v1.0', unit:'µg/L',       lod:1,    loq:5,    range:'0–500',    tat:5, specMin:0, specMax:100,   category:'Disinfectant',     accredited:false, sans241:'Chronic health' },
+    { id:'t-thm',    code:'THM',    name:'Total Trihalomethanes',        method:'APHA 6232-B (GC-ECD)',  methodVer:'v1.0', unit:'µg/L',       lod:1,    loq:5,    range:'0–500',    tat:5, specMin:0, specMax:null,  category:'Disinfectant',     accredited:false, sans241:'' },
+    { id:'t-tcm',    code:'CHCL3',  name:'Chloroform',                   method:'APHA 6232-B (GC-ECD)',  methodVer:'v1.0', unit:'µg/L',       lod:1,    loq:5,    range:'0–500',    tat:5, specMin:0, specMax:300,   category:'Disinfectant',     accredited:false, sans241:'Chronic health' },
+    { id:'t-tbm',    code:'CHBR3',  name:'Bromoform',                    method:'APHA 6232-B (GC-ECD)',  methodVer:'v1.0', unit:'µg/L',       lod:1,    loq:5,    range:'0–500',    tat:5, specMin:0, specMax:100,   category:'Disinfectant',     accredited:false, sans241:'Chronic health' },
+    { id:'t-dbcm',   code:'DBCM',   name:'Dibromochloromethane',         method:'APHA 6232-B (GC-ECD)',  methodVer:'v1.0', unit:'µg/L',       lod:1,    loq:5,    range:'0–500',    tat:5, specMin:0, specMax:100,   category:'Disinfectant',     accredited:false, sans241:'Chronic health' },
+    { id:'t-bdcm',   code:'BDCM',   name:'Bromodichloromethane',         method:'APHA 6232-B (GC-ECD)',  methodVer:'v1.0', unit:'µg/L',       lod:1,    loq:5,    range:'0–500',    tat:5, specMin:0, specMax:60,    category:'Disinfectant',     accredited:false, sans241:'Chronic health' },
 
     // ── Macro-determinands (Inorganic chemistry) ────────────────────────
     { id:'t-no3',    code:'NO3',    name:'Nitrate (as N)',               method:'APHA 4500-NO3 B',       methodVer:'v1.0', unit:'mg/L',       lod:0.05, loq:0.1,  range:'0–100',    tat:2, specMin:0, specMax:11,    category:'Inorganic',        accredited:true,  sans241:'Acute health' },
@@ -548,9 +624,9 @@
     { id:'t-so4',    code:'SO4',    name:'Sulfate',                      method:'APHA 4500-SO4 E',       methodVer:'v1.0', unit:'mg/L',       lod:1,    loq:5,    range:'0–2000',   tat:2, specMin:0, specMax:250,   category:'Inorganic',        accredited:true,  sans241:'Aesthetic' },
     { id:'t-cl',     code:'CL',     name:'Chloride',                     method:'APHA 4500-Cl B',        methodVer:'v1.0', unit:'mg/L',       lod:1,    loq:5,    range:'0–10000',  tat:1, specMin:0, specMax:300,   category:'Inorganic',        accredited:true,  sans241:'Aesthetic' },
     { id:'t-f',      code:'F',      name:'Fluoride',                     method:'APHA 4500-F C',         methodVer:'v1.0', unit:'mg/L',       lod:0.05, loq:0.1,  range:'0–10',     tat:2, specMin:0, specMax:1.5,   category:'Inorganic',        accredited:true,  sans241:'Chronic health' },
-    { id:'t-cn',     code:'CN',     name:'Cyanide (Total)',              method:'APHA 4500-CN E',        methodVer:'v1.0', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–5',      tat:3, specMin:0, specMax:0.07,  category:'Inorganic',        accredited:false, sans241:'Acute health' },
-    { id:'t-hard',   code:'HARD',   name:'Total Hardness (as CaCO₃)',    method:'APHA 2340-C',           methodVer:'v1.0', unit:'mg/L',       lod:1,    loq:2,    range:'0–1000',   tat:2, specMin:0, specMax:500,   category:'Inorganic',        accredited:true,  sans241:'Operational' },
-    { id:'t-alk',    code:'ALK',    name:'Total Alkalinity (as CaCO₃)',  method:'APHA 2320-B',           methodVer:'v1.0', unit:'mg/L',       lod:1,    loq:2,    range:'0–1000',   tat:1, specMin:0, specMax:500,   category:'Inorganic',        accredited:true,  sans241:'Operational' },
+    { id:'t-cn',     code:'CN',     name:'Cyanide (Total)',              method:'APHA 4500-CN E',        methodVer:'v1.0', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–5',      tat:3, specMin:0, specMax:0.2,   category:'Inorganic',        accredited:false, sans241:'Acute health' },
+    { id:'t-hard',   code:'HARD',   name:'Total Hardness (as CaCO₃)',    method:'APHA 2340-C',           methodVer:'v1.0', unit:'mg/L',       lod:1,    loq:2,    range:'0–1000',   tat:2, specMin:0, specMax:null,  category:'Inorganic',        accredited:true,  sans241:'' },
+    { id:'t-alk',    code:'ALK',    name:'Total Alkalinity (as CaCO₃)',  method:'APHA 2320-B',           methodVer:'v1.0', unit:'mg/L',       lod:1,    loq:2,    range:'0–1000',   tat:1, specMin:0, specMax:null,  category:'Inorganic',        accredited:true,  sans241:'' },
 
     // ── Trace Metals (ICP-OES / ICP-MS) ─────────────────────────────────
     { id:'t-al',     code:'AL',     name:'Aluminium',                    method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–10',     tat:3, specMin:0, specMax:0.3,   category:'Metals',           accredited:true,  sans241:'Operational' },
@@ -559,13 +635,13 @@
     { id:'t-ba',     code:'BA',     name:'Barium',                       method:'ICP-MS (EPA 200.8)',    methodVer:'v1.0', unit:'mg/L',       lod:0.001,loq:0.005,range:'0–10',     tat:5, specMin:0, specMax:0.7,   category:'Metals',           accredited:false, sans241:'Chronic health' },
     { id:'t-b',      code:'B',      name:'Boron',                        method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.01, loq:0.05, range:'0–10',     tat:3, specMin:0, specMax:2.4,   category:'Metals',           accredited:false, sans241:'Chronic health' },
     { id:'t-cd',     code:'CD',     name:'Cadmium',                      method:'ICP-MS (EPA 200.8)',    methodVer:'v1.0', unit:'mg/L',       lod:0.0005,loq:0.001,range:'0–1',     tat:5, specMin:0, specMax:0.003, category:'Metals',           accredited:true,  sans241:'Chronic health' },
-    { id:'t-ca',     code:'CA',     name:'Calcium',                      method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.5,  loq:1,    range:'0–500',    tat:3, specMin:0, specMax:150,   category:'Metals',           accredited:true,  sans241:'Operational' },
+    { id:'t-ca',     code:'CA',     name:'Calcium',                      method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.5,  loq:1,    range:'0–500',    tat:3, specMin:0, specMax:null,  category:'Metals',           accredited:true,  sans241:'' },
     { id:'t-cr',     code:'CR',     name:'Chromium (Total)',             method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–10',     tat:3, specMin:0, specMax:0.05,  category:'Metals',           accredited:true,  sans241:'Chronic health' },
     { id:'t-cu',     code:'CU',     name:'Copper',                       method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–10',     tat:3, specMin:0, specMax:2.0,   category:'Metals',           accredited:true,  sans241:'Chronic health' },
     { id:'t-fe',     code:'FE',     name:'Iron (Total)',                 method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.01, loq:0.05, range:'0–50',     tat:3, specMin:0, specMax:0.3,   category:'Metals',           accredited:true,  sans241:'Aesthetic' },
     { id:'t-pb',     code:'PB',     name:'Lead',                         method:'ICP-MS (EPA 200.8)',    methodVer:'v1.0', unit:'mg/L',       lod:0.001,loq:0.005,range:'0–1',      tat:5, specMin:0, specMax:0.01,  category:'Metals',           accredited:true,  sans241:'Chronic health' },
-    { id:'t-mg',     code:'MG',     name:'Magnesium',                    method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.5,  loq:1,    range:'0–500',    tat:3, specMin:0, specMax:70,    category:'Metals',           accredited:true,  sans241:'Operational' },
-    { id:'t-mn',     code:'MN',     name:'Manganese',                    method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–10',     tat:3, specMin:0, specMax:0.4,   category:'Metals',           accredited:true,  sans241:'Aesthetic' },
+    { id:'t-mg',     code:'MG',     name:'Magnesium',                    method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.5,  loq:1,    range:'0–500',    tat:3, specMin:0, specMax:null,  category:'Metals',           accredited:true,  sans241:'' },
+    { id:'t-mn',     code:'MN',     name:'Manganese',                    method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–10',     tat:3, specMin:0, specMax:0.1,   category:'Metals',           accredited:true,  sans241:'Aesthetic' },
     { id:'t-hg',     code:'HG',     name:'Mercury',                      method:'CVAA (EPA 245.1)',      methodVer:'v1.0', unit:'mg/L',       lod:0.0002,loq:0.001,range:'0–0.1',   tat:5, specMin:0, specMax:0.006, category:'Metals',           accredited:true,  sans241:'Chronic health' },
     { id:'t-ni',     code:'NI',     name:'Nickel',                       method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.005,loq:0.01, range:'0–10',     tat:3, specMin:0, specMax:0.07,  category:'Metals',           accredited:true,  sans241:'Chronic health' },
     { id:'t-na',     code:'NA',     name:'Sodium',                       method:'ICP-OES (EPA 200.7)',   methodVer:'v2.3', unit:'mg/L',       lod:0.5,  loq:1,    range:'0–10000',  tat:3, specMin:0, specMax:200,   category:'Metals',           accredited:true,  sans241:'Aesthetic' },
@@ -589,12 +665,12 @@
     { id:'p-sans241-micro',     name:'SANS 241 — Microbiological',            tests:['t-ec','t-colif','t-hpc','t-somph'] },
     { id:'p-fb-micro',          name:'Food & Beverage — Microbiology',       tests:['t-ec','t-colif','t-fcolif','t-entero','t-hpc','t-tpc22','t-pseudo','t-yeast','t-clostp','t-legion','t-salm'] },
     { id:'p-sans241-physical',  name:'SANS 241 — Physical / Aesthetic',       tests:['t-ph','t-cond','t-tds','t-turb','t-colour','t-taste','t-odour'] },
-    { id:'p-sans241-disinf',    name:'SANS 241 — Disinfectants / By-products',tests:['t-fcl','t-mchla','t-thm'] },
+    { id:'p-sans241-disinf',    name:'SANS 241 — Disinfectants / By-products',tests:['t-fcl','t-mchla','t-thm','t-tcm','t-tbm','t-dbcm','t-bdcm'] },
     { id:'p-sans241-macro',     name:'SANS 241 — Macro-determinands',         tests:['t-nh4','t-no3','t-no2','t-cl','t-so4','t-f','t-cn','t-hard','t-alk'] },
     { id:'p-sans241-metals',    name:'SANS 241 — Trace Metals (full)',        tests:['t-al','t-sb','t-as','t-ba','t-b','t-cd','t-ca','t-cr','t-cu','t-fe','t-pb','t-mg','t-mn','t-hg','t-ni','t-na','t-se','t-u','t-v','t-zn'] },
     { id:'p-sans241-organic',   name:'SANS 241 — Organic determinands',       tests:['t-toc','t-phen','t-mcyst'] },
     { id:'p-sans241-operational',name:'SANS 241 — Operational Monitoring',    tests:['t-ph','t-cond','t-turb','t-fcl','t-ec','t-colif'] },
-    { id:'p-sans241-full',      name:'SANS 241 — FULL Compliance Suite',      tests:['t-ec','t-colif','t-hpc','t-somph','t-ph','t-cond','t-tds','t-turb','t-colour','t-fcl','t-mchla','t-thm','t-nh4','t-no3','t-no2','t-cl','t-so4','t-f','t-cn','t-hard','t-alk','t-al','t-sb','t-as','t-cd','t-cr','t-cu','t-fe','t-pb','t-mn','t-hg','t-ni','t-na','t-se','t-u','t-zn','t-toc'] },
+    { id:'p-sans241-full',      name:'SANS 241 — FULL Compliance Suite',      tests:['t-ec','t-colif','t-hpc','t-somph','t-ph','t-cond','t-tds','t-turb','t-colour','t-fcl','t-mchla','t-thm','t-tcm','t-tbm','t-dbcm','t-bdcm','t-nh4','t-no3','t-no2','t-cl','t-so4','t-f','t-cn','t-hard','t-alk','t-al','t-sb','t-as','t-cd','t-cr','t-cu','t-fe','t-pb','t-mn','t-hg','t-ni','t-na','t-se','t-u','t-zn','t-toc'] },
     { id:'p-bore',              name:'Borehole Potability Screen',            tests:['t-ph','t-cond','t-tds','t-turb','t-ec','t-colif','t-no3','t-fe','t-mn','t-hard','t-na'] }
   ];
 
@@ -606,21 +682,31 @@
       // The standard SANS 241 catalogue is now OPT-IN via the "Load standard tests"
       // button -> loadCatalogue(). For tenants that already loaded it, keep it current.
       const cv = await DB.get('settings','catalogueVersion');
-      if (cv && (cv.value || 1) < CATALOGUE_VERSION && limsCanSignOff()) {   // (an owner's: it rewrites tests that are on the server)
-        // From v3 only the SANS 241 classes changed: just those, so the lab's own changes to its standard tests stay
-        if ((cv.value || 1) >= 3) await SEED.dropWrongSansClasses(); else await SEED.refreshCatalogue();
+      // An owner's (it changes tests that are on the server), and only from the server's copy (this session has pulled it), so an old
+      // phone's copy never goes up over the lab's changes. Only what is still as it came changes: a lab's own edits stay.
+      if (cv && (cv.value || 1) < CATALOGUE_VERSION && limsCanSignOff() && SEED.fresh()) {
+        const from = cv.value || 1;
+        if (from < 3) await SEED.refreshCatalogue();     // (adds what is missing only)
+        if (from < 4) await SEED.dropWrongSansClasses();
+        if (from < 5) await SEED.sans2015();
         await DB.put('settings', { id:'catalogueVersion', value:CATALOGUE_VERSION, ts: nowISO() });
-        await DB.audit('CATALOGUE_REFRESH', 'system', 'tests+profiles', { from: cv.value }, { to: CATALOGUE_VERSION });
+        await DB.audit('CATALOGUE_REFRESH', 'system', 'tests+profiles', { from: from }, { to: CATALOGUE_VERSION });
       }
       await SEED.purgeLegacyDemo();
       await SEED.ensureCurrentUser();
     },
 
-    // Opt-in: load the standard SANS 241 test catalogue + profiles (button-triggered).
+    // Opt-in: load the standard SANS 241 test catalogue + profiles (button-triggered). What the lab has already is left as it is.
     async loadCatalogue() {
-      await SEED.refreshCatalogue();
+      const added = await SEED.refreshCatalogue();
       await DB.put('settings', { id:'catalogueVersion', value:CATALOGUE_VERSION, ts: nowISO() });
-      await DB.audit('CATALOGUE_LOAD', 'system', 'tests+profiles', null, { count: _SANS241_TESTS.length });
+      await DB.audit('CATALOGUE_LOAD', 'system', 'tests+profiles', null, { count: added });
+      return added;
+    },
+    // The server's copy is on this phone: no cloud (a lab on this phone only), or this session's pull has run
+    fresh() {
+      if (!(window.HG_AUTH && window.HG_AUTH.configured) || !window.HG_PROFILE) return !(window.HG_AUTH && window.HG_AUTH.configured);
+      return !!(window.HG_LIMS_SYNC && window.HG_LIMS_SYNC.state && window.HG_LIMS_SYNC.state.pulled);
     },
 
     // The LIMS "current user" is the signed-in app profile — never a demo user.
@@ -682,17 +768,31 @@
     // (defined in run() above). Called from run() when CATALOGUE_VERSION has
     // moved on past the value stored on this device.
     async refreshCatalogue() {
-      // Drop existing rows in tests + profiles, then re-add from the source of
-      // truth — re-running run() with a flag would double-seed, so instead we
-      // pull the canonical arrays out of the closure via a marker constant.
-      // Easiest: clear, then re-run the seed which will skip because seeded:true
-      // is already there. So we manually duplicate the catalogue arrays here.
-      const tests = SEED._tests();
-      const profiles = SEED._profiles();
-      // Overwrite the standard set in place. Nothing is deleted: a delete is now a mark the whole
-      // organisation sees (migration 0019), and this used to wipe the lab's own tests and profiles too.
-      for (const t of tests) await DB.put('tests', t);
-      for (const p of profiles) await DB.put('profiles', p);
+      // The standard tests and profiles this lab doesn't have yet. One it has is the lab's own now (its limits, method, accreditation):
+      // never written over (it was, by every older phone of an owner, F9). Nothing is deleted either: a delete is a mark the whole
+      // organisation sees (migration 0019).
+      let added = 0;
+      for (const t of SEED._tests()) if (!(await DB.get('tests', t.id))) { await DB.put('tests', Object.assign({}, t)); added++; }
+      for (const p of SEED._profiles()) if (!(await DB.get('profiles', p.id))) { await DB.put('profiles', Object.assign({}, p, { tests: p.tests.slice() })); added++; }
+      return added;
+    },
+
+    // v5 (SANS 241-1:2015, as migration 0029 does on the server): only a test or profile still as it came from the catalogue changes
+    async sans2015() {
+      const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const fix = async (id, when, set) => { const t = await DB.get('tests', id); if (t && when(t)) { Object.assign(t, set); await DB.put('tests', t); } };
+      await fix('t-cn', (t) => t.specMax === 0.07 && t.unit === 'mg/L', { specMax: 0.2 });
+      await fix('t-mn', (t) => t.specMax === 0.4 && t.sans241 === 'Aesthetic' && t.unit === 'mg/L', { specMax: 0.1 });
+      for (const [id, max] of [['t-hard', 500], ['t-alk', 500], ['t-ca', 150], ['t-mg', 70]]) await fix(id, (t) => t.specMax === max && t.sans241 === 'Operational', { specMax: null, sans241: '' });
+      await fix('t-thm', (t) => t.specMax === 100 && t.sans241 === 'Chronic health', { specMax: null, sans241: '' });
+      if (await DB.get('tests', 't-thm')) {
+        for (const id of ['t-tcm', 't-tbm', 't-dbcm', 't-bdcm']) if (!(await DB.get('tests', id))) await DB.put('tests', Object.assign({}, _SANS241_TESTS.find((t) => t.id === id)));
+      }
+      const oldDisinf = ['t-fcl','t-mchla','t-thm'], thms = ['t-tcm','t-tbm','t-dbcm','t-bdcm'];
+      const p1 = await DB.get('profiles', 'p-sans241-disinf');
+      if (p1 && eq(p1.tests, oldDisinf)) { p1.tests = oldDisinf.concat(thms); await DB.put('profiles', p1); }
+      const p2 = await DB.get('profiles', 'p-sans241-full'), full = _SANS241_PROFILES.find((p) => p.id === 'p-sans241-full').tests;
+      if (p2 && eq(p2.tests, full.filter((id) => thms.indexOf(id) < 0))) { p2.tests = full.slice(); await DB.put('profiles', p2); }
     },
 
     // v4: the Food & Beverage organisms that aren't SANS 241 determinands lose the SANS 241 class v3 gave them
@@ -795,6 +895,7 @@
         case 'samples':     return await renderSamples(root);
         case 'sample':      return await renderSampleDetail(root);
         case 'sample-new':  return await renderSampleForm(root);
+        case 'sample-form': return await renderSampleForm(root);
         case 'tests':           return await renderTests(root);
         case 'test':            return await renderTestDetail(root);
         case 'test-form':       return await renderTestForm(root);
@@ -1008,7 +1109,7 @@
                 <td>${fmtDate(s.received)}</td>
                 <td>${esc(s.tests.length)}</td>
                 <td>${chip(s.priority, s.priority==='urgent'?'fail':(s.priority==='high'?'warn':'neutral'))}</td>
-                <td>${chip(s.status, statusChipClass(s.status))}</td>
+                <td>${chip(statusWord(s.status), statusChipClass(s.status))}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -1018,7 +1119,7 @@
   }
 
   function statusChipClass(st) {
-    return { received:'received','in-progress':'in-progress','under-review':'review',authorised:'authorised',released:'released',failed:'failed',expired:'expired',ok:'ok',warn:'warn' }[st] || 'neutral';
+    return { received:'received','in-progress':'in-progress','under-review':'review',authorised:'authorised',released:'released',reported:'released',rejected:'fail',failed:'failed',expired:'expired',ok:'ok',warn:'warn' }[st] || 'neutral';
   }
 
   async function renderSampleDetail(root) {
@@ -1031,6 +1132,7 @@
     const client = clients.find(c=>c.id===s.clientId);
     const testMap = Object.fromEntries(tests.map(t=>[t.id,t]));
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
+    const owner = limsCanSignOff(), open = owner && !limsSampleClosed(s) && s.status !== 'rejected';
 
     const testRows = s.tests.map(tid => {
       const t = testMap[tid];
@@ -1039,7 +1141,7 @@
       const i = resInfo(old, t);
       const gone = !t ? ` <span style="color:var(--muted);font-size:12px;">(no longer in the catalogue)</span>${!old && limsCanSignOff() && !limsSampleClosed(s) ? ` <button class="lims-btn ghost" onclick="limsSampleDropTest('${escJs(s.id)}','${escJs(tid)}')">Remove</button>` : ''}` : '';
       const flagTxt = r ? flagChip(r, t) : chip('Pending','neutral');
-      const statusTxt = r ? chip(r.status, r.status==='authorised'?'authorised':(r.status==='pending-review'?'review':'in-progress')) : (old ? chip('Rejected: enter again','fail') : chip('Awaiting','neutral'));
+      const statusTxt = r ? chip(statusWord(r.status), r.status==='authorised'?'authorised':(r.status==='pending-review'||r.status==='reviewed'?'review':'in-progress')) : (old ? chip('Rejected: enter again','fail') : chip('Awaiting','neutral'));
       return `<tr>
         <td><strong>${esc(i.code)}</strong> ${esc(i.name)}${gone}</td>
         <td>${esc(resText(r)||'—')} ${esc(i.unit)}</td>
@@ -1049,18 +1151,30 @@
         <td>${r?esc(userMap[r.analyst]||''):''}</td>
       </tr>`;
     }).join('');
+    const authorisedNow = s.tests.map(tid => currentResult(results, s.id, tid)).filter(r => r && r.status === 'authorised');
+    const reopening = !!S.params.reopen && owner && limsSampleClosed(s);
 
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Samples',view:'samples'},{label:s.barcode,view:'sample',params:{id:s.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(s.barcode)}</h2>
-        <span class="lims-badge-row">${chip(s.status,statusChipClass(s.status))} ${chip(s.priority, s.priority==='urgent'?'fail':'neutral')}</span>
+        <span class="lims-badge-row">${chip(statusWord(s.status),statusChipClass(s.status))} ${chip(statusWord(s.priority||'normal'), s.priority==='urgent'?'fail':'neutral')}</span>
         <div style="flex:1"></div>
-        ${limsCanSignOff() ? `<button class="lims-btn" onclick="limsSampleAddCustody('${escJs(s.id)}')">+ Custody event</button>
-        ${limsSampleClosed(s) ? `<button class="lims-btn" onclick="limsSampleReopen('${escJs(s.id)}')">↩ Reopen</button>` : ''}
-        ${s.status !== 'released' ? `<button class="lims-btn" onclick="limsSampleAdvance('${escJs(s.id)}')">⏩ Advance status</button>` : ''}` : ''}
-        <button class="lims-btn primary" onclick="limsSampleGenerateCOA('${escJs(s.id)}')">📄 Generate COA</button>
+        ${owner ? `<button class="lims-btn" onclick="limsSampleAddCustody('${escJs(s.id)}')">+ Custody event</button>
+        ${open ? `<button class="lims-btn" onclick="limsGo('sample-form',{id:'${escJs(s.id)}'})">✎ Correct</button>
+        <button class="lims-btn" onclick="limsSampleReject('${escJs(s.id)}')">✕ Reject sample</button>
+        <button class="lims-btn" onclick="limsSampleAdvance('${escJs(s.id)}')">⏩ Move on</button>` : ''}
+        ${limsSampleClosed(s) && !reopening ? `<button class="lims-btn" onclick="limsGo('sample',{id:'${escJs(s.id)}',reopen:1})">↩ Reopen</button>` : ''}` : ''}
+        ${certButtons(s, owner)}
       </div>
+      ${reopening ? `<div class="lims-card" style="border:2px solid var(--warn-ink,#9A6400);">
+        <div class="lims-section-title">Reopen ${esc(s.barcode)}</div>
+        <p style="font-size:13px;color:var(--muted);margin:0 0 8px;">The sample goes back to "in progress"${s.coa && s.coa.no ? ', and certificate ' + esc(s.coa.no) + ' no longer stands: the next release issues an amended one' : ''}. Tick the results that need changing: they go back to "entered". The others stay authorised.</p>
+        ${authorisedNow.map(r => { const i = resInfo(r, testMap[r.testId]); return `<label class="lims-check"><input type="checkbox" class="ro-res" value="${esc(r.id)}"> <strong>${esc(i.code)}</strong> ${esc(i.name)}: ${esc(resText(r))} ${esc(i.unit)}</label>`; }).join('') || '<p style="font-size:13px;">No authorised results.</p>'}
+        <div class="lims-field lims-field-wide" style="margin-top:8px;"><label>Reason</label><input id="ro_reason" maxlength="300" placeholder="e.g. The customer queried the iron result"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;"><button class="lims-btn primary" onclick="limsSampleReopenDo('${escJs(s.id)}')">↩ Reopen</button><button class="lims-btn" onclick="limsBack()">Cancel</button></div>
+      </div>` : ''}
+      ${s.status === 'rejected' ? `<div class="lims-card" style="border-left:4px solid #dc2626;"><strong>Rejected</strong>${s.rejectReason ? ': ' + esc(s.rejectReason) : ''} <span style="color:var(--muted);font-size:12px;">${fmtDT(s.rejectedAt)}</span></div>` : ''}
 
       <div class="lims-detail-grid">
         <div class="lims-detail-main">
@@ -1071,10 +1185,12 @@
               <div class="lims-field"><label>Description</label><div>${esc(s.description)}</div></div>
               <div class="lims-field"><label>Matrix</label><div>${esc(s.matrix)}</div></div>
               <div class="lims-field"><label>Sampled at</label><div>${fmtDT(s.sampledAt)}</div></div>
-              <div class="lims-field"><label>Sampled by</label><div>${esc(userMap[s.sampledBy]||'—')}</div></div>
+              <div class="lims-field"><label>Sampled by</label><div>${esc(userMap[s.sampledBy]||s.sampledBy||'—')}</div></div>
               <div class="lims-field"><label>Received at lab</label><div>${fmtDT(s.received)}</div></div>
               <div class="lims-field"><label>Temperature on receipt</label><div>${s.temp!=null?esc(s.temp)+' °C':'—'}</div></div>
               <div class="lims-field"><label>Storage</label><div>${esc(s.storage||'—')}</div></div>
+              <div class="lims-field"><label>Assessed against</label><div>${esc(assessWord(s))}</div></div>
+              <div class="lims-field lims-field-wide"><label>Condition on receipt</label><div>${esc(receiptText(s) || 'Not recorded')}</div></div>
               <div class="lims-field lims-field-wide"><label>Notes</label><div>${esc(s.notes||'—')}</div></div>
             </div>
           </div>
@@ -1087,7 +1203,12 @@
             </table>
             <div style="margin-top:10px;">
               <button class="lims-btn" onclick="limsSampleOpenResults('${escJs(s.id)}')">Open result entry →</button>
+              ${open ? `<span style="display:inline-flex;gap:6px;margin-left:8px;flex-wrap:wrap;"><select id="f_addtest" aria-label="Test to add" style="width:auto;max-width:240px;"><option value="">+ Add a test…</option>${tests.filter(t => !s.tests.includes(t.id)).sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''))).map(t => `<option value="${esc(t.id)}">${esc(t.code)} ${esc(t.name)}</option>`).join('')}</select><button class="lims-btn" onclick="limsSampleAddTest('${escJs(s.id)}')">Add</button></span>` : ''}
             </div>
+          </div>
+          <div class="lims-card">
+            <div class="lims-section-title">History</div>
+            <div id="limsHist" style="font-size:13px;color:var(--muted);">Loading…</div>
           </div>
         </div>
 
@@ -1124,6 +1245,43 @@
         </div>
       </div>
     `;
+    loadHistory([s.id].concat(results.map(r => r.id)));
+  }
+
+  // What the server recorded for a record and its parts (sample: its results too), newest first
+  // (the page is built aside and put on the screen after: its History box is filled once it is there)
+  function loadHistory(ids) {
+    let n = 0;
+    const go = () => {
+      if (document.getElementById('limsHist')) { try { if (window.limsLoadHistory) window.limsLoadHistory(ids, 'limsHist'); } catch (_) {} }
+      else if (++n < 50) setTimeout(go, 100);
+    };
+    setTimeout(go, 0);
+  }
+  // What a sample's results are held against (A6): drinking-water limits for drinking water and boreholes unless said otherwise,
+  // else none (the results are reported, not judged)
+  function assessOf(s) {
+    if (s && (s.assess === 'limits' || s.assess === 'none')) return s.assess;
+    return /drinking|ground|bore/i.test(String((s && s.matrix) || '')) ? 'limits' : 'none';
+  }
+  const assessWord = (s) => assessOf(s) === 'limits' ? 'Drinking-water limits (SANS 241)' : 'None: the results are reported only';
+  // The condition on receipt, in words (C3)
+  function receiptText(s) {
+    const r = s && s.receipt;
+    if (!r || typeof r !== 'object') return '';
+    const yn = (v, yes, no) => v === 'yes' ? yes : v === 'no' ? no : '';
+    let out = [yn(r.container, 'suitable container', 'unsuitable container'), yn(r.preserved, 'preserved as required', 'not preserved as required'),
+      yn(r.sealed, 'seal intact', 'seal broken or missing')].filter(Boolean).join(', ');
+    if (out) out = out.charAt(0).toUpperCase() + out.slice(1);
+    if (r.deviation) out += (out ? '. ' : '') + 'Deviation: ' + r.deviation + (r.clientTold === 'yes' ? ' (customer told)' : r.clientTold === 'no' ? ' (customer not told)' : '');
+    return out;
+  }
+  function certButtons(s, owner) {
+    const id = escJs(s.id);
+    if (s.status === 'released' || s.status === 'reported') return `<button class="lims-btn primary" onclick="limsCertReprint('${id}')">📄 Certificate</button>`;
+    if (s.status === 'rejected') return '';
+    const preview = `<button class="lims-btn" onclick="limsCertPreview('${id}')">👁 Preview certificate</button>`;
+    return s.status === 'authorised' && owner ? preview + ` <button class="lims-btn primary" onclick="limsCertIssue('${id}')">📄 Issue and release</button>` : preview;
   }
 
   // Real QR via qr-app.js helpers (falls back to decorative stub if not loaded)
@@ -1211,24 +1369,92 @@
     render();
   };
 
+  // On to the next step: received → in progress → under review → authorised. Released is the certificate's (Issue and release).
   window.limsSampleAdvance = async function(id) {
     if (!limsCanSignOff()) { toast('Only an owner can move a sample on', 'warn'); return; }
     if (limsJustMoved()) return;
     const s = await DB.get('samples', id);
-    const flow = ['received','in-progress','under-review','authorised','released'];
+    if (!s) { toast('Sample not found', 'warn'); return; }
+    const flow = ['received','in-progress','under-review','authorised'];
     const i = flow.indexOf(s.status);
-    if (i < 0 || i >= flow.length-1) { toast('Already at end of flow', 'warn'); return; }
-    if (flow[i+1] === 'authorised' || flow[i+1] === 'released') {
-      const { missing } = certCheck(s, await DB.all('results'), Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t])), await DB.all('worksheets'));
-      if (missing.length) { toast('Not ' + flow[i+1] + ' yet. No authorised result for: ' + missingText(missing), 'warn', 9000); return; }
+    if (s.status === 'authorised') { toast('Authorised. Issue its certificate to release it (Issue and release).', 'info', 5000); return; }
+    if (i < 0) { toast('This sample is ' + statusWord(s.status).toLowerCase() + ': it can’t be moved on', 'warn'); return; }
+    const next = flow[i+1];
+    if (next === 'authorised') {
+      const results = await DB.all('results');
+      const { missing } = certCheck(s, results, Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t])), await DB.all('worksheets'));
+      if (missing.length) { toast('Not authorised yet. No authorised result for: ' + missingText(missing), 'warn', 9000); return; }
+      if (!(await limsServerHas(s, results))) return;
     }
     const before = { status: s.status };
-    s.status = flow[i+1];
-    const label = { 'in-progress':'Testing started', 'under-review':'Results submitted for review', 'authorised':'Authorised', 'released':'COA Released' }[s.status] || s.status;
+    s.status = next;
+    const label = { 'in-progress':'Testing started', 'under-review':'Results submitted for review', 'authorised':'Authorised' }[s.status] || s.status;
     s.custody = s.custody || []; s.custody.push({ ts: nowISO(), event: label, by: S.currentUser.id });
     await DB.put('samples', s);
     await DB.audit('STATUS_CHANGE','sample',id,before,{status:s.status});
-    toast('Advanced → ' + s.status);
+    toast('Now ' + statusWord(s.status).toLowerCase());
+    render();
+  };
+  // Is the server up to date with this sample and its results? (it checks them itself: a sample is authorised, and a certificate
+  // issued, by what the server has). A lab on this phone only: yes.
+  async function limsServerHas(s, results, quiet) {
+    if (!(window.HG_AUTH && window.HG_AUTH.configured) || !window.HG_PROFILE) return !(window.HG_AUTH && window.HG_AUTH.configured) || (quiet ? false : (toast('Still checking your account…', 'warn'), false));
+    if (navigator.onLine === false || window.__hgOfflineSession) { if (!quiet) toast('This needs a connection: the server checks the results itself.', 'warn', 6000); return false; }
+    const keys = ['samples:' + s.id].concat((results || []).filter(r => r.sampleId === s.id).map(r => 'sample_results:' + r.id));
+    const waiting = () => { try { const p = window.HG_DB._pendingKeys(); return keys.some(k => p.has(k)); } catch (_) { return false; } };
+    if (waiting()) {
+      try { if (window.HG_DB._flush) await Promise.race([window.HG_DB._flush(), new Promise(r => setTimeout(r, 8000))]); } catch (_) {}
+      if (waiting()) { if (!quiet) toast('This phone still has changes to send for this sample. Wait until they’re sent, then try again.', 'warn', 7000); return false; }
+    }
+    return true;
+  }
+  // The sample follows its results (C5): in progress from the first result, under review once every test's result is submitted, and
+  // back in progress when one isn't any more. extra: a result about to be saved. An owner's (the server takes a sample's change from
+  // an owner only); never an authorised, released or rejected sample's.
+  async function limsSampleFollow(sampleId, extra) {
+    if (!limsCanSignOff()) return;
+    const s = await DB.get('samples', sampleId);
+    if (!s || limsSampleClosed(s) || s.status === 'rejected' || s.status === 'reported') return;
+    let results = (await DB.all('results')).filter(r => r.sampleId === s.id);
+    if (extra) results = results.filter(r => r.id !== extra.id).concat([extra]);
+    const asked = [...new Set(s.tests || [])], cur = asked.map(tid => currentResult(results, s.id, tid));
+    const submitted = (r) => !!r && ['pending-review','reviewed','authorised'].includes(r.status);
+    const next = asked.length && cur.every(submitted) ? 'under-review' : results.length ? 'in-progress' : s.status;
+    if (next === s.status) return;
+    const event = next === 'under-review' ? 'All results submitted for review' : s.status === 'received' ? 'Testing started' : 'Back in progress: a result needs entering';
+    s.status = next; s.custody = s.custody || []; s.custody.push({ ts: nowISO(), event, by: S.currentUser.id });
+    await DB.put('samples', s);
+  }
+  // A test added to a booked sample (C4)
+  window.limsSampleAddTest = async function(id) {
+    if (limsOwnerOnly('change a sample')) return;
+    const pick = document.getElementById('f_addtest'), testId = pick && pick.value;
+    if (!testId) { toast('Choose the test to add', 'warn'); return; }
+    const s = await DB.get('samples', id), t = await DB.get('tests', testId);
+    if (!s || !t || limsSampleClosed(s) || s.status === 'rejected' || (s.tests || []).includes(testId)) { render(); return; }
+    const before = { tests: (s.tests || []).slice() };
+    s.tests = (s.tests || []).concat([testId]);
+    s.custody = s.custody || []; s.custody.push({ ts: nowISO(), event: 'Test added: ' + (t.code || t.name), by: S.currentUser.id });
+    if (s.status === 'under-review') s.status = 'in-progress';
+    s.changeReason = 'Test added: ' + (t.code || t.name);
+    await DB.put('samples', s);
+    await DB.audit('UPDATE','sample',id,before,{tests:s.tests});
+    toast((t.code || t.name) + ' added to the sample');
+    render();
+  };
+  // A sample that can't be tested (unsuitable, leaking, too old): rejected with the reason (C4)
+  window.limsSampleReject = async function(id) {
+    if (limsOwnerOnly('reject a sample')) return;
+    const s = await DB.get('samples', id);
+    if (!s || limsSampleClosed(s) || s.status === 'rejected') { render(); return; }
+    const reason = limsAskReason('Reject sample ' + (s.barcode || '') + '? It won’t be tested or reported. Reason (the customer may see it):');
+    if (!reason) return;
+    const before = { status: s.status };
+    s.status = 'rejected'; s.rejectReason = reason; s.rejectedAt = nowISO(); s.rejectedBy = S.currentUser.id; s.changeReason = reason;
+    s.custody = s.custody || []; s.custody.push({ ts: nowISO(), event: 'Rejected: ' + reason, by: S.currentUser.id });
+    await DB.put('samples', s);
+    await DB.audit('REJECT','sample',id,before,{status:'rejected',reason});
+    toast('Sample rejected');
     render();
   };
 
@@ -1246,19 +1472,32 @@
   }
   function limsAskReason(question) {
     const v = prompt(question);
-    if (v === null) return null;
+    if (v == null) return null;
     if (!v.trim()) { toast('Give a reason first', 'warn'); return null; }
     return v.trim().slice(0, 300);
   }
-  window.limsSampleReopen = async function(id) {
+  window.limsSampleReopen = function(id) { limsGo('sample', { id, reopen: 1 }); };
+  // Reopen (C4): the results ticked go back to "entered"; the others stay authorised. A certificate given out no longer stands.
+  window.limsSampleReopenDo = async function(id) {
     if (limsOwnerOnly('reopen a sample')) return;
     if (limsJustMoved()) return;
     const s = await DB.get('samples', id);
-    if (!limsSampleClosed(s)) { toast('This sample is still open', 'warn'); return; }
-    const reason = limsAskReason('Reopen sample ' + (s.barcode || '') + '? A certificate already given out no longer stands. Reason:');
-    if (!reason) return;
+    if (!limsSampleClosed(s)) { toast('This sample is still open', 'warn'); render(); return; }
+    const reason = String((document.getElementById('ro_reason') || {}).value || '').trim().slice(0, 300);
+    if (!reason) { toast('Give a reason first', 'warn'); return; }
+    const ids = [...document.querySelectorAll('.ro-res:checked')].map(cb => cb.value);
+    for (const rid of ids) {
+      const r = await DB.get('results', rid);
+      if (!r || r.status !== 'authorised') continue;
+      const before = { status: r.status, authoriser: r.authoriser || null, authorised: r.authorised || null };
+      clearSignOff(r);
+      r.status = 'entered'; r.reopened = laterThan(r.reopened); r.reopenedBy = S.currentUser.id; r.reopenReason = reason;
+      await DB.put('results', r);
+      await DB.audit('REOPEN','result',rid,before,{status:'entered',reason});
+    }
     await limsMoveSampleBack(s, reason);
-    toast('Sample reopened');
+    toast('Sample reopened' + (ids.length ? ': ' + ids.length + ' result' + (ids.length === 1 ? '' : 's') + ' to change' : ''));
+    S.params = { id: s.id };
     render();
   };
   // A requested test that was deleted from the catalogue before it had a result can't be done any more, and would hold the certificate up for good.
@@ -1294,41 +1533,60 @@
   }
 
   async function renderSampleForm(root) {
-    const clients = await DB.all('clients');
+    const editId = S.params.id || null;
+    const v = editId ? await DB.get('samples', editId) : null;
+    if (editId && (!v || limsSampleClosed(v) || v.status === 'rejected')) { root.innerHTML = `<div class="lims-empty">${v ? 'This sample is ' + esc(statusWord(v.status).toLowerCase()) + ': it can’t be corrected here.' : 'Sample not found'}</div>`; return; }
+    const s = v || {};
+    const clients = (await DB.all('clients')).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     const profiles = await DB.all('profiles');
     const tests = await DB.all('tests');
-    let users = (await DB.all('users')).filter(u => u.role === 'sampler' || u.role === 'analyst');
-    if (!users.length) users = await DB.all('users');   // single-user tenant: include the signed-in admin
-    const defaultBarcode = newSampleNo();
-
+    const users = await DB.all('users');
+    const rc = (s.receipt && typeof s.receipt === 'object') ? s.receipt : {};
+    const sampler = s.sampledBy ? ((users.find(u => u.id === s.sampledBy) || {}).name || s.sampledBy) : '';
+    const dt = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? '' : localDT(d); };
+    const sel = (cur, val) => cur === val ? ' selected' : '';
+    const yn = (id, cur, na) => `<select id="${id}"><option value="">—</option><option value="yes"${sel(cur,'yes')}>Yes</option><option value="no"${sel(cur,'no')}>No</option>${na ? `<option value="na"${sel(cur,'na')}>Not applicable</option>` : ''}</select>`;
+    const matrices = ['Drinking Water','Groundwater / borehole','Surface Water','Waste Water','Process Water','Soil','Other'];
+    if (s.matrix && matrices.indexOf(s.matrix) < 0) matrices.unshift(s.matrix);
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Samples',view:'samples'},{label:'New',view:'sample-new'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">Login new sample</h2></div>
-      <form class="lims-form" id="limsSampleForm" onsubmit="event.preventDefault();limsSampleSave();">
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Samples',view:'samples'},{label:editId ? s.barcode : 'New',view:editId ? 'sample' : 'sample-new',params:editId ? {id:editId} : undefined}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${editId ? 'Correct sample ' + esc(s.barcode) : 'Login new sample'}</h2></div>
+      <form class="lims-form" id="limsSampleForm" onsubmit="event.preventDefault();limsSampleSave(${editId ? `'${escJs(editId)}'` : ''});">
         <div class="lims-fieldgrid">
-          <div class="lims-field"><label>Barcode</label><input id="f_barcode" value="${esc(defaultBarcode)}" required></div>
-          <div class="lims-field"><label>Client</label><select id="f_client">${clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.source==='erp'?' (ERP)':''}</option>`).join('')}</select></div>
-          <div class="lims-field lims-field-wide"><label>Description</label><input id="f_desc" placeholder="e.g. Reservoir outlet — Sample point 3" required></div>
-          <div class="lims-field"><label>Matrix</label><select id="f_matrix"><option>Drinking Water</option><option>Groundwater</option><option>Surface Water</option><option>Waste Water</option><option>Process Water</option><option>Soil</option><option>Other</option></select></div>
-          <div class="lims-field"><label>Priority</label><select id="f_pri"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
-          <div class="lims-field"><label>Sampled at</label><input type="datetime-local" id="f_samp" value="${localDT(new Date(Date.now()-86400000))}"></div>
-          <div class="lims-field"><label>Sampled by</label><select id="f_sby">${users.map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>
-          <div class="lims-field"><label>Received at</label><input type="datetime-local" id="f_rec" value="${localDT()}"></div>
-          <div class="lims-field"><label>Temperature on receipt (°C)</label><input type="number" step="0.1" id="f_temp" value="6.0"></div>
-          <div class="lims-field"><label>Storage</label><input id="f_store" value="+4°C Fridge B"></div>
-          <div class="lims-field"><label>Profile</label><select id="f_prof" onchange="limsProfileChanged()"><option value="">— pick tests manually —</option>${profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
-          <div class="lims-field lims-field-wide"><label>Notes</label><textarea id="f_notes" rows="2"></textarea></div>
+          <div class="lims-field"><label>Barcode</label>${editId ? `<div>${esc(s.barcode)}</div>` : `<input id="f_barcode" value="${esc(newSampleNo())}" required>`}</div>
+          <div class="lims-field"><label>Client</label><select id="f_client" required><option value="">— choose the client —</option>${clients.map(c=>`<option value="${esc(c.id)}"${sel(s.clientId, c.id)}>${esc(c.name)}${c.source==='erp'?' (ERP)':''}</option>`).join('')}</select></div>
+          <div class="lims-field lims-field-wide"><label>Description</label><input id="f_desc" value="${esc(s.description||'')}" placeholder="e.g. Reservoir outlet — Sample point 3" required></div>
+          <div class="lims-field"><label>Matrix</label><select id="f_matrix" onchange="limsMatrixChanged()">${matrices.map(m => `<option${sel(s.matrix, m)}>${esc(m)}</option>`).join('')}</select></div>
+          <div class="lims-field"><label>Assess against</label><select id="f_assess" onchange="this.dataset.touched='1'"${s.assess ? ' data-touched="1"' : ''}><option value="limits"${sel(assessOf(editId ? s : { matrix: matrices[0] }), 'limits')}>Drinking-water limits (SANS 241)</option><option value="none"${sel(assessOf(editId ? s : { matrix: matrices[0] }), 'none')}>None: report the results only</option></select></div>
+          <div class="lims-field"><label>Priority</label><select id="f_pri"><option value="normal"${sel(s.priority,'normal')}>Normal</option><option value="high"${sel(s.priority,'high')}>High</option><option value="urgent"${sel(s.priority,'urgent')}>Urgent</option></select></div>
+          <div class="lims-field"><label>Sampled at</label><input type="datetime-local" id="f_samp" value="${esc(dt(s.sampledAt))}" required></div>
+          <div class="lims-field"><label>Sampled by</label><input id="f_sby" list="f_sby_list" value="${esc(sampler)}" placeholder="Customer, or who took it" required autocomplete="off"><datalist id="f_sby_list"><option value="Customer"></option>${users.filter(u => u && u.name && u.active !== false).map(u => `<option value="${esc(u.name)}"></option>`).join('')}</datalist></div>
+          <div class="lims-field"><label>Received at</label><input type="datetime-local" id="f_rec" value="${esc(editId ? dt(s.received) : localDT())}" required></div>
+          <div class="lims-field"><label>Temperature on receipt (°C)</label><input type="number" step="0.1" id="f_temp" value="${s.temp != null ? esc(s.temp) : ''}" placeholder="not measured"></div>
+          <div class="lims-field"><label>Storage</label><input id="f_store" value="${esc(s.storage||'')}" placeholder="e.g. Fridge B, 4 °C"></div>
+          ${editId ? '' : `<div class="lims-field"><label>Profile</label><select id="f_prof" onchange="limsProfileChanged()"><option value="">— pick tests manually —</option>${profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>`}
+          <div class="lims-field lims-field-wide"><label>Notes</label><textarea id="f_notes" rows="2">${esc(s.notes||'')}</textarea></div>
         </div>
 
+        <div class="lims-section-title">Condition on receipt</div>
+        <div class="lims-fieldgrid">
+          <div class="lims-field"><label>Container suitable for the tests</label>${yn('f_rc_cont', rc.container, false)}</div>
+          <div class="lims-field"><label>Preserved as the method needs</label>${yn('f_rc_pres', rc.preserved, true)}</div>
+          <div class="lims-field"><label>Seal intact</label>${yn('f_rc_seal', rc.sealed, true)}</div>
+          <div class="lims-field lims-field-wide"><label>Anything not as it should be (deviation)</label><input id="f_rc_dev" value="${esc(rc.deviation||'')}" maxlength="300" placeholder="e.g. Received at 14 °C, above 10 °C"></div>
+          <div class="lims-field"><label>Customer told of it</label>${yn('f_rc_told', rc.clientTold, true)}</div>
+        </div>
+
+        ${editId ? `<div class="lims-field lims-field-wide" style="margin-top:12px;"><label>Reason for the correction</label><input id="f_reason" maxlength="300" required placeholder="e.g. Wrong sampling time written on the bottle"></div>` : `
         <div class="lims-section-title">Tests</div>
         <div class="lims-checkgrid" id="f_tests">
           ${tests.map(t => `
             <label class="lims-check"><input type="checkbox" value="${esc(t.id)}"> <strong>${esc(t.code)}</strong> ${esc(t.name)} <span style="color:#888;">${esc(t.unit||'')}</span></label>
           `).join('')}
-        </div>
+        </div>`}
 
         <div style="margin-top:20px;display:flex;gap:10px;">
-          <button type="submit" class="lims-btn primary">✅ Login sample</button>
+          <button type="submit" class="lims-btn primary">${editId ? '✅ Save the correction' : '✅ Login sample'}</button>
           <button type="button" class="lims-btn" onclick="limsBack()">Cancel</button>
         </div>
       </form>
@@ -1336,6 +1594,11 @@
     window._limsProfiles = profiles;
     if (window.hgMakeSearchable) window.hgMakeSearchable('f_client', { placeholder: 'Search clients…' });
   }
+  // The matrix sets what it is assessed against, until that was chosen by hand
+  window.limsMatrixChanged = function() {
+    const a = document.getElementById('f_assess'), m = document.getElementById('f_matrix');
+    if (a && m && !a.dataset.touched) a.value = assessOf({ matrix: m.value });
+  };
 
   window.limsProfileChanged = function() {
     const pid = document.getElementById('f_prof').value;
@@ -1344,41 +1607,77 @@
     if (p) (p.testIds || p.tests || []).forEach(tid => { const cb = document.querySelector(`#f_tests input[value="${CSS.escape(tid)}"]`); if(cb) cb.checked = true; });
   };
 
-  window.limsSampleSave = async function() {
-    if (limsNoAdd()) return;
-    const f = (id) => document.getElementById(id).value;
-    const barcode = String(f('f_barcode') || '').trim();
+  // Is this barcode used by another of the organisation's samples on the server? (four seconds at most; can't tell: false)
+  async function limsServerHasBarcode(barcode) {
+    const sb = window.HG_SUPA, org = window.HG_PROFILE && window.HG_PROFILE.organisation_id;
+    if (!sb || !org || navigator.onLine === false || window.__hgOfflineSession) return false;
+    try {
+      const like = barcode.replace(/[\\%_]/g, (c) => '\\' + c);
+      const res = await Promise.race([sb.from('samples').select('id').eq('organisation_id', org).ilike('sample_no', like).is('deleted_at', null).limit(1), new Promise(r => setTimeout(() => r(null), 4000))]);
+      return !!(res && !res.error && Array.isArray(res.data) && res.data.length);
+    } catch (_) { return false; }
+  }
+
+  window.limsSampleSave = async function(editId) {
+    if (editId ? limsOwnerOnly('correct a sample') : limsNoAdd()) return;
+    const f = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const old = editId ? await DB.get('samples', editId) : null;
+    if (editId && (!old || limsSampleClosed(old) || old.status === 'rejected')) { toast('This sample can’t be corrected now', 'warn'); render(); return; }
+    const barcode = editId ? old.barcode : String(f('f_barcode') || '').trim();
     if (!barcode) { toast('Enter a barcode','warn'); return; }
+    const clientId = f('f_client');
+    if (!clientId) { toast('Choose the client','warn'); return; }
+    const description = String(f('f_desc') || '').trim();
+    if (!description) { toast('Describe the sample (where it was taken)','warn'); return; }
     const sampledAt = new Date(f('f_samp')), received = new Date(f('f_rec'));   // (a datetime-local value is this phone's local time)
     if (isNaN(sampledAt)) { toast('Enter the date and time the sample was taken','warn'); return; }
     if (isNaN(received)) { toast('Enter the date and time the sample was received','warn'); return; }
-    const temp = parseFloat(String(f('f_temp')).replace(',', '.'));   // (0 °C is a temperature)
-    const sameCode = (await DB.all('samples')).find(x => String(x.barcode || '').trim().toLowerCase() === barcode.toLowerCase());
+    if (received.getTime() > Date.now() + 300000) { toast('The time received is in the future','warn'); return; }
+    if (sampledAt.getTime() > received.getTime() + 60000) { toast('The sample was taken after it was received? Check both times','warn', 5000); return; }
+    const sampledBy = String(f('f_sby') || '').trim().slice(0, 120);
+    if (!sampledBy) { toast('Who took the sample? (Customer, if they did)','warn'); return; }
+    const tempText = String(f('f_temp')).trim(), temp = tempText === '' ? null : parseFloat(tempText.replace(',', '.'));   // (0 °C is a temperature)
+    if (tempText !== '' && !isFinite(temp)) { toast('The temperature isn’t a number','warn'); return; }
+    const receipt = { container: f('f_rc_cont') || null, preserved: f('f_rc_pres') || null, sealed: f('f_rc_seal') || null,
+      deviation: String(f('f_rc_dev') || '').trim().slice(0, 300) || null, clientTold: f('f_rc_told') || null };
+    if (!receipt.container) { toast('Condition on receipt: is the container suitable for the tests?','warn', 5000); return; }
+    if ((receipt.container === 'no' || receipt.preserved === 'no' || receipt.sealed === 'no') && !receipt.deviation) { toast('Say what isn’t as it should be (the deviation)','warn', 5000); return; }
+    if (receipt.deviation && !receipt.clientTold) { toast('Was the customer told of the deviation?','warn', 5000); return; }
+    receipt.by = S.currentUser.id; receipt.at = nowISO();
+    const common = { clientId, description, matrix: f('f_matrix'), assess: f('f_assess') === 'none' ? 'none' : 'limits', priority: f('f_pri'),
+      sampledAt: sampledAt.toISOString(), sampledBy, received: received.toISOString(), temp, storage: String(f('f_store') || '').trim(), notes: f('f_notes'), receipt };
+    if (editId) {
+      const reason = String(f('f_reason') || '').trim().slice(0, 300);
+      if (!reason) { toast('Give the reason for the correction','warn'); return; }
+      const before = {}, after = {};
+      Object.keys(common).forEach(k => { if (k !== 'receipt' && JSON.stringify(old[k] == null ? null : old[k]) !== JSON.stringify(common[k] == null ? null : common[k])) { before[k] = old[k] == null ? null : old[k]; after[k] = common[k]; } });
+      const rcOld = Object.assign({}, old.receipt || {}), rcNew = Object.assign({}, receipt); delete rcOld.by; delete rcOld.at; delete rcNew.by; delete rcNew.at;
+      if (JSON.stringify(rcOld) !== JSON.stringify(rcNew)) { before.receipt = old.receipt || null; after.receipt = receipt; } else common.receipt = old.receipt || receipt;
+      if (!Object.keys(after).length) { toast('Nothing changed'); return; }
+      Object.assign(old, common, { changeReason: reason });
+      old.custody = old.custody || []; old.custody.push({ ts: nowISO(), event: 'Corrected (' + Object.keys(after).join(', ') + '): ' + reason, by: S.currentUser.id });
+      await DB.put('samples', old);
+      await DB.audit('UPDATE','sample',old.id,before,Object.assign({ reason }, after));
+      toast('Sample corrected');
+      limsBack();
+      return;
+    }
+    const all = await DB.all('samples');
+    const sameCode = all.find(x => String(x.barcode || '').trim().toLowerCase() === barcode.toLowerCase());
     if (sameCode) { toast('Barcode ' + barcode + ' is already used by another sample' + (sameCode.description ? ' (' + String(sameCode.description).slice(0, 40) + ')' : ''), 'warn', 6000); return; }
+    if (await limsServerHasBarcode(barcode)) { toast('Barcode ' + barcode + ' is already used by another of your lab’s samples (booked on another phone). Use another barcode.', 'warn', 7000); return; }
     const tests = [...document.querySelectorAll('#f_tests input[type=checkbox]:checked')].map(cb=>cb.value);
     if (!tests.length) { toast('Pick at least one test','warn'); return; }
-    const s = {
-      id: uid('s'),
-      barcode,
-      clientId: f('f_client'),
-      description: f('f_desc'),
-      matrix: f('f_matrix'),
-      priority: f('f_pri'),
-      sampledAt: sampledAt.toISOString(),
-      sampledBy: f('f_sby'),
-      received: received.toISOString(),
-      temp: isFinite(temp) ? temp : null,
-      storage: f('f_store'),
+    const s = Object.assign({ id: uid('s'), barcode }, common, {
       profileId: f('f_prof')||null,
       tests,
-      notes: f('f_notes'),
       status: 'received',
       custody: [
-        { ts: sampledAt.toISOString(), event: 'Collected', by: f('f_sby') },
+        { ts: sampledAt.toISOString(), event: 'Collected', by: sampledBy },
         { ts: received.toISOString(), event: 'Received at lab', by: S.currentUser.id },
         { ts: nowISO(), event: 'Booked in', by: S.currentUser.id }
       ]
-    };
+    });
     await DB.put('samples', s);
     await DB.audit('CREATE','sample',s.id,null,s);
     toast('Sample ' + s.barcode + ' logged in');
@@ -1399,7 +1698,7 @@
       <div class="lims-toolbar">
         <h2 class="lims-title">Test Catalogue <span class="lims-count">${tests.length}</span></h2>
         ${tests.length===0&&own?`<button class="lims-btn" onclick="limsLoadCatalogue()">⬇ Load standard SANS 241 tests</button>`:''}
-        ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('test-form',{})">➕ Add test</button>`:''}
+        ${own?`<button class="lims-btn primary" onclick="limsGo('test-form',{})">➕ Add test</button>`:''}
       </div>
       ${cats.length ? cats.map(cat => `
         <div class="lims-card">
@@ -1460,7 +1759,7 @@
         <div class="lims-section-title">Recent results (${recent.length})</div>
         <table class="lims-table compact">
           <thead><tr><th>When</th><th>Sample</th><th>Value</th><th>Flag</th><th>Status</th></tr></thead>
-          <tbody>${recent.map(r=>`<tr><td>${fmtDate(r.entered)}</td><td>${esc(r.sampleId)}</td><td>${esc(resText(r))} ${esc(r.unit)}</td><td>${flagChip(r, t)}</td><td>${chip(r.status, r.status==='authorised'?'authorised':'review')}</td></tr>`).join('') || '<tr><td colspan="5">No results yet</td></tr>'}</tbody>
+          <tbody>${recent.map(r=>`<tr><td>${fmtDate(r.entered)}</td><td>${esc(r.sampleId)}</td><td>${esc(resText(r))} ${esc(r.unit)}</td><td>${flagChip(r, t)}</td><td>${chip(statusWord(r.status), r.status==='authorised'?'authorised':'review')}</td></tr>`).join('') || '<tr><td colspan="5">No results yet</td></tr>'}</tbody>
         </table>
       </div>
     `;
@@ -1495,7 +1794,7 @@
             <td>${w.closed?fmtDate(w.closed):'—'}</td>
             <td>${esc(w.samples.length)}</td>
             <td>${chip(qcpass+'/'+qctot+' pass', qcpass===qctot?'ok':'warn')}</td>
-            <td>${chip(w.status, w.status==='closed'?'authorised':'in-progress')}</td>
+            <td>${chip(statusWord(w.status), w.status==='closed'?'authorised':'in-progress')}</td>
           </tr>`;
         }).join('')}</tbody>
       </table>
@@ -1520,9 +1819,12 @@
     // (an operator can't change a worksheet afterwards: the samples waiting go on now)
     const waiting = await limsWaitingFor(t.id);
     const take = waiting.length > 0 && confirm((waiting.length === 1 ? 'One sample is' : waiting.length + ' samples are') + ' waiting for ' + t.name + '. Put ' + (waiting.length === 1 ? 'it' : 'them') + ' on this worksheet?');
+    const codes = new Set((await DB.all('worksheets')).map(x => String(x.code || '')));
+    let code = newWorksheetCode();
+    for (let n = 0; codes.has(code) && n < 20; n++) code = newWorksheetCode();
     const w = {
       id: uid('ws'),
-      code: 'WS-' + localDay().slice(2).replace(/-/g,'') + '-' + Math.floor(Math.random()*900+100),
+      code,
       test: t.id,
       testName: t.name || t.code || '',
       analyst: S.currentUser.id,
@@ -1536,6 +1838,10 @@
     limsGo('worksheet', { id: w.id });
   };
 
+  // A worksheet's code (E7): the day, the time of day to a tenth of a second and two random characters, as a sample's number (the
+  // three random digits it had came out twice in 22 days at ten a day)
+  function newWorksheetCode(d) { return 'WS-' + newSampleNo(d).slice(4); }
+
   async function renderWorksheetDetail(root) {
     const w = await DB.get('worksheets', S.params.id);
     if (!w) { root.innerHTML = `<div class="lims-empty">Worksheet not found</div>`; return; }
@@ -1547,14 +1853,16 @@
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
     const clients = await DB.all('clients');
     const clientMap = Object.fromEntries(clients.map(c=>[c.id,c.name]));
-    const edit = w.status === 'open' && limsCanSignOff();
+    const edit = w.status === 'open' && limsCanSignOff(), owner = limsCanSignOff();
     const waiting = edit ? await limsWaitingFor(w.test) : [];
+    const qcRows = Array.isArray(w.qc) ? w.qc : [];
+    const anyTyping = edit && qcRows.some(qcEditable);
 
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Worksheets',view:'worksheets'},{label:w.code,view:'worksheet',params:{id:w.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(w.code)}</h2>
-        ${chip(w.status, w.status==='closed'?'authorised':'in-progress')}
+        ${chip(statusWord(w.status), w.status==='closed'?'authorised':'in-progress')}
         <div style="flex:1"></div>
         ${edit?`<button class="lims-btn primary" onclick="limsWorksheetClose('${escJs(w.id)}')">Close worksheet</button>`:''}
       </div>
@@ -1593,13 +1901,18 @@
           <div class="lims-card">
             <div class="lims-section-title">QC inserts</div>
             <table class="lims-table compact"${edit?' style="min-width:0;"':''}>
-              <thead><tr><th>Type</th><th>Expected</th>${edit?'<th>Found</th><th></th>':'<th>Actual</th><th>Status</th>'}</tr></thead>
-              <tbody>${w.qc.map((q,i)=>`<tr><td>${esc(q.type)}</td><td>${esc(q.expected||q.rpd||q.recovery||'')}</td>${edit?`
-                <td><input id="limsQcA-${esc(qcKey(q,i))}" class="lims-search" aria-label="Value found for QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;" placeholder="Value" value="${esc(q.actual!=null?q.actual:'')}"><select id="limsQcS-${esc(qcKey(q,i))}" class="lims-search" aria-label="Outcome of QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;margin-top:6px;padding-left:8px;padding-right:2px;">${['pending','pass','fail'].map(v=>`<option value="${v}"${(q.status||'pending')===v?' selected':''}>${v}</option>`).join('')}</select></td>
-                <td style="padding-left:0;padding-right:0;"><button class="lims-btn ghost" aria-label="Remove QC ${i+1}" title="Remove" onclick="limsWorksheetQc('${escJs(w.id)}','remove','${escJs(qcKey(q,i))}')">✕</button></td>`
-                :`<td>${esc(q.actual!=null?q.actual:'')}</td><td>${chip(q.status, q.status==='pass'?'ok':(q.status==='fail'?'fail':'warn'))}</td>`}</tr>`).join('') || '<tr><td colspan="4">No QC on this worksheet</td></tr>'}</tbody>
+              <thead><tr><th>Type</th><th>Expected</th><th>Found</th><th>Status</th>${owner?'<th></th>':''}</tr></thead>
+              <tbody>${qcRows.map((q,i)=>{
+                const k = qcKey(q,i), typing = edit && qcEditable(q);
+                const hist = (Array.isArray(q.history) ? q.history : []).map(h => `<div style="color:var(--muted);font-size:11px;">${fmtDT(h.at)}: ${esc(h.from)} → ${esc(h.to)} · ${esc(h.reason)}</div>`).join('');
+                const found = typing ? `<input id="limsQcA-${esc(k)}" class="lims-search" aria-label="Value found for QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;" placeholder="Value" value="${esc(q.actual!=null?q.actual:'')}">` : esc(q.actual!=null?q.actual:'—');
+                const st = typing ? `<select id="limsQcS-${esc(k)}" class="lims-search" aria-label="Outcome of QC ${i+1} (${esc(q.type)})" style="display:block;width:100%;min-width:92px;padding-left:8px;padding-right:2px;">${['pending','pass','fail'].map(v=>`<option value="${v}"${(q.status||'pending')===v?' selected':''}>${v}</option>`).join('')}</select>`
+                  : q.void ? chip('Void', 'neutral') : chip(q.status || 'pending', q.status==='pass'?'ok':(q.status==='fail'?'fail':'warn'));
+                const acts = !owner || q.void ? '' : `${!typing && (q.status==='pass'||q.status==='fail') ? `<button class="lims-btn ghost" title="Change this QC result" onclick="limsWorksheetQc('${escJs(w.id)}','change','${escJs(k)}')">✎</button>` : ''}<button class="lims-btn ghost" title="Void this QC (it stays on the worksheet, struck out)" onclick="limsWorksheetQc('${escJs(w.id)}','void','${escJs(k)}')">✕</button>`;
+                return `<tr${q.void?' style="text-decoration:line-through;opacity:.6;"':''}><td>${esc(q.type)}${q.void?`<div style="font-size:11px;text-decoration:none;">Void: ${esc(q.void.reason||'')}</div>`:''}</td><td>${esc(q.expected||q.rpd||q.recovery||'')}</td><td>${found}${hist}</td><td>${st}</td>${owner?`<td style="padding-left:0;padding-right:0;white-space:nowrap;">${acts}</td>`:''}</tr>`;
+              }).join('') || '<tr><td colspan="5">No QC on this worksheet yet. A worksheet needs QC before it can be closed.</td></tr>'}</tbody>
             </table>
-            ${edit?`${w.qc.length?`<button class="lims-btn primary" style="margin-top:10px;" onclick="limsWorksheetQc('${escJs(w.id)}','save')">Save QC results</button>`:''}
+            ${edit?`${anyTyping?`<button class="lims-btn primary" style="margin-top:10px;" onclick="limsWorksheetQc('${escJs(w.id)}','save')">Save QC results</button>`:''}
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
               <select id="limsQcType" class="lims-search" aria-label="Type of QC to add" style="width:auto;min-width:0;">${LIMS_QC_TYPES.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('')}</select>
               <input id="limsQcExpected" class="lims-search" aria-label="Expected value or limit" placeholder="Expected, e.g. 5.0 ± 0.3" style="flex:1;min-width:120px;">
@@ -1629,13 +1942,18 @@
   const qcKey = (q, i) => (q && q.id != null && q.id !== '') ? String(q.id) : 'n' + i;
   // The QC list with what is typed on the screen, each value matched to its row by the row's key: a row removed or added on another
   // phone meanwhile mustn't move a value onto another row. Null: the screen doesn't show the list as it is saved, and said why.
+  // A QC row still to be judged (once passed or failed it is locked: a change needs a reason, E1); a void one counts for nothing
+  const qcEditable = (q) => !!q && !q.void && q.status !== 'pass' && q.status !== 'fail';
+  const qcLive = (list) => (Array.isArray(list) ? list : []).filter(q => q && typeof q === 'object' && !q.void);
   function limsQcTyped(w) {
     const rows = (w.qc || []).map(q => Object.assign({}, q)), keys = rows.map(qcKey);
+    const want = keys.filter((k, i) => qcEditable(rows[i]));
     const shown = [...document.querySelectorAll('[id^="limsQcA-"]')].map(e => String(e.id).slice(8));
-    if (keys.some(k => !document.getElementById('limsQcA-' + k)) || shown.some(k => keys.indexOf(k) < 0)) {
+    if (want.some(k => !document.getElementById('limsQcA-' + k)) || shown.some(k => want.indexOf(k) < 0)) {
       toast('This worksheet was changed on another device. Check the QC list and try again', 'warn'); render(); return null;
     }
     for (let i = 0; i < rows.length; i++) {
+      if (!qcEditable(rows[i])) continue;
       const q = rows[i], typed = document.getElementById('limsQcA-' + keys[i]).value.trim(), status = document.getElementById('limsQcS-' + keys[i]).value;
       const was = q.actual != null ? String(q.actual) : '';
       if (!typed && status !== 'pending') { toast('Enter the value found for the ' + q.type + ' before you mark it ' + status, 'warn'); return null; }
@@ -1648,7 +1966,9 @@
   window.limsWorksheetQc = async function(id, action, i) {
     if (limsOwnerOnly('record QC results')) return;
     const w = await DB.get('worksheets', id);
-    if (!w || w.status !== 'open') return;
+    if (!w) return;
+    if (action === 'change' || action === 'void') return limsQcAmend(w, action, String(i));
+    if (w.status !== 'open') return;
     const before = { qc: w.qc || [] }, rows = limsQcTyped(w);
     if (!rows) return;
     if (action === 'add') {
@@ -1656,19 +1976,54 @@
       if (!expected) { toast('Enter the expected value or limit for this QC', 'warn'); return; }
       rows.push({ id: uid('qc'), type: document.getElementById('limsQcType').value, expected: expected, actual: null, status: 'pending' });
     }
-    if (action === 'remove') {   // (i: the row's key, qcKey)
-      const at = rows.findIndex((q, j) => qcKey(q, j) === String(i)), q = rows[at];
-      if (!q || !confirm('Remove the ' + q.type + ' from this worksheet?' + (q.actual != null ? ' Its value (' + q.actual + ') stays in the audit trail.' : ''))) return;
-      rows.splice(at, 1);
-    }
     if (JSON.stringify(rows) === JSON.stringify(before.qc)) { toast('Nothing to save: the QC results have not changed'); return; }
     rows.forEach(q => { if (q.id == null || q.id === '') q.id = uid('qc'); });   // (found by its id from now on)
     w.qc = rows;
     await DB.put('worksheets', w);
     await DB.audit('UPDATE','worksheet',id,before,{qc:rows});
-    toast(action === 'add' ? 'QC added' : action === 'remove' ? 'QC removed' : 'QC results saved');
+    toast(action === 'add' ? 'QC added' : 'QC results saved');
     render();
+    if (rows.some((q, j) => q.status === 'fail' && !q.void && (before.qc[j] || {}).status !== 'fail')) limsQcFailedSay(w);
   };
+  // A QC result already judged: changed with a reason (its history keeps what it was), or made void (it stays on the worksheet, struck
+  // out, and counts for nothing). Also on a closed worksheet: a check found wrong later.
+  async function limsQcAmend(w, action, key) {
+    const rows = (w.qc || []).map(q => Object.assign({}, q)), at = rows.findIndex((q, j) => qcKey(q, j) === key), q = rows[at];
+    if (!q || q.void) { render(); return; }
+    const before = { qc: w.qc || [] };
+    if (action === 'void') {
+      const reason = limsAskReason('Void the ' + q.type + (q.actual != null ? ' (' + q.actual + ', ' + (q.status || 'pending') + ')' : '') + '? It stays on the worksheet, struck out, and no longer counts. Reason:');
+      if (!reason) return;
+      q.void = { at: nowISO(), by: S.currentUser.id, reason };
+    } else {
+      const value = prompt('The ' + q.type + ': the value found (now ' + (q.actual != null ? q.actual : '—') + ')', q.actual != null ? String(q.actual) : '');
+      if (value === null) return;
+      const said = String(prompt('Pass or fail? (now ' + (q.status || 'pending') + ')', q.status || '') || '').trim().toLowerCase();
+      if (said !== 'pass' && said !== 'fail') { toast('Type pass or fail', 'warn'); return; }
+      if (!value.trim()) { toast('Enter the value found', 'warn'); return; }
+      if (value.trim() === String(q.actual != null ? q.actual : '') && said === q.status) { toast('Nothing changed'); return; }
+      const reason = limsAskReason('Reason for changing a QC result that was already ' + (q.status || 'pending') + ':');
+      if (!reason) return;
+      q.history = (Array.isArray(q.history) ? q.history : []).concat([{ at: nowISO(), by: S.currentUser.id, from: (q.actual != null ? q.actual : '—') + ' ' + (q.status || 'pending'), to: value.trim() + ' ' + said, reason }]).slice(-20);
+      q.actual = value.trim(); q.status = said; q.by = S.currentUser.id; q.at = nowISO();
+    }
+    rows[at] = q;
+    w.qc = rows; w.changeReason = (action === 'void' ? 'QC void: ' : 'QC changed: ') + (q.void ? q.void.reason : q.history[q.history.length - 1].reason);
+    await DB.put('worksheets', w);
+    await DB.audit('UPDATE','worksheet',w.id,before,{qc:rows,reason:w.changeReason});
+    toast(action === 'void' ? 'QC made void' : 'QC result changed');
+    render();
+    if (action !== 'void' && q.status === 'fail') limsQcFailedSay(w);
+  }
+  // A QC check failed: the results on this worksheet may not be valid. Authorised ones already (and certificates) are listed (E2).
+  async function limsQcFailedSay(w) {
+    const results = await DB.all('results'), samples = Object.fromEntries((await DB.all('samples')).map(s => [s.id, s]));
+    const hit = (w.samples || []).map(sid => currentResult(results, sid, w.test)).filter(r => r && r.status === 'authorised');
+    if (!hit.length) return;
+    const names = hit.map(r => (samples[r.sampleId] || {}).barcode || r.sampleId);
+    toast('QC failed on ' + (w.code || 'this worksheet') + '. Authorised results from it: ' + names.slice(0, 8).join(', ') + (names.length > 8 ? ' and ' + (names.length - 8) + ' more' : '')
+      + '. Reopen them' + (hit.some(r => (samples[r.sampleId] || {}).status === 'released') ? ' (some are on a certificate already)' : '') + ' and test them again.', 'warn', 15000);
+  }
 
   window.limsWorksheetClose = async function(id) {
     if (limsOwnerOnly('close a worksheet')) return;
@@ -1676,10 +2031,11 @@
     if (!w || !(w.samples || []).length) { toast('This worksheet is empty: put samples on it before you close it', 'warn'); return; }
     const oldQc = w.qc || [], qc = limsQcTyped(w);
     if (!qc) return;
-    const open = qc.filter(q => q.status !== 'pass' && q.status !== 'fail').length, failed = qc.filter(q => q.status === 'fail').length;
+    const live = qcLive(qc);
+    const open = live.filter(q => q.status !== 'pass' && q.status !== 'fail').length, failed = live.filter(q => q.status === 'fail').length;
+    if (!live.length) { toast('There is no QC on this worksheet. Add at least one check (a blank, a check standard, a duplicate) and its result: without QC its results can’t be authorised.', 'warn', 8000); return; }
     if (open) { toast((open === 1 ? 'One QC result is' : open + ' QC results are') + ' still pending: enter the value and pass or fail before you close the worksheet', 'warn'); return; }
     if (failed && !confirm((failed === 1 ? 'One QC check' : failed + ' QC checks') + ' failed on this worksheet. Its results may not be valid, so they can’t be authorised: test the samples again on a new worksheet. Close it anyway?')) return;
-    if (!qc.length && !confirm('There is no QC on this worksheet. Close it anyway?')) return;
     qc.forEach(q => { if (q.id == null || q.id === '') q.id = uid('qc'); });
     w.qc = qc;
     w.status = 'closed'; w.closed = nowISO();
@@ -1702,9 +2058,10 @@
 
     let list = results.slice();
     const f = S.params.filter;
-    if (f === 'pending-review') list = list.filter(r => r.status === 'pending-review');
-    else if (f === 'entered') list = list.filter(r => r.status === 'entered');
+    const count = (st) => results.filter(r => r.status === st).length;
+    if (f === 'pending-review' || f === 'entered' || f === 'reviewed') list = list.filter(r => r.status === f);
     else if (S.params.sampleId) list = list.filter(r => r.sampleId === S.params.sampleId);
+    list.sort((a, b) => (Date.parse(b.entered || '') || 0) - (Date.parse(a.entered || '') || 0));
 
     // sample-restricted entry view
     let entryForSample = null;
@@ -1718,8 +2075,9 @@
         <h2 class="lims-title">${entryForSample?(canAdd&&(owner||!limsSampleClosed(entryForSample))?'Results entry — ':'Results — ')+esc(entryForSample.barcode):'Results'} <span class="lims-count">${list.length}</span></h2>
         <div style="flex:1"></div>
         <button class="lims-btn ${!f?'primary':''}" onclick="limsGo('results')">All</button>
-        <button class="lims-btn ${f==='entered'?'primary':''}" onclick="limsGo('results',{filter:'entered'})">Entered</button>
-        <button class="lims-btn ${f==='pending-review'?'primary':''}" onclick="limsGo('results',{filter:'pending-review'})">Pending review</button>
+        <button class="lims-btn ${f==='entered'?'primary':''}" onclick="limsGo('results',{filter:'entered'})">Entered (${count('entered')})</button>
+        <button class="lims-btn ${f==='pending-review'?'primary':''}" onclick="limsGo('results',{filter:'pending-review'})">Waiting for review (${count('pending-review')})</button>
+        <button class="lims-btn ${f==='reviewed'?'primary':''}" onclick="limsGo('results',{filter:'reviewed'})">To authorise (${count('reviewed')})</button>
       </div>
 
       ${entryForSample ? renderResultsEntryForm(entryForSample, list, testMap) : ''}
@@ -1728,7 +2086,7 @@
         <thead><tr><th>Sample</th><th>Test</th><th>Value</th><th>Flag</th><th>Status</th><th>Analyst</th><th>Reviewer</th><th>Authoriser</th><th>Actions</th></tr></thead>
         <tbody>${list.map(r => {
           const sp = sampleMap[r.sampleId]; const t = testMap[r.testId];
-          const statCls = r.status==='authorised'?'authorised':(r.status==='pending-review'?'review':(r.status==='rejected'?'fail':'in-progress'));
+          const statCls = r.status==='authorised'?'authorised':(r.status==='pending-review'||r.status==='reviewed'?'review':(r.status==='rejected'?'fail':'in-progress'));
           const said = r.status==='rejected' ? r.rejectReason : r.reopenReason;
           const self = r.selfAuthorised || r.selfReviewed;
           return `<tr>
@@ -1736,10 +2094,10 @@
             <td title="${esc(resInfo(r, t).name)}">${esc(resInfo(r, t).code)}</td>
             <td>${esc(resText(r))} ${esc(r.unit)}</td>
             <td>${flagChip(r, t)}</td>
-            <td>${chip(r.status, statCls)}${said?`<div style="color:var(--muted);font-size:11px;">${r.status==='rejected'?'':'Reopened: '}${esc(said)}</div>`:''}${self?`<div style="color:var(--muted);font-size:11px;">${r.selfAuthorised?'Authorised':'Reviewed'} by the analyst</div>`:''}</td>
+            <td>${chip(statusWord(r.status), statCls)}${said?`<div style="color:var(--muted);font-size:11px;">${r.status==='rejected'?'':'Reopened: '}${esc(said)}</div>`:''}${self?`<div style="color:var(--muted);font-size:11px;">${r.selfAuthorised?'Authorised':'Reviewed'} by the analyst</div>`:''}${r.amended?`<div style="color:var(--muted);font-size:11px;">Changed ${fmtDT(r.amended)}${r.changeReason?': '+esc(r.changeReason):''}</div>`:''}</td>
             <td>${esc(userMap[r.analyst]||'')}</td>
-            <td>${esc(userMap[r.reviewer]||'—')}</td>
-            <td>${esc(userMap[r.authoriser]||'—')}</td>
+            <td>${esc(userMap[r.reviewer]||r.reviewerName||'—')}</td>
+            <td>${esc(userMap[r.authoriser]||r.authoriserName||'—')}</td>
             <td>
               ${owner && r.status==='entered'?`<button class="lims-btn" onclick="limsResultSubmit('${escJs(r.id)}')">Submit</button>`:''}
               ${owner && r.status==='pending-review'?`<button class="lims-btn" onclick="limsResultReview('${escJs(r.id)}',true)">✓ Review</button>`:''}
@@ -1764,89 +2122,119 @@
     const owner = limsCanSignOff(), canAdd = limsCanAddResult(), closed = limsSampleClosed(sample);
     const note = owner ? '' : !canAdd ? (limsAppRole() ? 'Your account can view results, not enter them.' : LIMS_ROLE_LOADING)
       : closed ? LIMS_SAMPLE_CLOSED : 'A saved result goes to an owner for review. Only an owner can change it after that.';
+    let editable = 0;
     return `
-      <div class="lims-card">
+      <div class="lims-card" id="limsEntry">
         <div class="lims-section-title">${owner?'Enter / update results':(canAdd&&!closed?'Enter results':'Results')}</div>
         ${note?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">${note}</p>`:''}
         ${canAdd&&(owner||!closed)?`<p style="color:var(--muted);font-size:13px;margin:0 0 10px;">Nothing found? Choose &lt; and enter the reporting limit (or type &lt;0.001). Too many to count? Choose &gt; and enter the most the method can count (or type &gt;2000).${owner?' An authorised result is changed by reopening it in the list below.':''}</p>`:''}
         <table class="lims-table compact">
-          <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Spec</th><th>Instrument</th><th>Action</th></tr></thead>
+          <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Spec</th><th>Instrument</th><th>Status</th></tr></thead>
           <tbody>${sample.tests.map(tid => {
             const t = testMap[tid], r = currentResult(existingResults, sample.id, tid);
             if (!t && !r) return `<tr><td colspan="6">${esc(tid)} <span style="color:var(--muted);font-size:12px;">(no longer in the catalogue: it can't be entered)</span></td></tr>`;
             const i = t ? resInfo(null, t) : resInfo(r, t);   // (a new value is judged by the catalogue as it is now)
             const open = owner || (canAdd && !r && !closed);   // (an operator adds a result once, to a sample still open: after that it is the owner's)
             const locked = !open || (r && r.status==='authorised');
+            if (!locked) editable++;
+            const lq = limNum(t ? t.loq : (r && r.loq));
             return `<tr data-tid="${esc(tid)}">
               <td><strong>${esc(i.code)}</strong> ${esc(i.name)}</td>
-              <td style="white-space:nowrap;"><select class="res-q" aria-label="Exactly, less than, or more than" style="width:auto;" ${locked?'disabled':''}><option value="">=</option><option value="<"${r&&r.qualifier==='<'?' selected':''}>&lt;</option><option value=">"${r&&r.qualifier==='>'?' selected':''}>&gt;</option></select> <input class="res-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Value for ${esc(i.name)}" value="${r&&r.value!=null?esc(r.value):''}" style="width:110px;" ${locked?'disabled':''}></td>
+              <td style="white-space:nowrap;"><select class="res-q" aria-label="Exactly, less than, or more than" style="width:auto;" ${locked?'disabled':''}><option value="">=</option><option value="<"${r&&r.qualifier==='<'?' selected':''}>&lt;</option><option value=">"${r&&r.qualifier==='>'?' selected':''}>&gt;</option></select> <input class="res-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Value for ${esc(i.name)}" value="${r&&r.value!=null?esc(r.text&&Number(r.text)===Number(r.value)?r.text:r.value):''}" style="width:110px;" ${locked?'disabled':''}></td>
               <td>${esc(i.unit)}</td>
-              <td>${esc(specText(i.min, i.max))}</td>
-              <td><input class="res-inst" value="${r?esc(r.instrumentId||''):''}" placeholder="instrument id" style="width:120px;" ${open?'':'disabled'}></td>
-              <td>${open?`<button class="lims-btn primary" onclick="limsResultSave('${escJs(sample.id)}','${escJs(tid)}', this)" ${r&&r.status==='authorised'?'disabled':''}>${r?'Update':'Save'}</button>`:(r?'<span style="color:var(--muted);font-size:12px;">Saved</span>':'')}</td>
+              <td>${esc(specText(i.min, i.max))}${lq!=null&&lq>0?`<div style="color:var(--muted);font-size:11px;">LOQ ${esc(lq)}</div>`:''}</td>
+              <td><input class="res-inst" value="${r?esc(r.instrumentId||''):''}" placeholder="instrument id" style="width:120px;" ${locked?'disabled':''}></td>
+              <td>${r ? chip(statusWord(r.status), r.status==='authorised'?'authorised':'review') : '<span style="color:var(--muted);font-size:12px;">Not saved</span>'}</td>
             </tr>`;
           }).join('')}</tbody>
         </table>
+        ${editable ? `<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button class="lims-btn primary" onclick="limsResultSaveAll('${escJs(sample.id)}', this)">💾 Save all</button><span style="color:var(--muted);font-size:12px;">Saves every value you typed above. An empty box is left as it is.</span></div>` : ''}
       </div>
     `;
   }
 
-  window.limsResultSave = async function(sampleId, testId, btn) {
+  // Save all (D1): every value typed on the form, checked first, then saved together (one Save no longer wipes what was typed in the
+  // other rows). A saved result that changes needs a reason (B6): who entered it, when, and what it was stay on it (amendments).
+  window.limsResultSave = function(sampleId) { return window.limsResultSaveAll(sampleId); };   // (a screen still showing the old button)
+  window.limsResultSaveAll = async function(sampleId, btn) {
     if (!limsCanAddResult()) { toast(limsAppRole() ? 'Your account can view results, not enter them' : LIMS_ROLE_LOADING, 'warn'); return; }
+    if (btn && btn.disabled) return;
     const owner = limsCanSignOff();
-    const row = btn.closest('tr');
-    const pick = row.querySelector('.res-q');
-    const typed = parseResult(row.querySelector('.res-val').value, pick && pick.value);
-    if (typed.error) { toast(typed.error, 'warn', 5000); return; }
-    const val = typed.n, q = typed.q;
-    const inst = row.querySelector('.res-inst').value || null;
-    const test = await DB.get('tests', testId);
-    let r = currentResult(await DB.all('results'), sampleId, testId);
-    if (r && !owner) { toast('Only an owner can change a saved result', 'warn'); return; }
-    if (r && r.status === 'authorised') { toast('This result is authorised. Reopen it (with a reason) to change it.', 'warn', 5000); return; }
     const s = await DB.get('samples', sampleId);
     if (!s) { toast('Sample not found', 'warn'); return; }
     if (!owner && limsSampleClosed(s)) { toast(LIMS_SAMPLE_CLOSED, 'warn'); return; }
-    if (!test && !r) { toast('This test is no longer in the catalogue, so a result can’t be judged or saved', 'warn', 5000); return; }
-    // What it is tested and judged by goes on the result (a test deleted meanwhile: what the result has)
-    const i = resInfo(r, test);
-    const snap = test ? snapOf(test) : Object.assign({ testCode: i.code, testName: i.name, method: i.method, unit: i.unit, specMin: i.min, specMax: i.max, sansClass: i.sans, micro: i.micro }, i.acc == null ? {} : { accredited: i.acc });
-    if (val < 0 && startsAtZero(test, snap)) { toast('A reading below 0 can’t be reported for ' + (snap.testName || 'this test') + ', which starts at 0. If nothing was found, choose < and enter the reporting limit.', 'warn', 7000); return; }
-    const flag = judge(q, val, snap.specMin, snap.specMax, snap.micro);
-    let before = null;
-    if (!r) {
-      if (await limsServerHasResult(sampleId, testId)) {
-        toast('Another phone has already saved a result for this test, so this one wasn’t saved. This phone now shows that result: change it there if it needs changing.', 'warn', 8000);
+    if (s.status === 'rejected') { toast('This sample was rejected: it isn’t tested', 'warn'); return; }
+    const all = await DB.all('results');
+    const changes = [];
+    for (const row of document.querySelectorAll('#limsEntry tr[data-tid]')) {
+      const input = row.querySelector('.res-val');
+      if (!input || input.disabled || !String(input.value).trim()) continue;
+      const testId = row.getAttribute('data-tid'), test = await DB.get('tests', testId);
+      const r = currentResult(all, sampleId, testId);
+      const pick = row.querySelector('.res-q'), instEl = row.querySelector('.res-inst');
+      const inst = (instEl && String(instEl.value).trim()) || null;
+      const typed = parseResult(input.value, pick && pick.value);
+      const i = resInfo(r, test), label = i.name || testId;
+      if (typed.error) { toast(label + ': ' + typed.error, 'warn', 6000); try { input.focus(); } catch (_) {} return; }
+      if (r && !owner) continue;   // (locked on the form: an owner's to change)
+      if (r && r.status === 'authorised') continue;
+      if (!test && !r) { toast(label + ' is no longer in the catalogue, so a result can’t be judged or saved', 'warn', 5000); return; }
+      // What it is tested and judged by goes on the result (a test deleted meanwhile: what the result has)
+      const snap = test ? snapOf(test) : Object.assign({ testCode: i.code, testName: i.name, method: i.method, unit: i.unit, specMin: i.min, specMax: i.max, sansClass: i.sans, micro: i.micro, lod: i.lod, loq: i.loq, mu: i.mu }, i.acc == null ? {} : { accredited: i.acc });
+      let q = typed.q, n = typed.n, text = typed.text;
+      if (n < 0 && startsAtZero(test, snap)) { toast('A reading below 0 can’t be reported for ' + (snap.testName || 'this test') + ', which starts at 0. If nothing was found, choose < and enter the reporting limit.', 'warn', 7000); return; }
+      // Below what the method can quantify (D4): reported as "<LOQ" when the analyst agrees
+      if (!q && snap.loq != null && snap.loq > 0 && n < snap.loq
+          && confirm(label + ': ' + text + ' is below the limit of quantification (' + snap.loq + (snap.unit ? ' ' + snap.unit : '') + ').\n\nReport it as <' + snap.loq + '?')) { q = '<'; n = snap.loq; text = String(snap.loq); }
+      if (r && resText(r) === resText({ value: n, qualifier: q, text }) && (r.instrumentId || null) === inst) continue;
+      changes.push({ testId, test, r, snap, q, n, text, inst, label });
+    }
+    if (!changes.length) { toast('Nothing to save: type a value first, or nothing changed'); return; }
+    const edits = changes.filter(c => c.r);
+    let reason = null;
+    if (edits.length) {
+      reason = limsAskReason((edits.length === 1 ? 'You are changing a saved result: ' + edits[0].label + ' ' + resText(edits[0].r) : 'You are changing ' + edits.length + ' saved results')
+        + '. Who entered it and what it was stay on record.\n\nReason for the change:');
+      if (!reason) return;
+    }
+    for (const c of changes.filter(c => !c.r)) {
+      if (await limsServerHasResult(sampleId, c.testId)) {
+        toast('Another phone has already saved a result for ' + c.label + ', so nothing was saved. This phone now shows that result: change it there if it needs changing.', 'warn', 8000);
         render(); return;
       }
-      r = Object.assign({ id: uid('r'), sampleId, testId, value: val, qualifier: q, analyst: S.currentUser.id, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status: owner?'entered':'pending-review', instrumentId: inst, flag }, snap);   // (an operator can't Submit it afterwards: 0010)
-    } else {
-      // (what the test is classed as, or whether it is accredited, doesn't make the same value a new one)
-      const same = resText(r) === resText({ value: val, qualifier: q }) && (r.instrumentId || null) === inst && Object.keys(snap).every(k => k === 'accredited' || k === 'sansClass' || r[k] === snap[k]);
-      if (same) { toast('Nothing changed'); return; }
-      before = { value: r.value, qualifier: r.qualifier || '', unit: r.unit, flag: r.flag, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null };
-      // (entered: newer than the copy it changes, laterThan; everything else on it, reopened too, stays)
-      Object.assign(r, snap, { value: val, qualifier: q, instrumentId: inst, flag, entered: laterThan(r.entered), analyst: S.currentUser.id });
-      clearSignOff(r); r.status = 'entered';   // whoever reviewed it saw another value
     }
-    // If sample is 'received', advance to in-progress (an owner's: the server refuses an operator's change to a sample). Before the
-    // result: a sample still queued goes to the back of the queue when it is written again, and sample_results.sample_id references it.
-    if (owner && s.status === 'received') { s.status = 'in-progress'; s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'Testing started',by:S.currentUser.id}); await DB.put('samples',s); }
-    await DB.put('results', r);
-    await DB.audit('SAVE','result',r.id,before,{sampleId,testId,test:r.testName,value:val,qualifier:q,unit:r.unit,flag,status:r.status});
+    if (btn) btn.disabled = true;
+    const saved = [];
+    for (const c of changes) {
+      const flag = judge(c.q, c.n, c.snap.specMin, c.snap.specMax, c.snap.micro);
+      let r = c.r, before = null;
+      if (!r) {
+        r = Object.assign({ id: uid('r'), sampleId, testId: c.testId, value: c.n, qualifier: c.q, text: c.text, analyst: S.currentUser.id, reviewer:null, authoriser:null, entered: nowISO(), reviewed:null, authorised:null, status: owner?'entered':'pending-review', instrumentId: c.inst, flag }, c.snap);   // (an operator can't Submit it afterwards: 0010)
+      } else {
+        before = { value: r.value, qualifier: r.qualifier || '', text: r.text || null, unit: r.unit, flag: r.flag, status: r.status, analyst: r.analyst, reviewer: r.reviewer || null };
+        const was = resText(r) + (r.unit ? ' ' + r.unit : ''), now = resText({ value: c.n, qualifier: c.q, text: c.text }) + (c.snap.unit ? ' ' + c.snap.unit : '');
+        r.amendments = (Array.isArray(r.amendments) ? r.amendments : []).concat([{ at: nowISO(), by: S.currentUser.id, byName: S.currentUser.name, from: was, to: now, reason }]).slice(-20);
+        // (who entered it and when stay: the server keeps them too, and stamps who changed it and when)
+        Object.assign(r, c.snap, { value: c.n, qualifier: c.q, text: c.text, instrumentId: c.inst, flag, changeReason: reason, amendedBy: S.currentUser.id, amended: nowISO() });
+        clearSignOff(r); r.status = 'entered';   // whoever reviewed it saw another value
+      }
+      // The sample follows (C5), before the result: a sample still queued goes to the back of the queue when it is written again, and
+      // sample_results.sample_id references it.
+      await limsSampleFollow(sampleId, r);
+      await DB.put('results', r);
+      await DB.audit('SAVE','result',r.id,before,{sampleId,testId:c.testId,test:r.testName,value:c.n,qualifier:c.q,text:c.text,unit:r.unit,flag,status:r.status,reason:reason||undefined});
+      saved.push(r);
+    }
     render();
-    const limited = r.specMin != null || r.specMax != null;
-    const said = flag==='fail' ? '⚠ Out-of-spec' : flag==='ok' ? '✓ In spec' : !limited ? 'no limit to judge it by'
-      : '⚠ not judged: "' + resText(r) + '" can’t be held against the limit ' + specText(r.specMin, r.specMax);
-    // An operator's result goes to an owner from the server: "sent for review" once the server has it (a few seconds at most), else
-    // it is saved here and goes when it can.
+    const fails = saved.filter(r => r.flag === 'fail').length, unjudged = saved.filter(r => r.flag === 'none' && hasLimit(r.specMin, r.specMax)).length;
     let sent = false;
     if (!owner) {
-      const away = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? window.HG_LIMS_SYNC.whenSent('results', r.id) : null;
-      if (away) sent = await Promise.race([away, new Promise(res => setTimeout(() => res(false), 5000))]);
+      const away = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? saved.map(r => window.HG_LIMS_SYNC.whenSent('results', r.id)).filter(Boolean) : [];
+      if (away.length) sent = await Promise.race([Promise.all(away).then(a => a.every(Boolean)), new Promise(res => setTimeout(() => res(false), 6000))]);
     }
     const unsent = navigator.onLine === false || !!window.__hgOfflineSession;   // (it waits in the queue)
-    toast('Result saved · ' + said + (owner ? '' : sent ? ' · sent for review' : unsent ? ' · goes for review once you’re online' : ' · goes for review once it reaches the server'), flag==='ok'||!limited?'info':'warn', flag==='none'&&limited?7000:3000);
+    toast((saved.length === 1 ? 'Result saved' : saved.length + ' results saved') + (fails ? ' · ⚠ ' + fails + ' out of spec' : '') + (unjudged ? ' · ' + unjudged + ' can’t be judged against the limit' : '')
+      + (owner ? '' : sent ? ' · sent for review' : unsent ? ' · goes for review once you’re online' : ' · goes for review once it reaches the server'), fails || unjudged ? 'warn' : 'info', fails || unjudged ? 7000 : 3500);
   };
 
   // A new result where the server already has one for the same test, saved on another phone and not here yet: the server takes it
@@ -1871,33 +2259,69 @@
     ['reviewerName','authoriserName','authoriserSig','selfReviewed','selfAuthorised'].forEach(k => { delete r[k]; });
   }
   const LIMS_MOVED_ON = 'This result has changed since. Check it again.';
-  // The app role of everyone in the company (asked of the server, kept for five minutes); {} when it can't be asked.
-  let teamRoles = null, teamAt = 0;
-  async function limsTeamRoles() {
-    if (teamRoles && Date.now() - teamAt < 300000) return teamRoles;
+  // Everyone in the company with their app role, asked of the server (kept for five minutes) and kept on this phone for when it can't
+  // be asked (offline): { known, list: [{ id, role, name, email }] }. known false: never asked yet.
+  let teamCache = null, teamAt = 0;
+  async function limsTeam() {
+    const org = window.HG_PROFILE && window.HG_PROFILE.organisation_id, key = 'hg_lims_team:' + (org || '');
+    if (teamCache && teamCache.org === org && Date.now() - teamAt < 300000) return teamCache;
     try {
-      const org = window.HG_PROFILE && window.HG_PROFILE.organisation_id, api = window.HG_DB && window.HG_DB.profiles;
+      const api = window.HG_DB && window.HG_DB.profiles;
       if (org && api && navigator.onLine !== false && !window.__hgOfflineSession) {
         const list = await Promise.race([api.list({ organisation_id: org }), new Promise(r => setTimeout(() => r(null), 4000))]);
-        if (Array.isArray(list) && list.length) { teamRoles = Object.fromEntries(list.map(p => [p.id, p.role])); teamAt = Date.now(); return teamRoles; }
+        if (Array.isArray(list) && list.length) {
+          teamCache = { org, known: true, list: list.map(p => ({ id: p.id, role: p.role, name: p.full_name || p.email || '', email: p.email || '' })) }; teamAt = Date.now();
+          try { localStorage.setItem(key, JSON.stringify(teamCache.list)); } catch (_) {}
+          return teamCache;
+        }
       }
     } catch (_) {}
-    return teamRoles || {};
+    try { const kept = JSON.parse(localStorage.getItem(key) || 'null'); if (Array.isArray(kept) && kept.length) return { org, known: true, list: kept }; } catch (_) {}
+    return { org, known: false, list: [] };
   }
-  // May the current user sign off this result (word: review / authorise)? Somebody else's: yes. Their own: only when nobody else
-  // can, and the result then says so. The current user is whoever is signed in on this phone (ensureCurrentUser: nobody can sign as
-  // another person), so somebody else = another account that is an owner, active under Personnel with such a role. A person kept
-  // under Personnel without an account can't sign in, so can't sign off either. An account whose app role can't be asked now (every
-  // account is a LIMS admin) doesn't lock the lab out: the question says it.  false, 'other' or 'self'
+  // A person's Personnel record: theirs by account id, else by e-mail (B4). It says what they may sign, and whether they are active.
+  const SIGN_ROLES = { review: ['admin','authoriser','reviewer'], authorise: ['admin','authoriser'] };
+  function personnelOf(people, id, email) {
+    const e = String(email || '').trim().toLowerCase();
+    return people.find(u => u && u.id === id) || (e ? people.find(u => u && String(u.email || '').trim().toLowerCase() === e) : null) || null;
+  }
+  const mayByRecord = (rec, word) => !rec || (rec.active !== false && SIGN_ROLES[word].includes(rec.role || 'admin'));
+  // May the signed-in person sign off at all (their Personnel record)? Says why not.
+  async function limsMaySign(word) {
+    const p = window.HG_PROFILE || {}, me = S.currentUser || {};
+    const rec = personnelOf(await DB.all('users'), me.id, p.email || me.email);
+    if (mayByRecord(rec, word)) return true;
+    toast(rec && rec.active === false ? 'Your Personnel record is inactive, so you can’t ' + word + ' results. An owner can change it under Personnel.'
+      : 'Your Personnel role (' + (rec.role || '') + ') doesn’t ' + word + ' results. An owner can change it under Personnel.', 'warn', 7000);
+    return false;
+  }
+  // May the current user sign off this result (word: review / authorise)? Somebody else's: yes. Their own (they entered or changed it):
+  // only when nobody else can, and the result then says so. Somebody else = another owner account of the organisation whose Personnel
+  // record (if they have one) is active with a role that signs. The list is the server's, kept on this phone, so being offline doesn't
+  // turn an independent review into a self-review.  false, 'other' or 'self'
   async function limsSignOffAs(r, roles, word) {
-    if (!r.analyst || r.analyst !== S.currentUser.id) return 'other';
-    const team = await limsTeamRoles(), known = Object.keys(team).length > 0;
-    const account = (u) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(u.id));
-    const others = (await DB.all('users')).filter(u => u && u.id !== r.analyst && u.active !== false && roles.includes(u.role) && account(u));
-    const able = others.filter(u => team[u.id] === 'admin' || team[u.id] === 'customer_admin');
-    if (able.length) { toast('You entered this result yourself: ' + able.slice(0, 3).map(u => u.name).join(' or ') + ' must ' + word + ' it', 'warn', 6000); return false; }
-    const unsure = !known && others.length > 0;
-    return confirm('You entered this result yourself. ' + (unsure ? 'If someone else in your lab can ' + word + ' it, let them.' : 'Nobody else in this lab can ' + word + ' it.') + '\n\n' + word.charAt(0).toUpperCase() + word.slice(1) + ' it yourself? The result will say so.') ? 'self' : false;
+    const me = S.currentUser.id;
+    if (!(r.analyst === me || r.amendedBy === me)) return 'other';
+    const team = await limsTeam(), people = await DB.all('users');
+    const able = team.list.filter(m => m && m.id !== me && (m.role === 'admin' || m.role === 'customer_admin') && mayByRecord(personnelOf(people, m.id, m.email), word));
+    if (able.length) { toast('You ' + (r.analyst === me ? 'entered' : 'changed') + ' this result yourself: ' + able.slice(0, 3).map(m => m.name || 'another owner').join(' or ') + ' must ' + word + ' it', 'warn', 6000); return false; }
+    return confirm('You ' + (r.analyst === me ? 'entered' : 'changed') + ' this result yourself. ' + (team.known ? 'Nobody else in this lab can ' + word + ' it.' : 'If someone else in your lab can ' + word + ' it, let them.') + '\n\n' + word.charAt(0).toUpperCase() + word.slice(1) + ' it yourself? The result will say so.') ? 'self' : false;
+  }
+  // Signing off is recorded by the server (who and when): it needs a connection, and this phone's copy of the result on the server
+  async function limsSignOffOnline(r, word) {
+    if (!(window.HG_AUTH && window.HG_AUTH.configured)) return true;   // (a lab on this phone only)
+    if (navigator.onLine === false || window.__hgOfflineSession || !window.HG_PROFILE) { toast('To ' + word + ' a result you need a connection: the server records who did it, and when.', 'warn', 6000); return false; }
+    const waiting = () => { try { return window.HG_DB._pendingKeys().has('sample_results:' + r.id); } catch (_) { return false; } };
+    if (waiting()) {
+      try { if (window.HG_DB._flush) await Promise.race([window.HG_DB._flush(), new Promise(res => setTimeout(res, 6000))]); } catch (_) {}
+      if (waiting()) { toast('This result has a change still on its way to the server. Try again in a moment.', 'warn', 6000); return false; }
+    }
+    return true;
+  }
+  // The newest worksheet a result was tested on (its test, its sample)
+  function worksheetOf(r, worksheets) {
+    return (worksheets || []).filter(x => x && x.test === r.testId && Array.isArray(x.samples) && x.samples.includes(r.sampleId))
+      .sort((a, b) => (Date.parse(b.opened) || 0) - (Date.parse(a.opened) || 0))[0] || null;
   }
 
   window.limsResultSubmit = async function(id) {
@@ -1905,7 +2329,9 @@
     if (limsJustMoved()) return;
     const r = await DB.get('results', id);
     if (!r || r.status !== 'entered') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
-    r.status = 'pending-review'; await DB.put('results', r);
+    r.status = 'pending-review';
+    await limsSampleFollow(r.sampleId, r);
+    await DB.put('results', r);
     await DB.audit('SUBMIT','result',id,{status:'entered'},{status:'pending-review'});
     toast('Submitted for review'); render();
   };
@@ -1913,8 +2339,9 @@
     if (!limsCanSignOff()) { toast('Only an owner can review a result', 'warn'); return; }
     if (limsJustMoved()) return;
     const r = await DB.get('results', id);
-    if (!S.currentUser || (S.currentUser.role !== 'reviewer' && S.currentUser.role !== 'authoriser' && S.currentUser.role !== 'admin')) { toast('Reviewer role required','warn'); return; }
+    if (!S.currentUser || !(await limsMaySign('review'))) return;
     if (!r || r.status !== 'pending-review') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
+    if (!(await limsSignOffOnline(r, 'review'))) return;
     const as = await limsSignOffAs(r, ['reviewer','authoriser','admin'], 'review');
     if (!as) return;
     r.status = 'reviewed'; r.reviewer = S.currentUser.id; r.reviewerName = S.currentUser.name; r.reviewed = nowISO();
@@ -1927,33 +2354,49 @@
     if (!limsCanSignOff()) { toast('Only an owner can authorise a result', 'warn'); return; }
     if (limsJustMoved()) return;
     const r = await DB.get('results', id);
-    if (!S.currentUser || (S.currentUser.role !== 'authoriser' && S.currentUser.role !== 'admin')) { toast('Authoriser role required','warn'); return; }
+    if (!S.currentUser || !(await limsMaySign('authorise'))) return;
     if (!r || r.status !== 'reviewed') { toast(LIMS_MOVED_ON, 'warn'); render(); return; }
-    // A result whose worksheet QC failed may not be valid, and one whose QC isn't done yet can't be told: neither is authorised
-    const worksheets = await DB.all('worksheets'), qc = qcProblem(r, worksheets);
+    // A result is authorised once its worksheet is closed (E2): its QC is judged by then. One whose QC failed may not be valid, and one
+    // whose QC isn't done can't be told: neither is authorised.
+    const worksheets = await DB.all('worksheets'), ws = worksheetOf(r, worksheets);
+    if (ws && ws.status !== 'closed') { toast('Worksheet ' + (ws.code || ws.id) + ' is still open. Close it (its QC is checked then), then authorise this result.', 'warn', 8000); return; }
+    const qc = qcProblem(r, worksheets);
     if (qc) {
       toast(qc.failed ? 'QC failed on worksheet ' + qc.code + ' (' + qc.what + '), so this result can’t be authorised: it may not be valid. Reject it and test the sample again on a new worksheet.'
         : 'The QC on worksheet ' + qc.code + ' isn’t finished (' + qc.what + ' still pending). Enter the QC results on the worksheet, then authorise this result.', 'warn', 9000);
       return;
     }
+    if (!(await limsSignOffOnline(r, 'authorise'))) return;
     const as = await limsSignOffAs(r, ['authoriser','admin'], 'authorise');
     if (!as) return;
+    const me = personnelOf(await DB.all('users'), S.currentUser.id, (window.HG_PROFILE || {}).email || S.currentUser.email);
     r.status = 'authorised'; r.authoriser = S.currentUser.id; r.authorised = nowISO();
-    r.authoriserName = S.currentUser.name; r.authoriserSig = S.currentUser.signature || '';   // (as signed: the certificate prints it)
+    r.authoriserName = S.currentUser.name; r.authoriserSig = (me && me.signature) || S.currentUser.signature || '';   // (as signed: the certificate prints it)
     if (as === 'self') r.selfAuthorised = true;
     await DB.put('results', r);
     await DB.audit('AUTHORISE','result',id,{status:'reviewed'},{status:'authorised',authoriser:S.currentUser.id,value:r.value,qualifier:r.qualifier||'',unit:r.unit,self:as==='self'});
-    // If all results for sample are authorised, bump sample to authorised
+    render();
+    // Every result of the sample authorised: the sample is too, once the server has this result (it checks them itself, and refused a
+    // sample that arrived before its last result)
     const s = await DB.get('samples', r.sampleId);
     const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
-    if (s && !limsSampleClosed(s) && !certCheck(s, await DB.all('results'), testMap, worksheets).missing.length) {
-      const before = { status: s.status };
-      s.status = 'authorised';
-      s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'Authorised',by:S.currentUser.id});
-      await DB.put('samples', s);
-      await DB.audit('STATUS_CHANGE','sample',s.id,before,{status:s.status});
+    let all = await DB.all('results');
+    if (s && !limsSampleClosed(s) && !certCheck(s, all, testMap, worksheets).missing.length) {
+      const away = window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.whenSent === 'function' ? window.HG_LIMS_SYNC.whenSent('results', r.id) : null;
+      const there = !(window.HG_AUTH && window.HG_AUTH.configured) || (away ? await Promise.race([away, new Promise(res => setTimeout(() => res(false), 10000))]) : false);
+      const now = await DB.get('samples', r.sampleId);
+      all = await DB.all('results');
+      if (there && now && !limsSampleClosed(now) && !certCheck(now, all, testMap, worksheets).missing.length && (await limsServerHas(now, all, true))) {
+        const before = { status: now.status };
+        now.status = 'authorised';
+        now.custody = now.custody || []; now.custody.push({ts:nowISO(),event:'Authorised',by:S.currentUser.id});
+        await DB.put('samples', now);
+        await DB.audit('STATUS_CHANGE','sample',now.id,before,{status:now.status});
+        toast('Authorised 🔒 · every result of ' + (now.barcode || 'the sample') + ' is authorised: the sample is too'); render(); return;
+      }
+      toast('Authorised 🔒 · once this phone has sent it, move the sample on to authorised (Move on)', 'info', 6000); return;
     }
-    toast('Authorised 🔒'); render();
+    toast('Authorised 🔒');
   };
   // Reopen: back to "entered", to be corrected or sent for review again. Reject: it doesn't count any more, and the test is entered
   // anew. Both say why, and take an authorised or released sample back with them. `reopened`: see limsMoveSampleBack.
@@ -1973,7 +2416,7 @@
     if (to === 'rejected') { r.rejected = at; r.rejectedBy = S.currentUser.id; r.rejectReason = reason; }
     await DB.put('results', r);
     await DB.audit(action,'result',id,before,{value:r.value,qualifier:r.qualifier||'',unit:r.unit,status:to,reason});
-    if (s) await limsMoveSampleBack(s, name + (to === 'rejected' ? ' rejected: ' : ' reopened: ') + reason);
+    if (s && !(await limsMoveSampleBack(s, name + (to === 'rejected' ? ' rejected: ' : ' reopened: ') + reason))) await limsSampleFollow(s.id);
     toast(to === 'rejected' ? 'Result rejected: enter it again' : 'Result reopened');
     render();
   }
@@ -1989,7 +2432,7 @@
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Instruments',view:'instruments'}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">Instruments <span class="lims-count">${list.length}</span></h2>
-        ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('instrument-form',{})">➕ Add instrument</button>`:''}
+        ${limsCanSignOff()?`<button class="lims-btn primary" onclick="limsGo('instrument-form',{})">➕ Add instrument</button>`:''}
       </div>
       <table class="lims-table">
         <thead><tr><th>Instrument</th><th>Model</th><th>Serial</th><th>Location</th><th>Cal interval</th><th>Last cal</th><th>Next cal</th><th>Status</th><th></th></tr></thead>
@@ -2010,7 +2453,7 @@
               <button class="lims-btn ghost" onclick="event.stopPropagation();limsDeleteInstrument('${escJs(i.id)}')">🗑️</button>`:''}
             </td>
           </tr>`;
-        }).join('') : '<tr><td colspan="9" class="lims-empty">No instruments yet — click ➕ Add instrument to register one.</td></tr>'}</tbody>
+        }).join('') : '<tr><td colspan="9" class="lims-empty">No instruments yet' + (limsCanSignOff() ? ' — click ➕ Add instrument to register one.' : '. An owner adds them.') + '</td></tr>'}</tbody>
       </table>
     `;
   }
@@ -2265,7 +2708,7 @@
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Personnel',view:'personnel'}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">Personnel & Competency <span class="lims-count">${users.length}</span></h2>
-        ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('person-form',{})">➕ Add operator</button>`:''}
+        ${limsCanSignOff()?`<button class="lims-btn primary" onclick="limsGo('person-form',{})">➕ Add operator</button>`:''}
       </div>
       <table class="lims-table">
         <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Authorised tests</th><th>In training</th><th>Status</th><th></th></tr></thead>
@@ -2285,7 +2728,7 @@
               <button class="lims-btn ghost" onclick="event.stopPropagation();limsDeleteUser('${escJs(u.id)}')">🗑️</button>`:''}
             </td>
           </tr>`;
-        }).join('') : '<tr><td colspan="7" class="lims-empty">No operators yet — click ➕ Add operator to create one</td></tr>'}</tbody>
+        }).join('') : '<tr><td colspan="7" class="lims-empty">No operators yet' + (limsCanSignOff() ? ' — click ➕ Add operator to create one' : '. An owner adds them.') + '</td></tr>'}</tbody>
       </table>
     `;
   }
@@ -2527,7 +2970,7 @@
             <td onclick="limsGo('document',{id:'${escJs(d.id)}'})">${fmtDate(d.effective)}</td>
             <td onclick="limsGo('document',{id:'${escJs(d.id)}'})">${fmtDate(d.review)} ${revChip}</td>
             <td onclick="limsGo('document',{id:'${escJs(d.id)}'})">${esc(userMap[d.owner]||'—')}</td>
-            <td onclick="limsGo('document',{id:'${escJs(d.id)}'})">${chip(d.status, d.status==='approved'?'ok':'warn')}</td>
+            <td onclick="limsGo('document',{id:'${escJs(d.id)}'})">${chip(statusWord(d.status), d.status==='approved'?'ok':d.status==='retired'?'neutral':'warn')}${d.draft?'<div style="font-size:11px;color:var(--muted);">Revision drafted</div>':''}</td>
             <td style="white-space:nowrap;">
               ${hasContent?`<button class="lims-btn ghost" onclick="event.stopPropagation();limsDocumentPdf('${escJs(d.id)}')">🖨️</button>`:''}
               ${limsCanSignOff()?`<button class="lims-btn ghost" onclick="event.stopPropagation();limsGo('document-form',{id:'${escJs(d.id)}'})">✏️</button>
@@ -2541,205 +2984,333 @@
 
   /* ---------- REPORTS & COA ---------- */
   async function renderReports(root) {
-    const samples = await DB.all('samples');
+    const samples = (await DB.all('samples')).slice().sort((a, b) => (Date.parse(b.received || '') || 0) - (Date.parse(a.received || '') || 0));
     const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
     const bySample = {}, worksheets = await DB.all('worksheets');
     (await DB.all('results')).forEach(r => { (bySample[r.sampleId] = bySample[r.sampleId] || []).push(r); });
-    const ready = (s) => {
-      if (!limsSampleClosed(s)) return `<span style="color:#888;font-size:12px;">Not yet authorised</span>`;
+    const owner = limsCanSignOff();
+    const stage = (s) => s.status === 'released' || s.status === 'reported' ? 'issued' : s.status === 'authorised' ? 'ready' : s.status === 'rejected' ? 'rejected' : 'open';
+    const action = (s) => {
+      const id = escJs(s.id);
+      if (stage(s) === 'issued') return `<button class="lims-btn primary" onclick="limsCertReprint('${id}')">📄 Certificate${s.coa && s.coa.no ? ' ' + esc(s.coa.no) : ''}</button>`;
+      if (stage(s) === 'rejected') return '<span style="color:#888;font-size:12px;">Rejected</span>';
       const { missing } = certCheck(s, bySample[s.id] || [], testMap, worksheets);
-      return missing.length ? `<span style="color:var(--warn-ink,#9A6400);font-size:12px;">No certificate: no authorised result for ${esc(missingText(missing))}</span>`
-        : `<button class="lims-btn primary" onclick="limsGenerateCOA('${escJs(s.id)}')">📄 Download PDF</button>`;
+      if (missing.length) return `<span style="color:var(--warn-ink,#9A6400);font-size:12px;">No authorised result for ${esc(missingText(missing))}</span>`;
+      const preview = `<button class="lims-btn" onclick="limsCertPreview('${id}')">👁 Preview</button>`;
+      if (stage(s) === 'ready' && owner) return preview + ` <button class="lims-btn primary" onclick="limsCertIssue('${id}')">📄 Issue and release</button>`;
+      return preview + (stage(s) === 'ready' ? '' : ' <span style="color:#888;font-size:12px;">Not authorised yet</span>');
     };
     const clients = await DB.all('clients');
     const clientMap = Object.fromEntries(clients.map(c=>[c.id,c.name]));
+    const f = S.params.f || (S.params.sampleId ? 'all' : 'ready');
+    const counts = { ready: 0, issued: 0, open: 0 };
+    samples.forEach(s => { const k = stage(s); if (counts[k] != null) counts[k]++; });
+    const list = samples.filter(s => f === 'all' || stage(s) === f || (S.params.sampleId && s.id === S.params.sampleId));
     const preselect = S.params.sampleId;
+    const btn = (k, label) => `<button class="lims-btn ${f===k?'primary':''}" onclick="limsGo('reports',{f:'${k}'})">${label}</button>`;
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Reports & COA',view:'reports'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">Certificates of Analysis</h2></div>
+      <div class="lims-toolbar"><h2 class="lims-title">Certificates of Analysis</h2>
+        <div style="flex:1"></div>
+        ${btn('ready', 'To issue (' + counts.ready + ')')} ${btn('issued', 'Issued (' + counts.issued + ')')} ${btn('open', 'In the lab (' + counts.open + ')')} ${btn('all', 'All')}
+      </div>
       <div class="lims-card">
-        <div class="lims-section-title">Generate COA</div>
-        <p style="color:#6b7684;font-size:13px;">A certificate can be generated once every requested test has an authorised result. It is a PDF with the name and initials of whoever authorised the results, and when.</p>
-        <table class="lims-table compact">
-          <thead><tr><th>Barcode</th><th>Client</th><th>Description</th><th>Status</th><th></th></tr></thead>
-          <tbody>${samples.map(s=>`<tr style="${preselect===s.id?'background:#fffde7;':''}">
-            <td><strong>${esc(s.barcode)}</strong></td>
+        <p style="color:#6b7684;font-size:13px;margin-top:0;">Preview shows what a certificate would say, marked DRAFT: it changes nothing. Issue and release (an owner, online) has the server check every result, number the certificate and keep a copy of it; the sample is released and the customer told. Reprints come from that copy.</p>
+        <input id="limsRepQ" class="lims-search" placeholder="Search barcode, client or description" aria-label="Search certificates" oninput="limsReportsFilter(this.value)" style="width:100%;max-width:420px;margin-bottom:10px;">
+        <table class="lims-table compact" id="limsRepTable">
+          <thead><tr><th>Barcode</th><th>Client</th><th>Description</th><th>Received</th><th>Status</th><th></th></tr></thead>
+          <tbody>${list.map(s=>`<tr data-q="${esc([s.barcode, clientMap[s.clientId], s.description, s.coa && s.coa.no].join(' ').toLowerCase())}" style="${preselect===s.id?'background:#fffde7;':''}">
+            <td><a href="#" onclick="event.preventDefault();limsGo('sample',{id:'${escJs(s.id)}'})"><strong>${esc(s.barcode)}</strong></a></td>
             <td>${esc(clientMap[s.clientId]||'—')}</td>
             <td>${esc(s.description)}</td>
-            <td>${chip(s.status, statusChipClass(s.status))}</td>
-            <td>${ready(s)}</td>
-          </tr>`).join('')}</tbody>
+            <td>${fmtDate(s.received)}</td>
+            <td>${chip(statusWord(s.status), statusChipClass(s.status))}</td>
+            <td>${action(s)}</td>
+          </tr>`).join('') || '<tr><td colspan="6">Nothing here</td></tr>'}</tbody>
         </table>
       </div>
     `;
   }
+  window.limsReportsFilter = function(q) {
+    q = String(q || '').trim().toLowerCase();
+    document.querySelectorAll('#limsRepTable tbody tr[data-q]').forEach(tr => { tr.style.display = !q || tr.getAttribute('data-q').indexOf(q) > -1 ? '' : 'none'; });
+  };
 
-  window.limsGenerateCOA = async function(id) {
-    if (limsJustMoved()) return;
-    const s = await DB.get('samples', id);
-    if (!s) { toast('Sample not found', 'warn'); return; }
-    const testMap = Object.fromEntries((await DB.all('tests')).map(t=>[t.id,t]));
-    const { rows, missing } = certCheck(s, await DB.all('results'), testMap, await DB.all('worksheets'));
-    if (missing.length) { toast('No certificate: ' + (limsSampleClosed(s) ? 'this sample is marked ' + s.status + ', but there is ' : '') + 'no authorised result for ' + missingText(missing), 'warn', 9000); return; }
-    if (!limsSampleClosed(s)) { toast('This sample isn’t authorised yet: move it on to authorised first', 'warn', 5000); return; }
-    const client = s.clientId ? await DB.get('clients', s.clientId) : null;
-    const users = await DB.all('users');
-    const userMap = Object.fromEntries(users.map(u=>[u.id,u]));
-
-    if (!window.jspdf) { toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.', 'warn'); return; }   // (jsPDF is part of the app: missing, it didn't load)
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({unit:'mm', format:'a4'});
-    const W = 210;
-    // Header
-    doc.setFillColor(0,177,202); doc.rect(0,0,W,22,'F');
-    // Lab identity: accreditation + contact print ONLY for the accredited lab that holds them.
-    const lab = limsLab();
-    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(16);
-    doc.text(((lab.name ? lab.name.toUpperCase() + ' · ' : '') + 'LABORATORY').slice(0, 60), 10, 10);
-    doc.setFontSize(9); doc.setFont('helvetica','normal');
-    if (lab.accLine) doc.text(lab.accLine, 10, 16);
-    if (lab.contact) doc.text(lab.contact, 10, 20);
-    doc.setTextColor(0,0,0);
-    // Title. A sample reopened after its certificate was given out gets a new one, which says it is amended and what it replaces.
-    const coa = coaIssue(s);
-    doc.setFontSize(14); doc.setFont('helvetica','bold');
-    doc.text(coa.rev ? 'AMENDED CERTIFICATE OF ANALYSIS' : 'CERTIFICATE OF ANALYSIS', 10, 32);
-    doc.setFontSize(10); doc.setFont('helvetica','normal');
-    doc.text('COA No: ' + coa.no, 10, 38);
-    const signedAt = rows.map(x => Date.parse(x.r.authorised || '')).filter(n => isFinite(n));   // (the latest: not the moment of this download)
-    doc.text('Authorised: ' + (signedAt.length ? fmtDate(new Date(Math.max.apply(null, signedAt)).toISOString()) : 'date not recorded'), 140, 38);
-
-    // Client / sample box
-    doc.setDrawColor(200); doc.rect(10, 42, W-20, 38);
-    doc.setFont('helvetica','bold'); doc.setFontSize(10);
-    doc.text('Client', 12, 48); doc.text('Sample', 110, 48);
-    doc.setFont('helvetica','normal'); doc.setFontSize(9);
-    // every text a string: a client without a contact or address (an ERP customer), a test without a method or unit,
-    // made jsPDF throw and the PDF silently didn't come
-    // (and the PDF's font has no subscript figures, CaCO₃, or Greek mu)
-    const str = (v) => (v == null ? '' : String(v)).replace(/[₀-₉]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x2050)).replace(/μ/g, 'µ').replace(/≤/g, '<=').replace(/≥/g, '>=');
-    doc.text((str(client && client.name) || '—').slice(0,50), 12, 54);
-    doc.text(str(client && client.contact).slice(0,50), 12, 59);
-    doc.text(str(client && client.address).slice(0,50), 12, 64);
-    doc.text('Barcode: '+str(s.barcode), 110, 54);
-    doc.text(('Description: '+str(s.description)).slice(0,55), 110, 59);
-    doc.text('Matrix: '+str(s.matrix), 110, 64);
-    doc.text('Sampled: '+fmtDT(s.sampledAt), 12, 74);
-    doc.text('Received: '+fmtDT(s.received), 110, 74);
-
-    // Results table
-    let y = 88;
-    const wrap = (v, w) => [].concat(doc.splitTextToSize(str(v), w));
-    if (coa.rev) {
-      const amended = wrap('This certificate replaces COA No: ' + (coa.replaces ? coa.replaces.no + ', issued ' + fmtDate(coa.replaces.at) : '') + '. Reason for the amendment: ' + (coa.reasons.join('; ') || 'not recorded') + '.', W-20);
-      doc.setFontSize(9); doc.text(amended, 10, y - 2); y += amended.length * 4;
+  // The laboratory's address, printed on its certificates (ISO/IEC 17025 7.8.2.1 b): the organisation's, set by an owner under Admin.
+  // Kept on this phone for an offline print.
+  async function limsLabAddress(fresh) {
+    const org = window.HG_PROFILE && window.HG_PROFILE.organisation_id, key = 'hg_lab_address:' + (org || '');
+    if (!org) return '';
+    const sb = window.HG_SUPA;
+    if (sb && navigator.onLine !== false && !window.__hgOfflineSession) {
+      try {
+        const res = await Promise.race([sb.from('organisations').select('lab_address').eq('id', org).maybeSingle(), new Promise(r => setTimeout(() => r(null), fresh ? 6000 : 3000))]);
+        if (res && !res.error && res.data) { const v = String(res.data.lab_address || '').trim(); try { localStorage.setItem(key, v); } catch (_) {} return v; }
+      } catch (_) {}
     }
-    doc.setFont('helvetica','bold'); doc.setFontSize(10);
-    doc.text('Results', 10, y); y += 4;
-    const BOTTOM = 276;   // above the footer
-    const heading = () => {
-      doc.setTextColor(0,0,0); doc.setFillColor(240,245,250); doc.rect(10, y, W-20, 6, 'F');
-      doc.setFont('helvetica','bold'); doc.setFontSize(8);
-      doc.text('Test',12, y+4); doc.text('Method',58, y+4); doc.text('Result',100, y+4);
-      doc.text('Unit',122, y+4); doc.text('Limit',146, y+4); doc.text('Judged',178, y+4);
-      y += 6;
-      doc.setFont('helvetica','normal');
+    try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
+  }
+  window.limsSaveLabAddress = async function() {
+    if (limsOwnerOnly('set the laboratory address')) return;
+    const el = document.getElementById('limsLabAddr'), v = String((el && el.value) || '').trim().slice(0, 300);
+    const sb = window.HG_SUPA, org = window.HG_PROFILE && window.HG_PROFILE.organisation_id;
+    if (!sb || !org || navigator.onLine === false) { toast('This needs a connection', 'warn'); return; }
+    const res = await sb.from('organisations').update({ lab_address: v || null }).eq('id', org).select('lab_address');
+    if (res.error || !Array.isArray(res.data) || !res.data.length) { toast('Not saved: ' + ((res.error && res.error.message) || 'only an admin of the organisation can change it'), 'warn', 7000); return; }
+    try { localStorage.setItem('hg_lab_address:' + org, v); } catch (_) {}
+    toast('Saved: certificates print this address');
+  };
+
+  // Everything a certificate says, from the records on this phone (the server checks the results when it is issued). rows: as printed;
+  // missing: what stands in the way. The same content is kept by the server and reprinted from.
+  async function certBuild(s) {
+    const tests = await DB.all('tests'), testMap = Object.fromEntries(tests.map(t => [t.id, t]));
+    const results = await DB.all('results'), worksheets = await DB.all('worksheets');
+    const { rows, missing } = certCheck(s, results, testMap, worksheets);
+    const client = s.clientId ? await DB.get('clients', s.clientId) : null;
+    const users = Object.fromEntries((await DB.all('users')).map(u => [u.id, u]));
+    const lab = limsLab(), assess = assessOf(s);
+    const vt = (r) => (window.HG_LIMS_SYNC && typeof window.HG_LIMS_SYNC.valueText === 'function') ? window.HG_LIMS_SYNC.valueText(r) : resText(r);
+    const out = rows.map(({ r, i }) => {
+      const t = testMap[r.testId], acc = i.acc != null ? i.acc : !!(t && t.accredited);
+      return { resultId: String(r.id), testId: String(r.testId), code: i.code || '', name: i.name || String(r.testId), method: [i.method, r.methodVer].filter(Boolean).join(' '),
+        valueText: vt(r), unit: i.unit || '', min: assess === 'none' ? null : i.min, max: assess === 'none' ? null : i.max,
+        flag: assess === 'none' ? 'none' : judgeAgain(r, t), sans: !!i.sans, accredited: acc, fromCatalogue: !hasSnap(r) || (!!lab.accredited && i.acc == null),
+        lod: i.lod == null ? null : i.lod, loq: i.loq == null ? null : i.loq, mu: i.mu || '', entered: r.entered || null, authorised: r.authorised || null,
+        authoriser: r.authoriser || null, authoriserName: r.authoriserName || (users[r.authoriser] || {}).name || '', authoriserSig: r.authoriserSig || (users[r.authoriser] || {}).signature || '' };
+    });
+    const accredited = !!lab.accredited && out.some(x => x.accredited);
+    const failed = out.filter(x => x.flag === 'fail'), passed = out.filter(x => x.flag === 'ok'), unjudged = out.filter(x => x.flag !== 'fail' && x.flag !== 'ok');
+    const names = (list) => list.map(x => x.name).join(', ');
+    const sans = assess === 'limits' && failed.concat(passed).length > 0 && failed.concat(passed).every(x => x.sans);
+    const by = sans ? 'the SANS 241:2015 drinking-water limits' : 'the limits shown on this certificate';
+    const conclusion = [];
+    if (assess === 'none') conclusion.push('The results are reported as requested, without assessment against limits.');
+    else {
+      if (failed.length) conclusion.push('Outside ' + by + ': ' + names(failed) + '. The sample is NOT COMPLIANT for ' + (failed.length === 1 ? 'this parameter.' : 'these parameters.'));
+      else if (passed.length && !unjudged.length) conclusion.push('All tested parameters are within ' + by + '.');
+      else if (passed.length) conclusion.push('The results that were judged are within the limits shown. This is not a statement of compliance for the sample as a whole.');
+      else conclusion.push('No result on this certificate was judged against a limit, so it makes no statement of compliance.');
+      if (unjudged.length && (failed.length || passed.length)) conclusion.push('Not judged (no limit set, or the result can’t be held against its limit): ' + names(unjudged) + '.');
+    }
+    const signers = [];
+    out.forEach(x => {
+      const name = x.authoriserName || '', at = Date.parse(x.authorised || '') || 0;
+      let k = signers.find(y => y.name === name);
+      if (!k) { k = { name, sig: '', at: 0 }; signers.push(k); }
+      k.sig = k.sig || x.authoriserSig || ''; k.at = Math.max(k.at, at);
+    });
+    const times = out.map(x => Date.parse(x.entered || '')).filter(isFinite);
+    const sampler = s.sampledBy ? ((users[s.sampledBy] || {}).name || String(s.sampledBy)) : '';
+    const content = {
+      v: 1,
+      lab: { name: lab.name || '', accredited, accLine: accredited ? lab.accLine : '', contact: lab.contact || '', address: await limsLabAddress() },
+      client: { name: (client && client.name) || '', contact: [client && client.contact, client && client.email, client && client.phone].filter(Boolean).join(' · '), address: (client && client.address) || '' },
+      sample: { id: String(s.id), barcode: s.barcode || '', description: s.description || '', matrix: s.matrix || '', point: s.point || s.location || '', sampledAt: s.sampledAt || null, sampledBy: sampler,
+        byCustomer: /^customer\b/i.test(sampler), received: s.received || null, temp: s.temp == null ? null : s.temp, receipt: receiptText(s), assess, deviation: !!(s.receipt && s.receipt.deviation) },
+      tested: times.length ? { from: new Date(Math.min.apply(null, times)).toISOString(), to: new Date(Math.max.apply(null, times)).toISOString() } : null,
+      rows: out, conclusion, failed: failed.length, signers: signers.map(x => ({ name: x.name, sig: x.sig, at: x.at ? new Date(x.at).toISOString() : null }))
     };
-    // the next thing needs this much room: a new page when there isn't (the table's heading again on it)
+    return { content, missing, rows: out };
+  }
+
+  // Draws a certificate: mode 'draft' (Preview: marked DRAFT, no number), 'issued' (as issued) or 'copy' (a reprint). coa: its number,
+  // revision, what it replaces and why, when it was issued.
+  function certDraw(c, coa, mode) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const W = 210, L = 10, BOTTOM = 270, P = pdfSafe, draft = mode === 'draft';
+    const no = draft ? 'DRAFT (not issued)' : String(coa.no || '');
+    const wrap = (v, w) => [].concat(doc.splitTextToSize(P(v), w));
+    const decor = () => {
+      if (!draft) return;
+      doc.setTextColor(225, 225, 225); doc.setFont('helvetica', 'bold'); doc.setFontSize(70);
+      doc.text('DRAFT', 45, 215, { angle: 45 });
+      doc.setFontSize(16); doc.text('Not issued: not a certificate', 70, 230, { angle: 45 });
+      doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'normal');
+    };
+    decor();
+    // Header: the lab's name (wrapped, never run off the page), its accreditation only with an accredited result on it, address, contact
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+    const nameLines = wrap((c.lab.name ? c.lab.name.toUpperCase() + ' · ' : '') + 'LABORATORY', W - 20).slice(0, 3);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+    const sub = [].concat(c.lab.accLine ? wrap(c.lab.accLine, W - 20) : [], c.lab.address ? wrap(c.lab.address, W - 20) : [], c.lab.contact ? wrap(c.lab.contact, W - 20) : []);
+    const band = 5 + nameLines.length * 6 + sub.length * 4 + 2;
+    doc.setFillColor(0, 177, 202); doc.rect(0, 0, W, band, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(nameLines, L, 9);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); if (sub.length) doc.text(sub, L, 9 + nameLines.length * 6 - 1);
+    doc.setTextColor(0, 0, 0);
+    let y = band + 9;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+    doc.text(draft ? 'CERTIFICATE OF ANALYSIS: DRAFT' : coa.rev ? 'AMENDED CERTIFICATE OF ANALYSIS' : 'CERTIFICATE OF ANALYSIS', L, y);
+    y += 6; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+    doc.text(P('COA No: ' + no), L, y);
+    doc.text(P('Date of issue: ' + (draft ? 'not issued' : fmtDate(coa.issuedAt))), 125, y);
+    y += 5;
+    doc.setFontSize(8.5);
+    if (mode === 'copy') { doc.text(P('Copy printed ' + fmtDT(nowISO()) + ' of the certificate as issued.'), L, y); y += 4; }
+    if (!draft && coa.rev) {
+      const t = wrap('This certificate replaces COA No: ' + (coa.replaces || '—') + '. Reason for the amendment: ' + (coa.reason || 'not recorded') + '.', W - 20);
+      doc.text(t, L, y); y += t.length * 4;
+    }
+    // Client and sample (wrapped: nothing cut)
+    const col = (pairs, w) => { const out = []; pairs.forEach(([k, v]) => { if (v != null && String(v).trim() !== '') wrap(k + ': ' + v, w).forEach(l => out.push(l)); }); return out; };
+    const s = c.sample;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    const left = col([['Client', c.client.name || '—'], ['Contact', c.client.contact], ['Address', c.client.address],
+      ['Sampled', (s.sampledAt ? fmtDT(s.sampledAt) : 'not recorded') + (s.sampledBy ? ' by ' + s.sampledBy : '')],
+      ['Received', (s.received ? fmtDT(s.received) : 'not recorded') + (s.temp != null ? ', at ' + s.temp + ' °C' : '')]], 90);
+    const right = col([['Sample', s.barcode], ['Description', s.description], ['Matrix', s.matrix], ['Sampling point', s.point],
+      ['Tested', c.tested ? fmtDate(c.tested.from) + (fmtDate(c.tested.to) !== fmtDate(c.tested.from) ? ' to ' + fmtDate(c.tested.to) : '') : '—'],
+      ['Condition on receipt', s.receipt || 'not recorded']], 88);
+    y += 2;
+    const boxH = Math.max(left.length, right.length) * 4 + 6;
+    doc.setDrawColor(200); doc.rect(L, y, W - 20, boxH);
+    doc.setFontSize(9); doc.text(left, L + 2, y + 5); doc.text(right, 108, y + 5);
+    y += boxH + 7;
+    // Results
+    const hasU = c.rows.some(x => x.mu);
+    const cols = hasU ? [[12, 46], [59, 37], [97, 22], [120, 16], [137, 18], [156, 24], [181, 18]] : [[12, 48], [61, 38], [100, 30], null, [131, 22], [154, 26], [181, 18]];
+    const heads = ['Test', 'Method', 'Result', '± U', 'Unit', 'Limit', 'Judged'];
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('Results', L, y); y += 3;
     let pages = 1;
-    const room = (need, table) => { if (y + need <= BOTTOM) return; doc.addPage(); pages++; y = 20; if (table) heading(); };
+    const heading = () => {
+      doc.setFillColor(240, 245, 250); doc.rect(L, y, W - 20, 6, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+      cols.forEach((cl, k) => { if (cl) doc.text(heads[k], cl[0], y + 4); });
+      y += 7; doc.setFont('helvetica', 'normal');
+    };
+    const room = (need, table) => { if (y + need <= BOTTOM) return; doc.addPage(); pages++; decor(); y = 18; doc.setFontSize(8); doc.text(P('COA No: ' + no + ' (continued)'), L, 12); if (table) heading(); };
     heading();
-    // The header claims the accreditation for the laboratory, so a test that wasn't accredited when it was done says so itself: as
-    // kept on the result. A result from before that was kept (v192) takes the catalogue's now, and so does one from before its limit
-    // was kept (v189): marked †, and the footnote says so.
-    const fromCatalogue = (x) => !hasSnap(x.r) || (!!lab.accredited && x.i.acc == null);
-    const unaccredited = (x) => !!lab.accredited && !(x.i.acc != null ? x.i.acc : (testMap[x.r.testId] && testMap[x.r.testId].accredited));
-    rows.forEach((x) => {
-      const { r, i, flag } = x;
-      const limited = i.min != null || i.max != null;
-      const cells = [[12, wrap(i.name + (unaccredited(x) ? ' *' : '') + (fromCatalogue(x) ? ' †' : ''), 44)], [58, wrap(i.method, 40)], [100, wrap(resText(r), 20)], [122, wrap(i.unit, 22)], [146, wrap(specText(i.min, i.max, true), 30)]];
-      const lines = Math.max.apply(null, cells.map(c => c[1].length));
+    const star = (x) => c.lab.accredited && !x.accredited;
+    c.rows.forEach((x) => {
+      doc.setFontSize(8);
+      const limited = hasLimit(x.min, x.max);
+      const cells = [wrap(x.name + (star(x) ? ' *' : '') + (x.fromCatalogue ? ' †' : ''), cols[0][1]), wrap(x.method + (x.loq != null && x.loq > 0 ? '\nLOQ ' + x.loq : ''), cols[1][1]),
+        wrap(x.valueText || '', cols[2][1]), cols[3] ? wrap(x.mu ? '± ' + x.mu : '', cols[3][1]) : [], wrap(x.unit, cols[4][1]),
+        wrap(c.sample.assess === 'none' ? '—' : specText(x.min, x.max, true), cols[5][1])];
+      const lines = Math.max.apply(null, cells.map(l => l.length || 1));
       room(lines * 3.5 + 1.5, true);
-      cells.forEach(c => doc.text(c[1], c[0], y+4));
-      if (flag === 'fail') { doc.setTextColor(220,38,38); doc.text('FAIL', 178, y+4); }
-      else if (flag === 'ok') { doc.setTextColor(42,157,63); doc.text('PASS', 178, y+4); }
-      else doc.text(limited ? 'Not judged' : '—', 178, y+4);
-      doc.setTextColor(0,0,0);
+      cells.forEach((l, k) => { if (cols[k] && l.length) doc.text(l, cols[k][0], y + 3); });
+      if (x.flag === 'fail') { doc.setTextColor(220, 38, 38); doc.text('FAIL', cols[6][0], y + 3); }
+      else if (x.flag === 'ok') { doc.setTextColor(42, 157, 63); doc.text('PASS', cols[6][0], y + 3); }
+      else doc.text(c.sample.assess === 'none' ? '—' : limited ? 'Not judged' : '—', cols[6][0], y + 3);
+      doc.setTextColor(0, 0, 0);
       y += lines * 3.5 + 1.5;
     });
-
-    if (rows.some(unaccredited)) {
-      room(6, false);
-      doc.setFontSize(7); doc.text('* Not SANAS accredited: this test is not in the laboratory’s schedule of accreditation.', 12, y + 4); doc.setFontSize(8); y += 5;
-    }
-    if (rows.some(fromCatalogue)) {
-      const note = wrap('† Saved by an older version of the app, which didn’t keep everything on the result: what it didn’t keep (' + (lab.accredited ? 'the limit, or whether the test was accredited' : 'the limit')
-        + ') is shown from the test catalogue as it is now. The judgement is the one made when the result was saved.', W-24);
-      room(2 + note.length * 3, false);
-      doc.setFontSize(7); doc.text(note, 12, y + 4); doc.setFontSize(8); y += 1 + note.length * 3;
-    }
-
-    // Conclusion: only what the table shows. SANS 241 is named only for drinking water, and only when every limit used is one of its
-    // limits (the test has a SANS 241 class); "all within" only when every result was judged and passed.
-    const failed = rows.filter(x => x.flag === 'fail'), passed = rows.filter(x => x.flag === 'ok'), unjudged = rows.filter(x => x.flag !== 'fail' && x.flag !== 'ok');
-    const names = (list) => list.map(x => x.i.name).join(', ');
-    const isSans = String(s.matrix || '').trim().toLowerCase() === 'drinking water' && failed.concat(passed).every(x => x.i.sans);
-    const by = isSans ? 'the SANS 241:2015 drinking water specifications' : 'the limits shown on this certificate';
-    const concl = [];
-    if (failed.length) concl.push('Outside ' + by + ': ' + names(failed) + '. The sample is NOT COMPLIANT for ' + (failed.length === 1 ? 'this parameter.' : 'these parameters.'));
-    else if (passed.length && !unjudged.length) concl.push('All tested parameters are within ' + by + '.');
-    else if (passed.length) concl.push('The results that were judged are within the limits shown. This is not a statement of compliance for the sample as a whole.');
-    else concl.push('No result on this certificate was judged against a limit, so it makes no statement of compliance.');
-    if (unjudged.length && (failed.length || passed.length)) concl.push('Not judged (no limit set, or the result can’t be held against its limit): ' + names(unjudged) + '.');
-    doc.setFont('helvetica','normal'); doc.setFontSize(9);
-    const said = wrap(concl.join(' '), W-20);
-    y += 6; room(5 + said.length * 4, false);
-    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Conclusion', 10, y); y += 5;
-    doc.setFont('helvetica','normal'); doc.setFontSize(9);
-    if (failed.length) doc.setTextColor(220,38,38);
-    doc.text(said, 10, y);
-    doc.setTextColor(0,0,0);
+    // Notes under the table
+    const notes = [];
+    if (c.rows.some(star)) notes.push('* Not SANAS accredited: this test is not in the laboratory’s schedule of accreditation.');
+    if (c.rows.some(x => x.fromCatalogue)) notes.push('† Saved by an older version of the app, which didn’t keep everything on the result: what it didn’t keep (the limit' + (c.lab.accredited ? ', or whether the test was accredited' : '') + ') is shown from the test catalogue as it is now.');
+    if (hasU) notes.push('± U: the expanded measurement uncertainty (k = 2, about 95 % confidence), in the result’s unit.');
+    if (c.rows.some(x => x.loq != null && x.loq > 0)) notes.push('LOQ: the limit of quantification. A result given as "<" a value is below it.');
+    if (c.sample.assess !== 'none') notes.push('Decision rule: simple acceptance. Each result is compared with its limit as measured; the measurement uncertainty is not taken into account in the judgement.');
+    if (s.byCustomer) notes.push('Sampled by the customer: the results apply to the sample as received, and the sampling details are as the customer gave them.');
+    if (s.deviation) notes.push('The sample was not received as it should be (see the condition on receipt): the results may be affected.');
+    doc.setFontSize(7);
+    notes.forEach(n => { const l = wrap(n, W - 24); room(l.length * 3 + 1, false); doc.text(l, 12, y + 3); y += l.length * 3 + 1; });
+    // Conclusion
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    const said = wrap(c.conclusion.join(' '), W - 20);
+    y += 5; room(6 + said.length * 4, false);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('Conclusion', L, y); y += 5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    if (c.failed) doc.setTextColor(220, 38, 38);
+    doc.text(said, L, y); doc.setTextColor(0, 0, 0);
     y += said.length * 4 + 6;
-
-    // Signature: whoever authorised the printed results, as recorded on them, with when
-    const signers = new Map();
-    rows.forEach(({ r }) => {
-      const u = userMap[r.authoriser] || {}, name = r.authoriserName || u.name || '';
-      const x = signers.get(name) || { name, sig: '', at: 0 };
-      x.sig = x.sig || r.authoriserSig || u.signature || '';
-      x.at = Math.max(x.at, Date.parse(r.authorised || '') || 0);
-      signers.set(name, x);
-    });
+    // Who authorised the results, as recorded on them by the server, and when
     room(8 + 16, false);
-    doc.setFont('helvetica','bold'); doc.text('Authorised by', 10, y); y += 5;
-    doc.setFont('helvetica','normal');
-    signers.forEach(x => {
+    doc.setFont('helvetica', 'bold'); doc.text('Authorised by', L, y); y += 5;
+    doc.setFont('helvetica', 'normal');
+    (c.signers.length ? c.signers : [{ name: '', sig: '', at: null }]).forEach(x => {
       room(16, false);
-      doc.text(str(x.name) || 'Not recorded', 10, y);
-      doc.text('Electronically authorised: ' + (x.at ? fmtDT(new Date(x.at).toISOString()) : 'date not recorded'), 10, y+5);
-      doc.text('Signature: ' + (str(x.sig) || '—'), 10, y+10);
+      doc.text(P(x.name || 'Not recorded'), L, y);
+      doc.text(P('Electronically authorised: ' + (x.at ? fmtDT(x.at) : 'date not recorded')), L, y + 5);
+      doc.text(P('Signature: ' + (x.sig || '—')), L, y + 10);
       y += 17;
     });
-
+    if (!draft && coa.issuedByName) { room(6, false); doc.setFontSize(8); doc.text(P('Issued by ' + coa.issuedByName + ', ' + fmtDT(coa.issuedAt) + '.'), L, y); y += 5; }
     for (let p = 1; p <= pages; p++) {
       doc.setPage(p);
-      doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(100,100,100);
-      doc.text('Results apply only to items tested as received. Report may not be reproduced, except in full, without written approval of the laboratory.', 10, 285);
-      doc.text('COA ' + str(s.barcode || s.id) + (coa.rev ? '-R' + coa.rev + ' (amended)' : '') + (p === pages ? ' — End of Certificate' : '') + ' — Page ' + p + ' of ' + pages, 10, 290);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100, 100, 100);
+      doc.text(wrap('Results apply only to the sample tested, as received. This certificate may not be reproduced, except in full, without the written approval of the laboratory.', W - 20), L, 280);
+      doc.text(P('COA No: ' + no + (p === pages ? ' · End of certificate' : '') + ' · Page ' + p + ' of ' + pages), L, 289);
+      doc.setTextColor(0, 0, 0);
     }
+    doc.save('COA-' + (draft ? 'DRAFT-' + (s.barcode || s.id) : String(coa.no || s.barcode || s.id)).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf');
+  }
+  const certPdfReady = () => { if (window.jspdf && window.jspdf.jsPDF) return true; toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.', 'warn'); return false; };
 
-    const fname = 'COA-' + s.barcode + (coa.rev ? '-R' + coa.rev : '') + '.pdf';
-    doc.save(fname);
-
-    // Mark released (an owner's: anyone may download an authorised certificate, but the server refuses an operator's change to a sample)
-    if (s.status === 'authorised' && limsCanSignOff()) {
-      s.status = 'released';
-      s.custody = s.custody || []; s.custody.push({ts:nowISO(),event:'COA Released', by:S.currentUser.id});   // (coaIssue counts the certificates by it)
+  // Preview: what the certificate would say now, marked DRAFT. Anyone; it changes nothing.
+  window.limsCertPreview = async function(id) {
+    if (limsJustMoved() || !certPdfReady()) return;
+    const s = await DB.get('samples', id);
+    if (!s) { toast('Sample not found', 'warn'); return; }
+    const b = await certBuild(s);
+    if (!b.rows.length) { toast('Nothing to preview yet: no authorised result. Missing: ' + missingText(b.missing), 'warn', 8000); return; }
+    if (b.missing.length) toast('Draft only: not on it yet, ' + missingText(b.missing), 'info', 7000);
+    try { certDraw(b.content, {}, 'draft'); } catch (e) { console.warn('[LIMS] preview', e); toast('Couldn’t make the PDF', 'warn'); }
+  };
+  // A certificate already issued: from the copy kept when it was issued (from v193). One from before has no copy: made again from the
+  // records, with the number it had.
+  window.limsCertReprint = async function(id) {
+    if (limsJustMoved() || !certPdfReady()) return;
+    const s = await DB.get('samples', id);
+    if (!s) { toast('Sample not found', 'warn'); return; }
+    if (s.coa && s.coaDoc && Array.isArray(s.coaDoc.rows)) { certDraw(s.coaDoc, s.coa, 'copy'); return; }
+    const b = await certBuild(s);
+    if (b.missing.length) { toast('No certificate: no authorised result for ' + missingText(b.missing), 'warn', 9000); return; }
+    const old = coaIssue(s), rel = (s.custody || []).filter(c => c && c.event === 'COA Released').pop();
+    certDraw(b.content, { no: old.no, rev: old.rev, replaces: old.replaces ? old.replaces.no : null, reason: old.reasons.join('; '), issuedAt: (rel && rel.ts) || s.released || nowISO() }, 'copy');
+  };
+  // Issue and release: an owner's, asked first. The server checks every result it prints against its own, numbers the certificate,
+  // keeps what it says and releases the sample (it tells the customer). Then this phone prints it.
+  window.limsCertIssue = async function(id) {
+    if (limsOwnerOnly('issue a certificate')) return;
+    if (limsJustMoved() || !certPdfReady()) return;
+    const s = await DB.get('samples', id);
+    if (!s) { toast('Sample not found', 'warn'); return; }
+    if (s.status !== 'authorised') { toast(s.status === 'released' ? 'Already released: print its certificate' : 'This sample isn’t authorised yet', 'warn'); return; }
+    const b = await certBuild(s);
+    if (b.missing.length) { toast('No certificate: no authorised result for ' + missingText(b.missing), 'warn', 9000); return; }
+    const cloud = !!(window.HG_AUTH && window.HG_AUTH.configured);
+    if (cloud && !(await limsServerHas(s, await DB.all('results')))) return;
+    const client = b.content.client.name;
+    if (!confirm('Issue the certificate for ' + (s.barcode || 'this sample') + ' and release it?' + (client ? '\n\n' + client + ' is told it is ready.' : '') + '\n\nAfter this, a change needs the sample reopened and an amended certificate.')) return;
+    if (!cloud) {   // (a lab on this phone only: numbered and kept here)
+      const n = coaIssue(s), at = nowISO();
+      const coa = { no: n.no, rev: n.rev, replaces: n.replaces ? n.replaces.no : null, reason: n.rev ? (s.reopenReason || n.reasons.join('; ')) : null, issuedAt: at, issuedByName: S.currentUser.name };
+      s.status = 'released'; s.released = at; s.coa = coa; s.coaDoc = b.content;
+      s.custody = s.custody || []; s.custody.push({ ts: at, event: 'COA Released', by: S.currentUser.id, coaNo: coa.no });
       await DB.put('samples', s);
-      await DB.audit('RELEASE','sample',s.id,{status:'authorised'},Object.assign({status:'released',coa:fname}, coa.replaces ? { replaces: coa.replaces.no } : {}));
+      await DB.audit('RELEASE','sample',s.id,{status:'authorised'},{status:'released',coa:coa.no});
+      certDraw(b.content, coa, 'issued'); toast('Certificate ' + coa.no + ' issued'); render(); return;
     }
-    toast('COA generated: '+fname);
+    let res = null;
+    try { res = await Promise.race([window.HG_SUPA.rpc('hg_issue_certificate', { p_sample_id: String(s.id), p_content: b.content }), new Promise(r => setTimeout(() => r(null), 25000))]); }
+    catch (e) { res = { error: e }; }
+    const sync = window.HG_LIMS_SYNC;
+    if (!res) { toast('The server didn’t answer in time. Check whether the sample shows as released before you try again.', 'warn', 9000); try { await sync.pullAll(['samples']); } catch (_) {} render(); return; }
+    if (res.error) {
+      const code = String(res.error.code || ''), msg = String(res.error.message || '');
+      if (code === 'PGRST202' || code === '42883' || /could not find the function/i.test(msg)) { toast('The server isn’t ready to issue certificates yet. Nothing was released: try again later.', 'warn', 8000); return; }
+      toast(msg || 'The certificate wasn’t issued', 'warn', 10000);
+      try { await sync.pullAll(['samples', 'results']); } catch (_) {}
+      render(); return;
+    }
+    const back = res.data || {}, cert = back.certificate || {}, row = back.sample;
+    try { if (row && sync && typeof sync.mapIn === 'function') await DB.putLocal('samples', sync.mapIn('samples', row)); } catch (_) {}
+    const coa = (row && row.payload && row.payload.coa) || { no: cert.coa_no, rev: cert.revision, replaces: cert.replaces, reason: cert.reason, issuedAt: cert.issued_at, issuedByName: cert.issued_by_name };
+    await DB.audit('RELEASE','sample',s.id,{status:'authorised'},{status:'released',coa:coa.no});
+    try { certDraw(b.content, coa, 'issued'); } catch (e) { console.warn('[LIMS] certificate PDF', e); toast('Issued, but the PDF couldn’t be made here: print it again from the sample', 'warn', 8000); }
+    toast('Certificate ' + coa.no + ' issued · sample released');
     render();
+  };
+  // (the old name, from a screen still showing it)
+  window.limsGenerateCOA = async function(id) {
+    const s = await DB.get('samples', id);
+    if (s && (s.status === 'released' || s.status === 'reported')) return window.limsCertReprint(id);
+    return window.limsCertPreview(id);
   };
 
   /* ---------- CLIENTS ---------- */
@@ -2912,7 +3483,7 @@
         <div class="lims-section-title">Recent samples (${samples.length})</div>
         <table class="lims-table compact">
           <thead><tr><th>Barcode</th><th>Description</th><th>Received</th><th>Status</th></tr></thead>
-          <tbody>${samples.slice(-10).reverse().map(s=>`<tr onclick="limsGo('sample',{id:'${escJs(s.id)}'})"><td><strong>${esc(s.barcode)}</strong></td><td>${esc(s.description)}</td><td>${fmtDate(s.received)}</td><td>${chip(s.status,statusChipClass(s.status))}</td></tr>`).join('') || '<tr><td colspan="4">None yet</td></tr>'}</tbody>
+          <tbody>${samples.slice(-10).reverse().map(s=>`<tr onclick="limsGo('sample',{id:'${escJs(s.id)}'})"><td><strong>${esc(s.barcode)}</strong></td><td>${esc(s.description)}</td><td>${fmtDate(s.received)}</td><td>${chip(statusWord(s.status),statusChipClass(s.status))}</td></tr>`).join('') || '<tr><td colspan="4">None yet</td></tr>'}</tbody>
         </table>
       </div>
       <div class="lims-card">
@@ -2934,6 +3505,7 @@
     const users = await DB.all('users');
     const trail = await auditRows(80), audit = trail.rows;
     const own = limsCanSignOff();
+    const labAddr = own && limsHasAccount() ? await limsLabAddress() : '';
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Admin',view:'admin'}])}
       <div class="lims-toolbar"><h2 class="lims-title">Administration</h2></div>
@@ -2948,7 +3520,7 @@
       <div class="lims-card">
         <div class="lims-section-title" style="display:flex;justify-content:space-between;align-items:center;">
           <span>Users</span>
-          ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('person-form',{})">➕ Add user</button>`:''}
+          ${own?`<button class="lims-btn primary" onclick="limsGo('person-form',{})">➕ Add user</button>`:''}
         </div>
         <table class="lims-table compact">
           <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Signature</th><th>Active</th><th></th></tr></thead>
@@ -2966,12 +3538,18 @@
         </table>
       </div>
 
+      ${own && limsHasAccount() ? `<div class="lims-card">
+        <div class="lims-section-title">Certificates</div>
+        <div class="lims-field lims-field-wide"><label>Laboratory address (printed on every certificate)</label><input id="limsLabAddr" class="lims-search" maxlength="300" placeholder="Street, town, postal code" value="${esc(labAddr)}"></div>
+        <button class="lims-btn" style="margin-top:8px;" onclick="limsSaveLabAddress()">Save</button>
+      </div>` : ''}
+
       <div class="lims-card">
         <div class="lims-section-title">Audit trail (last 80 events)</div>
-        <p style="color:var(--muted);font-size:12px;margin:0 0 8px;">${trail.cloud?'Everyone in your company, from the server.':'This phone’s own entries only: the server’s list isn’t available now.'}</p>
+        <p style="color:var(--muted);font-size:12px;margin:0 0 8px;">${trail.cloud?'Everyone in your company, from the server. The time and the person are the server’s. “Note” rows are the app’s own notes beside them.':'This phone’s own entries only: the server’s list isn’t available now.'}</p>
         <table class="lims-table compact">
-          <thead><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Entity</th><th>Entity ID</th><th>Change</th></tr></thead>
-          <tbody>${audit.map(a=>`<tr><td>${fmtDT(a.ts)}${a.unsent?' '+chip('not sent yet','warn'):''}</td><td>${esc(a.user)}</td><td>${esc(a.action)}</td><td>${esc(a.entity)}</td><td>${esc(a.entityId)}</td><td>${esc(auditDetail(a))}</td></tr>`).join('') || '<tr><td colspan="6">No events</td></tr>'}</tbody>
+          <thead><tr><th>Time</th><th>Who</th><th>What</th><th>Record</th><th>Change</th></tr></thead>
+          <tbody>${audit.map(a=>`<tr${a.note?' style="color:var(--muted);"':''}><td>${fmtDT(a.ts)}${a.unsent?' '+chip('not sent yet','warn'):''}</td><td>${esc(a.user)}</td><td>${esc(a.action)}${a.note?' <span style="font-size:11px;">(note)</span>':''}</td><td>${esc(a.entity)} <span style="font-size:11px;color:var(--muted);">${esc(a.entityId)}</span></td><td>${esc(auditDetail(a))}</td></tr>`).join('') || '<tr><td colspan="5">No events</td></tr>'}</tbody>
         </table>
       </div>
 
@@ -2982,6 +3560,30 @@
       </div>`:''}
     `;
   }
+
+  // The history of a record and its parts, as the server recorded it (B3), newest first: into the element elId
+  const histCache = new Map();
+  window.limsLoadHistory = async function(ids, elId) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const key = ids.map(String).join(','), hit = histCache.get(key);
+    if (hit && Date.now() - hit.at < 20000) { el.innerHTML = hit.html; return; }
+    const sb = window.HG_SUPA, org = window.HG_PROFILE && window.HG_PROFILE.organisation_id;
+    if (!sb || !org) { el.textContent = limsHasAccount() ? 'History needs the account to be loaded.' : 'History is kept by the server: this phone has no account.'; return; }
+    if (navigator.onLine === false || window.__hgOfflineSession) { el.textContent = 'History needs a connection.'; return; }
+    let res = null;
+    try { res = await Promise.race([sb.from('audit_log').select('id, user_id, entity_table, entity_id, action, payload, created_at').eq('organisation_id', org).in('entity_id', ids.map(String).slice(0, 150)).order('created_at', { ascending: false }).limit(150), new Promise(r => setTimeout(() => r(null), 6000))]); } catch (_) {}
+    const box = document.getElementById(elId);
+    if (!box) return;
+    if (!res || res.error || !Array.isArray(res.data)) { box.textContent = 'The history couldn’t be read now.'; return; }
+    const rows = res.data.map(auditFromServer).filter(a => a.server || /^(REOPEN|REJECT|RELEASE)$/.test(a.action));
+    if (!rows.length) { box.textContent = 'Nothing recorded on the server yet.'; return; }
+    box.innerHTML = '<table class="lims-table compact"><thead><tr><th>Time</th><th>Who</th><th>What</th><th>Change</th></tr></thead><tbody>'
+      + rows.map(a => '<tr' + (a.note ? ' style="color:var(--muted);"' : '') + '><td>' + fmtDT(a.ts) + '</td><td>' + esc(a.user) + '</td><td>' + esc(a.action.toLowerCase()) + ' ' + esc(a.entity) + '</td><td>' + esc(auditDetail(a)) + '</td></tr>').join('')
+      + '</tbody></table>';
+    histCache.set(key, { at: Date.now(), html: box.innerHTML });
+    if (histCache.size > 30) histCache.delete(histCache.keys().next().value);
+  };
 
   // Signed in to an account (or an offline start of one): who signs is that account. Without one (local mode) there is one user.
   function limsHasAccount() {
@@ -3058,6 +3660,7 @@
           <div class="lims-field"><label>Method version</label><input id="tf_methodVer" class="lims-search" value="${esc(t.methodVer)}" placeholder="e.g. 2017"></div>
           <div class="lims-field"><label>LOD</label><input id="tf_lod" class="lims-search" value="${esc(t.lod)}" placeholder="Limit of detection"></div>
           <div class="lims-field"><label>LOQ</label><input id="tf_loq" class="lims-search" value="${esc(t.loq)}" placeholder="Limit of quantitation"></div>
+          <div class="lims-field"><label>Uncertainty ± U (k = 2)</label><input id="tf_mu" class="lims-search" value="${esc(t.mu==null?'':t.mu)}" placeholder="e.g. 0.1, or 5 %: printed with each result"></div>
           <div class="lims-field"><label>Working range</label><input id="tf_range" class="lims-search" value="${esc(t.range)}" placeholder="e.g. 0.1 – 10 mg/L"></div>
           <div class="lims-field"><label>Spec min (SANS 241)</label><input id="tf_specMin" type="number" step="any" class="lims-search" value="${esc(t.specMin!=null?t.specMin:'')}" placeholder="optional"></div>
           <div class="lims-field"><label>Spec max (SANS 241)</label><input id="tf_specMax" type="number" step="any" class="lims-search" value="${esc(t.specMax!=null?t.specMax:'')}" placeholder="optional"></div>
@@ -3104,8 +3707,10 @@
       specMax: specMax === '' ? null : parseFloat(specMax),
       sans241: document.getElementById('tf_sans241').value || null,
       tat: parseInt(document.getElementById('tf_tat').value, 10) || 0,
-      accredited: document.getElementById('tf_accredited').value === 'true'
+      accredited: document.getElementById('tf_accredited').value === 'true',
+      mu: (document.getElementById('tf_mu').value || '').trim().slice(0, 40)
     };
+    if (existingId) { const old = await DB.get('tests', existingId); if (old) Object.keys(old).forEach(k => { if (!(k in t)) t[k] = old[k]; }); }   // (what the form doesn't show stays)
     await DB.put('tests', t);
     await DB.audit(existingId?'UPDATE':'CREATE', 'test', t.id, null, t);
     toast(existingId ? 'Test updated' : 'Test added', 'ok');
@@ -3219,17 +3824,21 @@
   async function renderDocumentForm(root) {
     const id = S.params.id || null;
     const isNew = !id;
-    const d = id ? (await DB.get('documents', id)) : {
-      id:'', code:'', title:'', type:'SOP', ver:'1.0', effective: localDay(), review:'',
-      owner: (S.currentUser ? S.currentUser.id : ''), status:'draft', content:''
-    };
-    if (id && !d) { root.innerHTML = `<div class="lims-empty">Document not found</div>`; return; }
+    const rec = id ? (await DB.get('documents', id)) : null;
+    if (id && !rec) { root.innerHTML = `<div class="lims-empty">Document not found</div>`; return; }
+    if (rec && rec.status === 'retired') { root.innerHTML = `<div class="lims-empty">This document is retired: it can't be changed.</div>`; return; }
+    // An approved document is changed as a revision: the approved one stays in use until the revision is approved (G2)
+    const revising = !!rec && rec.status === 'approved';
+    const nextVer = (v) => { const m = /^(\d+)(?:\.(\d+))?$/.exec(String(v || '').trim()); return m ? (Number(m[1]) + 1) + '.0' : ''; };
+    const d = isNew ? { id:'', code:'', title:'', type:'SOP', ver:'1.0', effective:'', review:'', owner: (S.currentUser ? S.currentUser.id : ''), content:'' }
+      : revising ? Object.assign({}, rec, rec.draft || { ver: nextVer(rec.ver), effective: '' }) : rec;
     const users = await DB.all('users');
     const types = ['SOP','QM','Form','Policy','Work Instruction','Method','Quality Manual','Other'];
-    const statuses = ['draft','approved','retired'];
     root.innerHTML = `
-      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Documents',view:'documents'},{label:isNew?'Add document':'Edit '+(d.code||d.title),view:'document-form'}])}
-      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add controlled document':'Edit '+esc(d.code||d.title)}</h2></div>
+      ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Documents',view:'documents'},{label:isNew?'Add document':(revising?'Revise ':'Edit ')+(d.code||d.title),view:'document-form'}])}
+      <div class="lims-toolbar"><h2 class="lims-title">${isNew?'Add controlled document':(revising?'Revise ':'Edit ')+esc(d.code||d.title)}</h2></div>
+      ${revising ? `<div class="lims-card" style="border-left:4px solid var(--warn-ink,#9A6400);font-size:13px;">Version ${esc(rec.ver||'—')} is approved and stays in use. This is the next version: it is a draft until an owner approves it.</div>` : ''}
+      ${isNew || (rec && rec.status === 'draft') ? `<div class="lims-card" style="font-size:13px;color:var(--muted);">A new document is a draft. An owner approves it on its page; it prints marked DRAFT until then.</div>` : ''}
       <div class="lims-card">
         <div class="lims-section-title">Document details</div>
         <div class="lims-fieldgrid">
@@ -3241,7 +3850,6 @@
             </select>
           </div>
           <div class="lims-field"><label>Version</label><input id="df_ver" class="lims-search" value="${esc(d.ver)}" placeholder="e.g. 1.0"></div>
-          <div class="lims-field"><label>Effective date</label><input id="df_effective" type="date" class="lims-search" value="${esc(String(d.effective||'').slice(0,10))}"></div>
           <div class="lims-field"><label>Review by</label><input id="df_review" type="date" class="lims-search" value="${esc(String(d.review||'').slice(0,10))}"></div>
           <div class="lims-field"><label>Owner</label>
             <select id="df_owner" class="lims-search">
@@ -3249,18 +3857,10 @@
               ${users.map(u=>`<option value="${esc(u.id)}" ${d.owner===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}
             </select>
           </div>
-          <div class="lims-field"><label>Status</label>
-            <select id="df_status" class="lims-search">
-              ${statuses.map(s=>`<option value="${esc(s)}" ${d.status===s?'selected':''}>${s}</option>`).join('')}
-            </select>
-          </div>
         </div>
       </div>
       <div class="lims-card">
         <div class="lims-section-title">Document content</div>
-        <p style="color:#6b7684;font-size:13px;margin:0 0 8px;">
-          Type or paste the SOP body here. Save it once, then anyone with access can view it on screen and print or download a branded PDF — no more chasing Word files around.
-        </p>
         <p style="color:#6b7684;font-size:12px;margin:0 0 6px;">
           <strong>Light formatting:</strong>
           <code>## Heading</code> · <code>### Sub-heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>- bullet</code> · <code>1. numbered</code> · blank line = new paragraph
@@ -3271,8 +3871,7 @@
       </div>
       <div class="lims-card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="lims-btn primary" onclick="limsSaveDocument(${isNew?'null':"'"+escJs(id)+"'"})">💾 Save document</button>
-          ${isNew?'':`<button class="lims-btn ghost" onclick="limsDocumentPdf('${escJs(id)}')">🖨️ Print PDF</button>`}
+          <button class="lims-btn primary" onclick="limsSaveDocument(${isNew?'null':"'"+escJs(id)+"'"})">💾 ${revising ? 'Save the revision' : 'Save document'}</button>
           <button class="lims-btn ghost" onclick="limsBack()">Cancel</button>
         </div>
       </div>
@@ -3283,27 +3882,78 @@
     if (saveStopped(existingId, 'a document')) return;
     const title = document.getElementById('df_title').value.trim();
     if (!title) { toast('Title is required', 'warn'); return; }
-    const doc = {
-      id: existingId || uid('doc'),
+    const fields = {
       code: document.getElementById('df_code').value.trim(),
       title,
       type: document.getElementById('df_type').value,
       ver:  document.getElementById('df_ver').value.trim(),
-      effective: document.getElementById('df_effective').value,
       review: document.getElementById('df_review').value,
       owner: document.getElementById('df_owner').value || null,
-      status: document.getElementById('df_status').value,
       content: (document.getElementById('df_content').value || '').trim()
     };
+    const old = existingId ? await DB.get('documents', existingId) : null;
+    if (existingId && !old) { toast('Document not found', 'warn'); return; }
+    if (old && old.status === 'retired') { toast('This document is retired: it can’t be changed', 'warn'); return; }
+    let doc;
+    if (!old) doc = Object.assign({ id: uid('doc'), status: 'draft', effective: '' }, fields);
+    else if (old.status === 'approved') {
+      if (fields.ver && fields.ver === old.ver) { toast('Give the revision a new version number (this one is ' + old.ver + ')', 'warn'); return; }
+      doc = Object.assign({}, old, { draft: Object.assign({}, fields, { by: S.currentUser.id, byName: S.currentUser.name, at: nowISO() }) });
+    } else doc = Object.assign({}, old, fields);
     await DB.put('documents', doc);
-    await DB.audit(existingId?'UPDATE':'CREATE', 'document', doc.id, null, doc);
-    toast(existingId ? 'Document updated' : 'Document added', 'ok');
-    limsGo('documents');
+    await DB.audit(existingId?'UPDATE':'CREATE', 'document', doc.id, old ? { ver: old.ver, status: old.status } : null, old && old.status === 'approved' ? { revision: fields.ver } : { ver: doc.ver, status: doc.status });
+    toast(!old ? 'Document added as a draft' : old.status === 'approved' ? 'Revision ' + (fields.ver || '') + ' saved: an owner approves it' : 'Document saved', 'ok');
+    limsGo('document', { id: doc.id });
+  };
+  // An owner approves: a draft document, or the revision of an approved one (the version it replaces is kept)
+  window.limsDocApprove = async function(id) {
+    if (limsOwnerOnly('approve a document')) return;
+    const d = await DB.get('documents', id);
+    if (!d || d.status === 'retired' || (d.status === 'approved' && !d.draft)) { render(); return; }
+    const ver = d.draft ? d.draft.ver : d.ver;
+    if (!confirm('Approve ' + (d.code || d.title) + (ver ? ' version ' + ver : '') + '? It becomes the version in use from today, approved by you.')) return;
+    const at = nowISO(), before = { ver: d.ver, status: d.status };
+    if (d.draft) {
+      const kept = { ver: d.ver, title: d.title, content: d.content, effective: d.effective, approvedAt: d.approvedAt || null, approvedByName: d.approvedByName || '', supersededAt: at };
+      d.versions = (Array.isArray(d.versions) ? d.versions : []).concat([kept]).slice(-10);
+      const r = d.draft; ['code','title','type','ver','review','owner','content'].forEach(k => { if (k in r) d[k] = r[k]; });
+      d.draft = null;
+    }
+    d.status = 'approved'; d.approvedBy = S.currentUser.id; d.approvedByName = S.currentUser.name; d.approvedAt = at; d.effective = localDay();
+    d.changeReason = 'Approved version ' + (d.ver || '');
+    await DB.put('documents', d);
+    await DB.audit('APPROVE', 'document', id, before, { ver: d.ver, status: 'approved' });
+    toast('Approved: version ' + (d.ver || '') + ' is in use');
+    render();
+  };
+  window.limsDocDropRevision = async function(id) {
+    if (limsOwnerOnly('change a document')) return;
+    const d = await DB.get('documents', id);
+    if (!d || !d.draft || !confirm('Throw away the draft revision ' + (d.draft.ver || '') + '? The approved version stays.')) return;
+    d.draft = null; d.changeReason = 'Draft revision withdrawn';
+    await DB.put('documents', d);
+    await DB.audit('UPDATE', 'document', id, null, { revision: 'withdrawn' });
+    render();
+  };
+  window.limsDocRetire = async function(id) {
+    if (limsOwnerOnly('retire a document')) return;
+    const d = await DB.get('documents', id);
+    if (!d || d.status === 'retired') { render(); return; }
+    const reason = limsAskReason('Retire ' + (d.code || d.title) + '? It stays on record, marked RETIRED, and is no longer in use. Reason:');
+    if (!reason) return;
+    const before = { status: d.status };
+    d.status = 'retired'; d.retiredAt = nowISO(); d.retiredBy = S.currentUser.id; d.retiredByName = S.currentUser.name; d.retireReason = reason; d.changeReason = reason; d.draft = null;
+    await DB.put('documents', d);
+    await DB.audit('RETIRE', 'document', id, before, { status: 'retired', reason });
+    toast('Document retired');
+    render();
   };
 
   window.limsDeleteDocument = async function(id) {
     if (limsOwnerOnly('delete a document')) return;
-    if (!confirm('Delete this controlled document?')) return;
+    const d = await DB.get('documents', id);
+    if (d && d.status !== 'draft') { toast('An approved document is retired, not deleted: open it and choose Retire', 'warn', 6000); return; }
+    if (!confirm('Delete this draft document?')) return;
     await DB.del('documents', id);
     await DB.audit('DELETE', 'document', id, null, null);
     toast('Document deleted', 'ok');
@@ -3319,36 +3969,49 @@
     const rendered = renderDocMarkdownLight(d.content || '');
     const rd = d.review ? daysBetween(new Date(), d.review) : null;
     const revChip = rd == null ? chip('No date','warn') : (rd < 0 ? chip('Overdue','fail') : (rd < 90 ? chip('Due '+rd+'d','warn') : chip('OK','ok')));
+    const owner = limsCanSignOff(), id = escJs(d.id);
     root.innerHTML = `
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Documents',view:'documents'},{label:d.code||d.title,view:'document',params:{id:d.id}}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">${esc(d.code?d.code+' · ':'')}${esc(d.title)}</h2>
-        ${chip(d.status, d.status==='approved'?'ok':'warn')}
+        ${chip(statusWord(d.status), d.status==='approved'?'ok':d.status==='retired'?'neutral':'warn')}
         <div style="flex:1"></div>
-        ${d.content?`<button class="lims-btn primary" onclick="limsDocumentPdf('${escJs(d.id)}')">🖨️ Print PDF</button>`:''}
-        ${limsCanSignOff()?`<button class="lims-btn ghost" onclick="limsGo('document-form',{id:'${escJs(d.id)}'})">✏️ Edit</button>`:''}
+        ${d.content?`<button class="lims-btn primary" onclick="limsDocumentPdf('${id}')">🖨️ Print PDF</button>`:''}
+        ${owner && d.status==='draft'?`<button class="lims-btn" onclick="limsDocApprove('${id}')">✔ Approve</button>`:''}
+        ${owner && d.status!=='retired'?`<button class="lims-btn ghost" onclick="limsGo('document-form',{id:'${id}'})">✏️ ${d.status==='approved'?(d.draft?'Edit the revision':'Revise'):'Edit'}</button>`:''}
+        ${owner && d.status==='approved'?`<button class="lims-btn ghost" onclick="limsDocRetire('${id}')">Retire</button>`:''}
       </div>
+      ${d.draft ? `<div class="lims-card" style="border-left:4px solid var(--warn-ink,#9A6400);">
+        <strong>Revision ${esc(d.draft.ver||'')} drafted</strong> <span style="color:var(--muted);font-size:12px;">by ${esc(d.draft.byName||userMap[d.draft.by]||'')}, ${fmtDT(d.draft.at)}</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="lims-btn" onclick="limsDocumentPdf('${id}','draft')">🖨️ Print the draft</button>${owner?`<button class="lims-btn primary" onclick="limsDocApprove('${id}')">✔ Approve the revision</button><button class="lims-btn ghost" onclick="limsDocDropRevision('${id}')">Throw it away</button>`:''}</div>
+      </div>` : ''}
+      ${d.status==='retired' ? `<div class="lims-card" style="border-left:4px solid #888;">Retired ${fmtDate(d.retiredAt)}${d.retiredByName?' by '+esc(d.retiredByName):''}${d.retireReason?': '+esc(d.retireReason):''}</div>` : ''}
       <div class="lims-card">
         <div class="lims-fieldgrid">
           <div class="lims-field"><label>Type</label><div>${esc(d.type)}</div></div>
           <div class="lims-field"><label>Version</label><div>${esc(d.ver)}</div></div>
-          <div class="lims-field"><label>Effective</label><div>${fmtDate(d.effective)}</div></div>
+          <div class="lims-field"><label>Effective</label><div>${d.status==='draft'?'Not approved yet':fmtDate(d.effective)}</div></div>
+          <div class="lims-field"><label>Approved</label><div>${d.approvedAt?fmtDate(d.approvedAt)+(d.approvedByName?' by '+esc(d.approvedByName):''):'—'}</div></div>
           <div class="lims-field"><label>Review by</label><div>${fmtDate(d.review)} ${revChip}</div></div>
           <div class="lims-field"><label>Owner</label><div>${esc(userMap[d.owner]||'—')}</div></div>
-          <div class="lims-field"><label>Status</label><div>${esc(d.status)}</div></div>
         </div>
       </div>
       <div class="lims-card">
         <div class="lims-section-title">Document body</div>
         ${d.content
           ? `<div class="hg-doc-body" style="line-height:1.6;font-size:14.5px;">${rendered}</div>`
-          : '<div class="lims-empty">No content has been written yet — click ✏️ Edit to add the SOP text.</div>'}
+          : '<div class="lims-empty">No content has been written yet.</div>'}
       </div>
+      ${(d.versions||[]).length ? `<div class="lims-card"><div class="lims-section-title">Earlier versions</div>
+        <table class="lims-table compact"><thead><tr><th>Version</th><th>Approved</th><th>Replaced</th><th></th></tr></thead>
+        <tbody>${d.versions.map((v,i)=>`<tr><td>${esc(v.ver||'—')}</td><td>${v.approvedAt?fmtDate(v.approvedAt)+(v.approvedByName?' · '+esc(v.approvedByName):''):'—'}</td><td>${fmtDate(v.supersededAt)}</td><td>${v.content?`<button class="lims-btn ghost" onclick="limsDocumentPdf('${id}',${i})">🖨️</button>`:''}</td></tr>`).reverse().join('')}</tbody></table></div>` : ''}
     `;
   }
 
   // Markdown-light renderer — same flavour as the Academy module.
-  // Supports: ## h3, ### h4, **bold**, *italic*, `code`, - / 1. lists, paragraphs.
+  // Supports: ## h3, ### h4, **bold**, *italic*, `code`, - / 1. lists, paragraphs. A numbered step keeps the number it was given (a
+  // note between steps no longer starts the list again at 1), and an asterisk between figures ("2*3") stays.
+  const MD_BOLD = /\*\*(\S(?:.*?\S)?)\*\*/g, MD_ITALIC = /(^|[^\w*])\*(\S(?:[^*]*?\S)?)\*(?![\w*])/g, MD_CODE = /`([^`]+)`/g;
   function renderDocMarkdownLight(src) {
     if (!src) return '';
     const lines = src.split(/\r?\n/);
@@ -3359,9 +4022,9 @@
       if (inOl) { out.push('</ol>'); inOl = false; }
     };
     const inline = (s) => esc(s)
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g,     '<em>$1</em>')
-      .replace(/`([^`]+)`/g,     '<code>$1</code>');
+      .replace(MD_BOLD, '<strong>$1</strong>')
+      .replace(MD_ITALIC, '$1<em>$2</em>')
+      .replace(MD_CODE, '<code>$1</code>');
     let paraBuf = [];
     const flushPara = () => {
       if (paraBuf.length) {
@@ -3376,7 +4039,8 @@
       if (/^## /.test(line))   { flushPara(); closeLists(); out.push('<h3 style="color:#1a3d9e;margin:18px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px;">' + inline(line.slice(3)) + '</h3>'); continue; }
       if (/^# /.test(line))    { flushPara(); closeLists(); out.push('<h2 style="margin:22px 0 10px;">' + inline(line.slice(2)) + '</h2>'); continue; }
       if (/^[-*] /.test(line)) { flushPara(); if (inOl) { out.push('</ol>'); inOl=false; } if (!inUl) { out.push('<ul style="margin:8px 0 8px 24px;">'); inUl = true; } out.push('<li>' + inline(line.slice(2)) + '</li>'); continue; }
-      if (/^\d+\.\s/.test(line)){flushPara(); if (inUl) { out.push('</ul>'); inUl=false; } if (!inOl) { out.push('<ol style="margin:8px 0 8px 24px;">'); inOl = true; } out.push('<li>' + inline(line.replace(/^\d+\.\s/, '')) + '</li>'); continue; }
+      const num = /^(\d+)\.\s/.exec(line);
+      if (num) { flushPara(); if (inUl) { out.push('</ul>'); inUl=false; } if (!inOl) { out.push('<ol start="' + Number(num[1]) + '" style="margin:8px 0 8px 24px;">'); inOl = true; } out.push('<li value="' + Number(num[1]) + '">' + inline(line.slice(num[0].length)) + '</li>'); continue; }
       // accumulate paragraph
       closeLists();
       paraBuf.push(line);
@@ -3386,18 +4050,23 @@
   }
 
   // ── DOCUMENT PDF GENERATOR ──────────────────────────────
-  // Branded PDF with header, footer, page numbers. Markdown-light body.
-  window.limsDocumentPdf = async function(id) {
-    const d = await DB.get('documents', id);
-    if (!d) return;
+  // Branded PDF with header, footer, "Page n of N". Markdown-light body. which: 'draft' (the revision being drafted), a number (an
+  // earlier version), else the document as it is. Anything not in use says so on every page: DRAFT, RETIRED or SUPERSEDED.
+  window.limsDocumentPdf = async function(id, which) {
+    const rec = await DB.get('documents', id);
+    if (!rec) return;
     if (!window.jspdf || !window.jspdf.jsPDF) {
       toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.', 'warn');
       return;
     }
+    let d = rec, mark = rec.status === 'draft' ? 'DRAFT' : rec.status === 'retired' ? 'RETIRED' : '';
+    if (which === 'draft' && rec.draft) { d = Object.assign({}, rec, rec.draft, { status: 'draft', approvedAt: null, approvedByName: '' }); mark = 'DRAFT'; }
+    else if (typeof which === 'number' && rec.versions && rec.versions[which]) { d = Object.assign({}, rec, rec.versions[which]); mark = 'SUPERSEDED'; }
     const users = await DB.all('users');
     const userMap = Object.fromEntries(users.map(u=>[u.id,u.name]));
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
+    const P = pdfSafe;
 
     const PAGE_W = pdf.internal.pageSize.getWidth();
     const PAGE_H = pdf.internal.pageSize.getHeight();
@@ -3409,38 +4078,27 @@
 
     let pageNum = 1;
     const drawHeader = () => {
+      if (mark) {   // (under the text: drawn first)
+        pdf.setTextColor(232, 232, 232); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(mark.length > 7 ? 70 : 90);
+        pdf.text(mark, 110, PAGE_H - 230, { angle: 45 });
+      }
       pdf.setFillColor.apply(pdf, NAVY);
       pdf.rect(0, 0, PAGE_W, 80, 'F');
       pdf.setFillColor.apply(pdf, CYAN);
       pdf.rect(0, 80, PAGE_W, 4, 'F');
       pdf.setTextColor(255, 255, 255);
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(20);
+      pdf.setFontSize(18);
       const lab = limsLab();   // the account's own name; Hadron's web address only on Hadron's documents
-      pdf.text((lab.name || 'Laboratory').toUpperCase().slice(0, 40), MARGIN, 38);
+      pdf.text(pdf.splitTextToSize(P((lab.name || 'Laboratory').toUpperCase()), PAGE_W - MARGIN * 2 - 150)[0], MARGIN, 38);
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(10);
-      pdf.text(d.type + ' · ' + (d.code || 'Untitled'), MARGIN, 56);
+      pdf.text(P(d.type + ' · ' + (d.code || 'Untitled')), MARGIN, 56);
       pdf.setFontSize(9);
       if (lab.web) pdf.text(lab.web, MARGIN, 70);
-      // Status pill on the right
-      pdf.setFontSize(9);
-      pdf.text('Version ' + (d.ver||'—') + '   ·   Status: ' + (d.status||'—'), PAGE_W - MARGIN, 70, { align: 'right' });
+      pdf.text(P('Version ' + (d.ver||'—') + '   ·   ' + (mark || statusWord(d.status))), PAGE_W - MARGIN, 70, { align: 'right' });
     };
-    const drawFooter = () => {
-      pdf.setTextColor.apply(pdf, SOFT);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      const printedAt = fmtDT(new Date().toISOString());
-      pdf.text('Controlled when viewed in LIMS. Printed copy is uncontrolled. Printed: ' + printedAt, MARGIN, PAGE_H - 30);
-      pdf.text('Page ' + pageNum, PAGE_W - MARGIN, PAGE_H - 30, { align: 'right' });
-    };
-    const newPage = () => {
-      drawFooter();
-      pdf.addPage();
-      pageNum++;
-      drawHeader();
-    };
+    const newPage = () => { pdf.addPage(); pageNum++; drawHeader(); };
 
     drawHeader();
     let y = 110;
@@ -3449,42 +4107,40 @@
     pdf.setTextColor.apply(pdf, GREY);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(18);
-    const titleLines = pdf.splitTextToSize(d.title || 'Untitled', PAGE_W - MARGIN * 2);
+    const titleLines = pdf.splitTextToSize(P(d.title || 'Untitled'), PAGE_W - MARGIN * 2);
     titleLines.forEach(line => { pdf.text(line, MARGIN, y); y += 22; });
 
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(10);
     pdf.setTextColor.apply(pdf, SOFT);
     const meta = [];
-    if (d.effective) meta.push('Effective: ' + fmtDate(d.effective));
-    if (d.review)    meta.push('Review by: ' + fmtDate(d.review));
+    if (mark === 'DRAFT') meta.push('Draft: not approved');
+    else if (d.approvedAt) meta.push('Approved ' + fmtDate(d.approvedAt) + (d.approvedByName ? ' by ' + d.approvedByName : ''));
+    if (mark !== 'DRAFT' && d.effective) meta.push('Effective: ' + fmtDate(d.effective));
+    if (mark === 'SUPERSEDED' && d.supersededAt) meta.push('Replaced ' + fmtDate(d.supersededAt));
+    if (mark === 'RETIRED' && rec.retiredAt) meta.push('Retired ' + fmtDate(rec.retiredAt));
+    if (d.review && !mark) meta.push('Review by: ' + fmtDate(d.review));
     if (d.owner && userMap[d.owner]) meta.push('Owner: ' + userMap[d.owner]);
-    if (meta.length) { pdf.text(meta.join('   ·   '), MARGIN, y); y += 18; }
+    if (meta.length) { pdf.splitTextToSize(P(meta.join('   ·   ')), PAGE_W - MARGIN * 2).forEach(l => { pdf.text(l, MARGIN, y); y += 14; }); y += 4; }
     y += 8;
 
     // Body — render markdown-light into the PDF flow
     const writeLine = (text, opts) => {
       opts = opts || {};
-      pdf.setFont('helvetica', opts.bold ? 'bold' : 'normal');
-      pdf.setFontSize(opts.size || 11);
-      pdf.setTextColor.apply(pdf, opts.color || GREY);
-      const wrapped = pdf.splitTextToSize(text, PAGE_W - MARGIN * 2 - (opts.indent||0));
+      const style = () => { pdf.setFont('helvetica', opts.bold ? 'bold' : 'normal'); pdf.setFontSize(opts.size || 11); pdf.setTextColor.apply(pdf, opts.color || GREY); };
+      style();
+      const wrapped = pdf.splitTextToSize(P(text), PAGE_W - MARGIN * 2 - (opts.indent||0));
       const lineHeight = (opts.size || 11) * 1.32;
       for (const line of wrapped) {
-        if (y > PAGE_H - 50) newPage(), y = 110;
+        if (y > PAGE_H - 60) { newPage(); y = 110; style(); }   // (the header leaves white text: the line's own style again)
         pdf.text(line, MARGIN + (opts.indent||0), y);
         y += lineHeight;
       }
     };
 
-    const stripMd = (s) => s
-      .replace(/\*\*(.+?)\*\*/g, '$1')
-      .replace(/\*(.+?)\*/g, '$1')
-      .replace(/`([^`]+)`/g, '$1');
+    const stripMd = (s) => s.replace(MD_BOLD, '$1').replace(MD_ITALIC, '$1$2').replace(MD_CODE, '$1');
 
     const lines = (d.content || '').split(/\r?\n/);
-    let inList = false;
-    let listIdx = 0;
     let paraBuf = [];
     const flushPara = () => {
       if (paraBuf.length) {
@@ -3495,18 +4151,27 @@
     };
     for (const raw of lines) {
       const line = raw.trim();
-      if (!line) { flushPara(); inList = false; listIdx = 0; y += 4; continue; }
+      if (!line) { flushPara(); y += 4; continue; }
       if (/^### /.test(line)) { flushPara(); y += 6; writeLine(stripMd(line.slice(4)), { bold: true, size: 12, color: NAVY }); y += 2; continue; }
       if (/^## /.test(line))  { flushPara(); y += 10; writeLine(stripMd(line.slice(3)), { bold: true, size: 14, color: NAVY }); y += 4; continue; }
       if (/^# /.test(line))   { flushPara(); y += 12; writeLine(stripMd(line.slice(2)), { bold: true, size: 16, color: GREY }); y += 6; continue; }
-      if (/^[-*] /.test(line)){ flushPara(); writeLine('•  ' + stripMd(line.slice(2)), { size: 11, indent: 14 }); inList = true; continue; }
-      if (/^\d+\.\s/.test(line)){ flushPara(); listIdx++; writeLine(listIdx + '.  ' + stripMd(line.replace(/^\d+\.\s/,'')), { size: 11, indent: 14 }); inList = true; continue; }
+      if (/^[-*] /.test(line)){ flushPara(); writeLine('•  ' + stripMd(line.slice(2)), { size: 11, indent: 14 }); continue; }
+      const num = /^(\d+)\.\s/.exec(line);
+      if (num){ flushPara(); writeLine(num[1] + '.  ' + stripMd(line.slice(num[0].length)), { size: 11, indent: 14 }); continue; }
       paraBuf.push(line);
     }
     flushPara();
 
-    drawFooter();
-    const filename = ((d.code || d.title || 'document').replace(/[^A-Za-z0-9_-]+/g,'_')) + '_v' + (d.ver||'1') + '.pdf';
+    const printedAt = fmtDT(new Date().toISOString());
+    for (let p = 1; p <= pageNum; p++) {
+      pdf.setPage(p);
+      pdf.setTextColor.apply(pdf, SOFT);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      pdf.text(P((mark ? mark + ': not the version in use. ' : 'Controlled when viewed in LIMS. A printed copy is uncontrolled. ') + 'Printed ' + printedAt), MARGIN, PAGE_H - 30);
+      pdf.text('Page ' + p + ' of ' + pageNum, PAGE_W - MARGIN, PAGE_H - 30, { align: 'right' });
+    }
+    const filename = ((d.code || d.title || 'document').replace(/[^A-Za-z0-9_-]+/g,'_')) + '_v' + (d.ver||'1') + (mark ? '_' + mark : '') + '.pdf';
     pdf.save(filename);
   };
 
@@ -3606,7 +4271,7 @@
       ${breadcrumb([{label:'LIMS',view:'hub'},{label:'Test Profiles',view:'profiles'}])}
       <div class="lims-toolbar">
         <h2 class="lims-title">Test Profiles <span class="lims-count">${profiles.length}</span></h2>
-        ${limsCanAddResult()?`<button class="lims-btn primary" onclick="limsGo('profile-form',{})">➕ Add profile</button>`:''}
+        ${limsCanSignOff()?`<button class="lims-btn primary" onclick="limsGo('profile-form',{})">➕ Add profile</button>`:''}
       </div>
       <table class="lims-table">
         <thead><tr><th>Name</th><th>Description</th><th>Tests</th><th></th></tr></thead>
@@ -3619,7 +4284,7 @@
               ${limsCanSignOff()?`<button class="lims-btn ghost" onclick="event.stopPropagation();limsGo('profile-form',{id:'${escJs(p.id)}'})">✏️</button>
               <button class="lims-btn ghost" onclick="event.stopPropagation();limsDeleteTestProfile('${escJs(p.id)}')">🗑️</button>`:''}
             </td>
-          </tr>`).join('') : '<tr><td colspan="4" class="lims-empty">No profiles yet — click ➕ Add profile to bundle some tests together.</td></tr>'}</tbody>
+          </tr>`).join('') : '<tr><td colspan="4" class="lims-empty">No profiles yet' + (limsCanSignOff() ? ' — click ➕ Add profile to bundle some tests together.' : '. An owner adds them.') + '</td></tr>'}</tbody>
       </table>
     `;
   }
@@ -3746,9 +4411,11 @@
   // Opt-in: load the standard SANS 241 test catalogue (button in the Tests view).
   window.limsLoadCatalogue = async function() {
     if (limsOwnerOnly('load the standard tests')) return;
-    await SEED.loadCatalogue();
-    toast('Loaded the standard SANS 241 test catalogue', 'ok');
+    const added = await SEED.loadCatalogue();
+    toast(added ? 'Added ' + added + ' standard SANS 241 tests and profiles. The ones you had are as they were.' : 'You have all the standard tests already: they are as you left them.', 'ok', 6000);
     render();
   };
+  // This session has the server's copy now: the standard tests' update can run (an owner's phone, once)
+  document.addEventListener('hg:lims:synced', function () { if (S.db) SEED.run().catch(() => {}); });
 
 })();
