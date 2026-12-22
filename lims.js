@@ -854,6 +854,7 @@
     { key:'qc',         label:'Quality Control',icon:'📈',g:'linear-gradient(135deg, #ec407a 0%, #ad1457 100%)', sub:'Control charts & PT' },
     { key:'personnel',  label:'Personnel',    icon:'👥', g:'linear-gradient(135deg, #42a5f5 0%, #1565c0 100%)', sub:'Competency matrix' },
     { key:'documents',  label:'Documents',    icon:'📚', g:'linear-gradient(135deg, #78909c 0%, #37474f 100%)', sub:'SOPs & QMS' },
+    { key:'ncs',        label:'Nonconformances',icon:'⚠️',g:'linear-gradient(135deg, #f4511e 0%, #bf360c 100%)', sub:'Problems & corrective action' },
     { key:'reports',    label:'Reports & COA',icon:'📄', g:'linear-gradient(135deg, #ffa726 0%, #ef6c00 100%)', sub:'Generate & release' },
     // Clients (customer controls) moved to the Home-screen "Customers" app; ERP masters customers.
     { key:'admin',      label:'Admin',        icon:'🛠️', g:'linear-gradient(135deg, #ef5350 0%, #c62828 100%)', sub:'Users, audit, settings' }
@@ -940,10 +941,14 @@
         case 'instruments':     return await renderInstruments(root);
         case 'instrument':      return await renderInstrumentDetail(root);
         case 'instrument-form': return await renderInstrumentForm(root);
+        case 'calibration-form': return await renderCalibrationForm(root);
         case 'inventory':       return await renderInventory(root);
         case 'inventory-form':  return await renderInventoryForm(root);
         case 'qc':              return await renderQC(root);
         case 'qc-chart':        return await renderQCChart(root);
+        case 'ncs':             return await renderNcs(root);
+        case 'nc':              return await renderNcDetail(root);
+        case 'nc-form':         return await renderNcForm(root);
         case 'personnel':       return await renderPersonnel(root);
         case 'person':          return await renderPersonDetail(root);
         case 'documents':       return await renderDocuments(root);
@@ -955,6 +960,7 @@
         case 'client-form':     return await renderClientForm(root);
         case 'person-form':     return await renderPersonForm(root);
         case 'admin':       return await renderAdmin(root);
+        case 'setaside':    return await renderSetAside(root);
         default: S.view = 'hub'; return await draw(at, background);
       }
     } catch (err) {
@@ -2573,6 +2579,9 @@
     render();
   };
 
+  // A calibration logged with a form (F1). params: { id: the instrument }. (v194 placeholder, filled in next.)
+  async function renderCalibrationForm(root) { root.innerHTML = '<div class="lims-empty">Log a calibration</div>'; }
+
   /* ---------- INVENTORY ---------- */
   async function renderInventory(root) {
     const list = await DB.all('inventory');
@@ -2727,6 +2736,17 @@
       </div>
     `;
   }
+
+  /* ---------- NONCONFORMANCES (E9) ---------- */
+  // The register of nonconformances and their corrective action (the ncs store, lims_ncs). (v194 placeholders, filled in next.)
+  async function renderNcs(root) { root.innerHTML = '<div class="lims-empty">Nonconformances</div>'; }
+  async function renderNcDetail(root) { root.innerHTML = '<div class="lims-empty">Nonconformance</div>'; }
+  async function renderNcForm(root) { root.innerHTML = '<div class="lims-empty">New nonconformance</div>'; }
+  // Raise one from where the problem was seen (a failed QC check, a rejected result, a failed calibration): the form, filled in.
+  // prefill: { source: 'qc' | 'rejection' | 'calibration' | 'complaint' | 'other', title, detail, sampleId, resultId, worksheetId,
+  // instrumentId, testId }.
+  function limsNcNew(prefill) { limsGo('nc-form', { prefill: prefill || {} }); }
+  window.limsNcNew = limsNcNew;
 
   /* ---------- PERSONNEL ---------- */
   async function renderPersonnel(root) {
@@ -3538,6 +3558,10 @@
       </div>
     `;
   }
+
+  /* ---------- CHANGES NOT SAVED (H4) ---------- */
+  // The changes the server refused, record by record, with why, to send again or let go. (v194 placeholder, filled in next.)
+  async function renderSetAside(root) { root.innerHTML = '<div class="lims-empty">Changes not saved</div>'; }
 
   /* ---------- ADMIN ---------- */
   async function renderAdmin(root) {

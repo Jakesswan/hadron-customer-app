@@ -9802,11 +9802,33 @@
             // works fully offline in the field. Fall back to the CDN only if the local load fails.
             load('./html5-qrcode.min.js', () => load('https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js', () => showToast('QR lib failed — check internet')));
         }
+        // A scanned code that is one of this app's own links: its route (lims/sample/<id>, asset/site/<id>, ...). Another site's isn't.
+        function hgScanRoute(text) {
+            const s = String(text || '').trim(), at = s.indexOf('#');
+            if (at < 0) return null;
+            if (at > 0) {
+                let u = null;
+                try { u = new URL(s.slice(0, at), location.href); } catch (_) { return null; }
+                if (u.origin !== location.origin && u.hostname !== 'app.hadrongrp.com') return null;
+            }
+            const route = s.slice(at + 1);
+            return hgIsRouteHash('#' + route) ? route : null;
+        }
         function startQrScan() {
             ensureQrLib(() => {
                 qrScanner = new Html5Qrcode('qr_reader');
                 qrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 },
-                    (decoded) => { document.getElementById('qr_result').innerHTML = '<strong>Scanned:</strong> ' + esc(decoded); stopQrScan(); },
+                    (decoded) => {
+                        stopQrScan();
+                        // A sticker this app made (a sample, an instrument, a site): opened here, as tapping its link would
+                        const route = hgScanRoute(decoded);
+                        if (route && typeof window.hgOpenRoute === 'function') {
+                            document.getElementById('qr_result').innerHTML = '<strong>Opening:</strong> ' + esc(decoded);
+                            window.hgOpenRoute(route);
+                            return;
+                        }
+                        document.getElementById('qr_result').innerHTML = '<strong>Scanned:</strong> ' + esc(decoded);
+                    },
                     () => {}
                 ).then(() => { document.getElementById('qr_start').style.display = 'none'; document.getElementById('qr_stop').style.display = ''; })
                  .catch(e => showToast('Camera error: ' + e));
