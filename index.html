@@ -4147,7 +4147,8 @@
                     <input id="cust_search" aria-label="Search customers" placeholder="Search customers…" oninput="renderCustomers()" style="flex:1;min-width:180px;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:15px;">
                     <button class="hg-btn primary owner-only" style="flex:none;white-space:nowrap;" onclick="hgAddCustomer()">＋ Add customer</button>
                 </div>
-                <p style="color:var(--muted);font-size:12px;margin:8px 2px 0;">ERP customers sync in read-only. Use <b>＋ Add customer</b> to add your own, then tap any customer to set up its standard <b>sites</b> and <b>sample points</b> — those points load automatically into a Service Report when you pick the site.</p>
+                <label id="cust_arch_wrap" style="display:none;align-items:center;gap:6px;margin:10px 2px 0;font-size:13px;color:var(--text);cursor:pointer;"><input type="checkbox" id="cust_show_arch" onchange="window.__custShowArchived=this.checked;renderCustomers()"> <span id="cust_arch_label">Show archived</span></label>
+                <p style="color:var(--muted);font-size:12px;margin:8px 2px 0;">ERP customers sync in read-only. Use <b>＋ Add customer</b> to add your own, then tap any customer for its details and its standard <b>sites</b> and <b>sample points</b> — those points load automatically into a Service Report when you pick the site.</p>
                 <div id="customers_list" style="margin-top:14px;"></div>
             </div>
         </div>
@@ -9537,35 +9538,317 @@
                 </div>
             </div>`;
         }
-        async function renderCustomers(force) {
+        // (the drawing under way is kept, so hgCustomersOpen can wait for it)
+        function renderCustomers(force) {
+            const p = custRender(force);
+            window.__custRendering = p;
+            return p;
+        }
+        async function custRender(force) {
             const host = document.getElementById('customers_list'); if (!host) return;
             const customers = await custEnsureCustomers(force);
+            if (force) custReadLinked().then(changed => { if (changed) renderCustomers(); });   // which customers are linked: the server says
             const searchEl = document.getElementById('cust_search');
             const q = (searchEl ? searchEl.value : '').toLowerCase().trim();
             const sites = LS.get('hadron_sites', []);
             const byCust = {}; sites.forEach(s => { const k = s.customerId || '__none__'; (byCust[k] = byCust[k] || []).push(s); });
+            // Archived customers: hidden unless "Show archived" is ticked (the switch shows when there are any)
+            const nArch = customers.filter(c => c.archived === true).length, showArch = !!window.__custShowArchived && nArch > 0;
+            const aw = document.getElementById('cust_arch_wrap'), ab = document.getElementById('cust_show_arch'), al = document.getElementById('cust_arch_label');
+            if (aw) aw.style.display = nArch ? 'flex' : 'none';
+            if (ab) ab.checked = showArch;
+            if (al) al.textContent = 'Show archived (' + nArch + ')';
             if (!customers.length) { host.innerHTML = '<p style="color:var(--muted);">No customers found. Open <b>LIMS</b> once to sync your ERP customers (or check the ERP link), then come back.</p>'; return; }
-            const filtered = customers.filter(c => !q || String(c.name || '').toLowerCase().includes(q));
-            if (!filtered.length) { host.innerHTML = '<p style="color:var(--muted);">No customers match “' + esc(q) + '”.</p>'; return; }
+            const matches = customers.filter(c => !q || String(c.name || '').toLowerCase().includes(q));
+            const filtered = matches.filter(c => showArch || c.archived !== true);
+            if (!filtered.length) {
+                const hidden = matches.length - filtered.length;
+                host.innerHTML = '<p style="color:var(--muted);">' + (q ? 'No customers match “' + esc(q) + '”.' : 'Every customer is archived.') + (hidden ? ' Tick “Show archived” to see ' + (hidden === 1 ? 'the archived one' : 'the ' + hidden + ' archived ones') + '.' : '') + '</p>';
+                return;
+            }
             host.innerHTML = filtered.map(c => {
                 const cs = byCust[c.id] || [];
                 const nPts = cs.reduce((a, s) => a + ((s.samplePoints || []).length), 0);
-                const open = !!window.__custOpen[c.id];
-                return `<div class="hg-card" style="margin-bottom:10px;">
+                const open = !!window.__custOpen[c.id], arch = c.archived === true;
+                return `<div class="hg-card" id="cust-card-${esc(c.id)}" style="margin-bottom:10px;${arch ? 'opacity:0.75;' : ''}">
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer;" onclick="custToggle('${escJs(c.id)}')">
                         <span id="cust-caret-${esc(c.id)}" style="color:var(--muted);">${open ? '▾' : '▸'}</span>
                         <strong style="font-size:15px;color:var(--text);">${esc(c.name)}</strong>
+                        ${arch ? '<span class="hg-chip neutral">Archived</span>' : ''}
+                        ${custIsLinked(c) ? '<span class="hg-chip neutral">Linked</span>' : ''}
                         <span class="hg-chip neutral">${cs.length} site${cs.length === 1 ? '' : 's'}</span>
                         ${nPts ? `<span class="hg-chip neutral">${esc(nPts)} point${nPts === 1 ? '' : 's'}</span>` : ''}
                     </div>
                     <div id="cust-body-${esc(c.id)}" style="display:${open ? 'block' : 'none'};margin-top:10px;">
+                        ${custDetailsHtml(c)}
                         ${cs.length ? cs.map(custSiteHtml).join('') : '<p style="color:var(--muted);font-size:13px;margin:2px 0;">No sites yet for this customer.</p>'}
-                        <button class="hg-btn primary owner-only" style="margin-top:6px;" onclick="newSite('${escJs(c.id)}')">＋ Add site</button>
+                        ${arch ? '' : `<button class="hg-btn primary owner-only" style="margin-top:6px;" onclick="newSite('${escJs(c.id)}')">＋ Add site</button>`}
                     </div>
                 </div>`;
             }).join('');
         }
         window.renderCustomers = renderCustomers;
+
+        // ── A customer's details, and what an owner does with it (v194): edit (a save merges into the record, so nothing the form
+        //    doesn't show is lost), archive / bring back (archived: true in the record), remove (only with no lab sample booked
+        //    for it: the server checks too), and link it to the customer's own account (the code they give; the customer's
+        //    portal then shows the certificates issued for it). ERP customers are changed in the ERP; they can be linked. ──
+        // The LIMS store, opened only when the LIMS hasn't opened it yet
+        async function custDbGet(id) {
+            const D = window.HG_LIMS_DB; if (!D) return null;
+            try { return await D.get('clients', id); } catch (_) { await D.open(); return D.get('clients', id); }
+        }
+        async function custDbAll(store) {
+            const D = window.HG_LIMS_DB; if (!D) return [];
+            try { return await D.all(store); } catch (_) { await D.open(); return D.all(store); }
+        }
+        // Which customers are linked to their own account: the server's portal_org (read only: it changes only through the link
+        // functions, so a save never sends it). null until read; the record's portalOrg (as the sync keeps it) stands in.
+        window.__custLinked = window.__custLinked || null;
+        function custIsLinked(c) { return window.__custLinked ? window.__custLinked.has(String(c.id)) : !!(c && c.portalOrg); }
+        function custLinkedSet(id, on) { if (!window.__custLinked) window.__custLinked = new Set(); if (on) window.__custLinked.add(String(id)); else window.__custLinked.delete(String(id)); }
+        async function custReadLinked() {
+            if (!window.HG_SUPA || typeof window.HG_SUPA.from !== 'function' || navigator.onLine === false || window.__hgOfflineSession) return false;
+            try {
+                const res = await Promise.race([window.HG_SUPA.from('customers').select('id, portal_org').not('portal_org', 'is', null).is('deleted_at', null),
+                    new Promise(r => setTimeout(() => r(null), 12000))]);
+                if (!res || res.error || !Array.isArray(res.data)) return false;
+                const next = new Set(res.data.filter(x => x && x.portal_org).map(x => String(x.id))), was = window.__custLinked;
+                window.__custLinked = next;
+                return !was || was.size !== next.size || Array.from(next).some(id => !was.has(id));
+            } catch (_) { return false; }
+        }
+        const custCloud = () => !!(window.HG_AUTH && window.HG_AUTH.configured && window.HG_SUPA);
+        const custOffline = () => navigator.onLine === false || !!window.__hgOfflineSession;
+        // A server function: { data } or { error } in plain words (the link functions say what is wrong themselves)
+        async function custRpc(fn, args) {
+            if (!window.HG_SUPA || typeof window.HG_SUPA.rpc !== 'function') return { error: 'This needs the cloud: sign in first.' };
+            if (custOffline()) return { error: 'This needs a connection. Try again when you’re online.' };
+            let res;
+            try { res = await Promise.race([window.HG_SUPA.rpc(fn, args), new Promise(r => setTimeout(() => r({ timedOut: true }), 20000))]); }
+            catch (_) { return { error: 'The server couldn’t be reached. Try again in a moment.' }; }
+            if (!res || res.timedOut) return { error: 'The server didn’t answer. Try again in a moment.' };
+            if (res.error) {
+                const code = String(res.error.code || ''), msg = String(res.error.message || '');
+                if (code === 'PGRST202' || code === '42883' || /could not find the function/i.test(msg)) return { error: 'The server isn’t ready for this yet. Try again later.' };
+                return { error: msg || 'The server refused it.' };
+            }
+            return { data: res.data };
+        }
+        function custDetailsHtml(c) {
+            const erp = c.source === 'erp', arch = c.archived === true, linked = custIsLinked(c), id = escJs(c.id);
+            const row = (k, v) => v ? `<div style="display:flex;gap:8px;font-size:13px;margin:2px 0;"><span style="color:var(--muted);min-width:84px;">${k}</span><span style="color:var(--text);white-space:pre-wrap;word-break:break-word;">${esc(v)}</span></div>` : '';
+            const info = row('Contact', c.contact || c.contactName) + row('E-mail', c.email) + row('Phone', c.phone) + row('Address', c.address) + row('Industry', c.industry) + row('Notes', c.notes);
+            const btn = (cls, onclick, label) => `<button class="hg-btn ${cls} owner-only" style="padding:5px 11px;font-size:12px;" onclick="${onclick}">${label}</button>`;
+            const when = (v) => { const d = new Date(v || ''); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }); };
+            return `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--surface);">
+                ${info || '<p style="color:var(--muted);font-size:13px;margin:0;">No contact details yet.</p>'}
+                ${arch ? `<p style="color:var(--muted);font-size:12px;margin:6px 0 0;">Archived${when(c.archivedAt) ? ' on ' + esc(when(c.archivedAt)) : ''}. It isn’t offered for new lab samples; its samples and certificates stay.</p>` : ''}
+                ${linked ? '<p style="color:var(--text);font-size:12px;margin:6px 0 0;">Linked to their own account: the certificates you issue for this customer show in their portal.</p>' : ''}
+                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                    ${erp ? '<span class="hg-chip neutral">From the ERP: change it there</span>'
+                        : btn('ghost', `custEdit('${id}')`, '✏️ Edit') + btn('ghost', `custArchive('${id}', ${arch ? 'false' : 'true'})`, arch ? 'Bring back' : 'Archive') + btn('warn', `custDelete('${id}')`, '🗑 Delete')}
+                    ${!custCloud() ? '' : linked ? btn('ghost', `custUnlink('${id}')`, 'Remove link') : btn('ghost', `custLink('${id}')`, 'Link to their account')}
+                </div>
+            </div>`;
+        }
+        // The record as it is now on this phone, for an owner, not from the ERP (null: said why)
+        async function custEditable(id, what) {
+            if (!hgSiteIsOwner()) { showToast('Only an owner can ' + what + ' a customer.'); return null; }
+            const c = await custDbGet(id).catch(() => null);
+            if (!c) { showToast('This customer isn’t on this phone any more.'); return null; }
+            if (c.source === 'erp') { showToast('This customer comes from the ERP: change it there.', 5000); return null; }
+            return c;
+        }
+        async function custEdit(id) {
+            const c = await custEditable(id, 'change'); if (!c) return;
+            const industries = ['Municipal','Petrochemical','Mining','Agriculture','Industrial','Pharmaceutical','Food & Beverage','Hospitality','Healthcare','Other'];
+            if (c.industry && industries.indexOf(c.industry) < 0) industries.unshift(c.industry);
+            const cur = c.industry || 'Other';
+            hgModalOpen(`
+                <div class="hg-modal-card" onclick="event.stopPropagation();">
+                    <div class="hg-modal-head">
+                        <h3>Edit customer</h3>
+                        <button class="hg-modal-close" onclick="hgModalClose()" title="Close">✕</button>
+                    </div>
+                    <div class="hg-modal-body">
+                        <div class="form-group"><label>Company name *</label><input id="hge_name" value="${esc(c.name)}" autocomplete="off"></div>
+                        <div class="form-group"><label>Industry</label><select id="hge_industry">${industries.map(i => `<option value="${esc(i)}"${i === cur ? ' selected' : ''}>${esc(i)}</option>`).join('')}</select></div>
+                        <div class="form-group"><label>Contact person</label><input id="hge_contact" value="${esc(c.contact || c.contactName || '')}" autocomplete="off"></div>
+                        <div class="form-group"><label>Email</label><input id="hge_email" type="email" value="${esc(c.email)}" autocomplete="off"></div>
+                        <div class="form-group"><label>Phone</label><input id="hge_phone" value="${esc(c.phone)}" autocomplete="off"></div>
+                        <div class="form-group"><label>Address</label><input id="hge_address" value="${esc(c.address)}" autocomplete="off"></div>
+                        <div class="form-group"><label>Notes</label><textarea id="hge_notes" rows="3">${esc(c.notes)}</textarea></div>
+                    </div>
+                    <div class="hg-modal-foot">
+                        <button class="hg-btn ghost" onclick="hgModalClose()">Cancel</button>
+                        <button class="hg-btn primary" onclick="custEditSave('${escJs(id)}')">💾 Save customer</button>
+                    </div>
+                </div>`);
+        }
+        async function custEditSave(id) {
+            const v = (k) => { const el = document.getElementById(k); return el ? String(el.value == null ? '' : el.value).trim() : ''; };
+            const name = v('hge_name'), email = v('hge_email');
+            if (!name) { showToast('Enter a company name'); return; }
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Check the e-mail address: it should look like name@company.co.za'); return; }
+            const c = await custEditable(id, 'change'); if (!c) return;   // as it is now: a sync may have changed it since the form opened
+            const next = Object.assign({}, c, { name, industry: v('hge_industry') || c.industry || 'Other', contact: v('hge_contact'), email, phone: v('hge_phone'), address: v('hge_address'), notes: v('hge_notes') });
+            if (c.contactName != null) next.contactName = next.contact;   // (an older record's name for it, kept in step)
+            try {
+                await window.HG_LIMS_DB.put('clients', next);   // (the LIMS sync sends it)
+                await window.HG_LIMS_DB.audit('UPDATE', 'client', id, c, next);
+            } catch (e) { showToast('The customer wasn’t saved: ' + ((e && e.message) || e)); return; }
+            hgModalClose();
+            showToast('Customer saved: ' + name);
+            renderCustomers(true);
+        }
+        async function custArchive(id, on) {
+            const c = await custEditable(id, on ? 'archive' : 'bring back'); if (!c) return;
+            const next = Object.assign({}, c);
+            if (on) { next.archived = true; next.archivedAt = new Date().toISOString(); next.archivedBy = (window.HG_PROFILE && window.HG_PROFILE.id) || null; }
+            else { next.archived = false; delete next.archivedAt; delete next.archivedBy; }
+            try {
+                await window.HG_LIMS_DB.put('clients', next);
+                await window.HG_LIMS_DB.audit(on ? 'ARCHIVE' : 'RESTORE', 'client', id, { archived: c.archived === true }, { archived: !!on });
+            } catch (e) { showToast('Nothing was changed: ' + ((e && e.message) || e)); return; }
+            showToast(on ? c.name + ' is archived. It isn’t offered for new lab samples.' : c.name + ' is back in the lists.', 4000);
+            renderCustomers(true);
+        }
+        // How many lab samples are booked for a customer: on this phone, and on the server (null: it couldn't say)
+        async function custLocalSamples(id) {
+            try { return (await custDbAll('samples')).filter(s => s && String(s.clientId) === String(id)).length; } catch (_) { return 0; }
+        }
+        async function custServerSamples(id) {
+            try {
+                const res = await Promise.race([window.HG_SUPA.from('samples').select('id', { count: 'exact', head: true }).eq('customer_id', id).is('deleted_at', null),
+                    new Promise(r => setTimeout(() => r(null), 15000))]);
+                return (res && !res.error && typeof res.count === 'number') ? res.count : null;
+            } catch (_) { return null; }
+        }
+        function custInUse(id, message, archived) {
+            hgModalOpen(`
+                <div class="hg-modal-card" onclick="event.stopPropagation();">
+                    <div class="hg-modal-head">
+                        <h3>Remove customer</h3>
+                        <button class="hg-modal-close" onclick="hgModalClose()" title="Close">✕</button>
+                    </div>
+                    <div class="hg-modal-body">
+                        <p style="margin:0;">${esc(message)}</p>
+                        <p style="color:var(--muted);font-size:13px;margin:10px 0 0;">${archived ? 'It is archived already: it isn’t offered for new lab samples.' : 'An archived customer keeps its samples and certificates, and isn’t offered for new lab samples.'}</p>
+                    </div>
+                    <div class="hg-modal-foot">
+                        <button class="hg-btn ghost" onclick="hgModalClose()">Close</button>
+                        ${archived ? '' : `<button class="hg-btn primary" onclick="hgModalClose();custArchive('${escJs(id)}', true)">Archive</button>`}
+                    </div>
+                </div>`);
+        }
+        const custSamplesText = (n) => 'This customer has ' + n + ' lab sample' + (n === 1 ? '' : 's') + ', so it can’t be removed. Archive it instead.';
+        async function custDelete(id) {
+            const c = await custEditable(id, 'remove'); if (!c) return;
+            const arch = c.archived === true, local = await custLocalSamples(id);
+            if (local > 0) { custInUse(id, custSamplesText(local), arch); return; }
+            const cloud = custCloud();
+            if (cloud) {
+                if (custOffline()) { showToast('Removing a customer needs a connection, so the server can check that no lab sample is booked for it. Try again when you’re online.', 7000); return; }
+                const n = await custServerSamples(id);
+                if (n > 0) { custInUse(id, custSamplesText(n), arch); return; }
+            }
+            const nSites = LS.get('hadron_sites', []).filter(s => s && s.customerId === id).length;
+            if (!confirm('Remove ' + c.name + '? ' + (nSites ? 'Its ' + (nSites === 1 ? 'site stays' : nSites + ' sites stay') + ' in the Site Register. ' : '') + 'This can’t be undone.')) return;
+            if (cloud) {
+                // A change of it still waiting to be sent would bring it back: that goes first
+                const key = 'customers:' + id;
+                if (hgPendingKeys().has(key) && window.HG_DB && typeof window.HG_DB._flush === 'function') { try { await Promise.race([window.HG_DB._flush(), new Promise(r => setTimeout(r, 8000))]); } catch (_) {} }
+                if (hgPendingKeys().has(key)) { showToast('A change to this customer is still on its way to the server. Try again in a moment.', 6000); return; }
+                let res;
+                try { res = await Promise.race([window.HG_SUPA.from('customers').delete().eq('id', id), new Promise(r => setTimeout(() => r({ timedOut: true }), 20000))]); }
+                catch (e) { res = { error: e }; }
+                if (!res || res.timedOut) { showToast('The server didn’t answer, so the customer wasn’t removed. Try again in a moment.', 7000); return; }
+                if (res.error) {
+                    const msg = String(res.error.message || '');
+                    if (/still used on/i.test(msg)) { custInUse(id, msg, arch); return; }   // the server's check: lab samples booked for it
+                    showToast('The customer wasn’t removed. ' + (msg || 'The server refused it.'), 8000); return;
+                }
+                // (a removal the server didn't make: still there, not marked)
+                try {
+                    const chk = await Promise.race([window.HG_SUPA.from('customers').select('id, deleted_at').eq('id', id).maybeSingle(), new Promise(r => setTimeout(() => r(null), 10000))]);
+                    if (chk && !chk.error && chk.data && !chk.data.deleted_at) { showToast('The server didn’t remove this customer. Only an owner can.', 7000); return; }
+                } catch (_) {}
+                try { await window.HG_LIMS_DB.delLocal('clients', id); } catch (_) {}   // the server has it marked removed: this phone's copy goes too
+            } else {
+                try { await window.HG_LIMS_DB.del('clients', id); } catch (e) { showToast('The customer wasn’t removed: ' + ((e && e.message) || e)); return; }
+            }
+            try { await window.HG_LIMS_DB.audit('DELETE', 'client', id, c, null); } catch (_) {}
+            custLinkedSet(id, false);
+            delete window.__custOpen[id];
+            showToast('Customer removed: ' + c.name);
+            renderCustomers(true);
+        }
+        // The lab's side of the customer portal: the code the customer's owner finds on their Portal screen
+        async function custLink(id) {
+            if (!hgSiteIsOwner()) { showToast('Only an owner can link a customer to their account.'); return; }
+            const c = await custDbGet(id).catch(() => null);
+            hgModalOpen(`
+                <div class="hg-modal-card" onclick="event.stopPropagation();">
+                    <div class="hg-modal-head">
+                        <h3>Link to their account</h3>
+                        <button class="hg-modal-close" onclick="hgModalClose()" title="Close">✕</button>
+                    </div>
+                    <div class="hg-modal-body">
+                        <p style="color:var(--muted);font-size:13px;margin:0 0 12px;">When ${esc((c && c.name) || 'this customer')} has its own account in the app, its owner finds a link code on their Portal screen. Enter it here once: the certificates you issue for this customer then show in their account.</p>
+                        <div class="form-group"><label>Link code</label><input id="hgl_code" placeholder="ABCDE-FGHJK" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></div>
+                    </div>
+                    <div class="hg-modal-foot">
+                        <button class="hg-btn ghost" onclick="hgModalClose()">Cancel</button>
+                        <button class="hg-btn primary" onclick="custLinkSave('${escJs(id)}')">Link</button>
+                    </div>
+                </div>`);
+            setTimeout(() => { const n = document.getElementById('hgl_code'); if (n) n.focus(); }, 50);
+        }
+        // The code as the customer gave it: letters and digits, with dashes or spaces between them
+        function custCodeOf(raw) {
+            const code = String(raw == null ? '' : raw).replace(/[\s-]+/g, '').toUpperCase();
+            if (!code) return { error: 'Enter the code the customer gave you.' };
+            if (!/^[A-Z0-9]+$/.test(code)) return { error: 'A link code has only letters and digits (dashes and spaces are fine).' };
+            if (code.length !== 10) return { error: 'A link code has 10 letters and digits. Check it with the customer.' };
+            return { code };
+        }
+        async function custLinkSave(id) {
+            const el = document.getElementById('hgl_code'), k = custCodeOf(el ? el.value : '');
+            if (k.error) { showToast(k.error, 5000); return; }
+            const r = await custRpc('hg_portal_link', { p_customer_id: id, p_code: k.code });
+            if (r.error) { showToast(r.error, 8000); return; }
+            hgModalClose();
+            custLinkedSet(id, true);
+            showToast('Linked to ' + ((r.data && r.data.organisation) || 'their account') + '.', 5000);
+            renderCustomers();
+        }
+        async function custUnlink(id) {
+            if (!hgSiteIsOwner()) { showToast('Only an owner can change a customer’s link.'); return; }
+            const c = await custDbGet(id).catch(() => null);
+            if (!confirm('Remove the link to ' + ((c && c.name) || 'this customer') + '’s own account? The certificates you issue for them stop showing there. To link again, they give you a new code.')) return;
+            const r = await custRpc('hg_portal_unlink', { p_customer_id: id });
+            if (r.error) { showToast('The link wasn’t removed. ' + r.error, 8000); return; }
+            custLinkedSet(id, false);
+            showToast('The link is removed.', 4000);
+            renderCustomers();
+        }
+        // Opens the Customers app at one customer (the LIMS's client screens call it), or at the list without an id
+        window.hgCustomersOpen = async function (customerId) {
+            const id = customerId == null ? '' : String(customerId);
+            if (id) {
+                window.__custOpen[id] = true;
+                const c = await custDbGet(id).catch(() => null);
+                if (c && c.archived === true) window.__custShowArchived = true;
+                const s = document.getElementById('cust_search');
+                if (s && s.value && !(c && String(c.name || '').toLowerCase().includes(s.value.toLowerCase().trim()))) s.value = '';
+            }
+            openWindow('customers');
+            if (!id) return;
+            try { await window.__custRendering; } catch (_) {}
+            const card = document.getElementById('cust-card-' + id);
+            if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        };
 
         // ── Add a local customer (own, non-ERP) from the Customers home app. Writes to the LIMS
         //    clients store via lims.js's hgSaveCustomer (source 'app'), which syncs to the cloud
