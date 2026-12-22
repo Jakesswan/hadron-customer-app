@@ -210,6 +210,38 @@
   };
   const daysBetween = (a,b) => dayNo(b) - dayNo(a);
   const daysFromNow = (iso) => daysBetween(new Date(), iso);
+  // One date check for everything that falls due (F5): a calibration, a reagent's expiry, a competency's or a document's review.
+  // state: 'missing' (no date, or one that can't be read: that isn't fine), 'overdue' (before today), 'soon' (today up to `soon`
+  // days on, 14 when not given) or 'ok'; days: from today (negative when past), null when missing.
+  function limsDue(v, soon) {
+    const d = (v == null || v === '') ? NaN : daysBetween(new Date(), dateOf(v));
+    if (!isFinite(d)) return { state: 'missing', days: null };
+    return { state: d < 0 ? 'overdue' : d <= (soon == null ? 14 : soon) ? 'soon' : 'ok', days: d };
+  }
+  // An instrument's state from its own records (F1, F2, D5): retired or paused as set on it; failed while its latest calibration
+  // is a failed one; otherwise its next due date, checked as limsDue does. The dates are its latest passed calibration's, or the
+  // instrument's own when they are later (set on the form before v194) or it has no calibration record. usable: it may be used for
+  // a result (due date ok or soon).
+  function limsInstrumentState(i, cals) {
+    const when = (c) => String(c.at || c.date || '');
+    const mine = (cals || []).filter(c => c && i && String(c.instrumentId) === String(i.id)).sort((a, b) => when(b).localeCompare(when(a)));
+    const last = mine[0] || null, lastPass = mine.find(c => c.result === 'pass') || null;
+    const own = !lastPass || (i && i.lastCal && String(i.lastCal).slice(0, 10) > String(lastPass.date || '').slice(0, 10));
+    const lastCal = own ? ((i && i.lastCal) || '') : (lastPass.date || ''), nextCal = own ? ((i && i.nextCal) || '') : (lastPass.next || '');
+    const due = limsDue(nextCal), status = String((i && i.status) || 'active');
+    const failed = !!last && last.result === 'fail' && when(last) >= String((own && i && i.lastCal) || '');
+    const state = status === 'retired' ? 'retired' : status === 'paused' ? 'paused' : failed ? 'failed' : due.state;
+    return { state, usable: state === 'ok' || state === 'soon', last, lastPass, lastCal, nextCal, days: due.days };
+  }
+  // A person's competence for a test (B5): ok when authorised and the review isn't overdue. state: 'authorised', 'lapsed'
+  // (authorised, review overdue), 'witnessed', 'training' or 'none'; review: limsDue of the next review (30 days counts as soon).
+  function limsCompetence(comps, userId, testId) {
+    const all = (comps || []).filter(x => x && String(x.userId) === String(userId) && String(x.testId) === String(testId));
+    const look = (c) => { const st = c ? String(c.status || 'none') : 'none', review = limsDue(c && c.nextReview, 30);
+      return { record: c || null, state: st === 'authorised' && review.state === 'overdue' ? 'lapsed' : st, review, ok: st === 'authorised' && review.state !== 'overdue' }; };
+    const seen = all.map(look);
+    return seen.find(x => x.ok) || seen.find(x => x.state === 'lapsed') || seen[0] || look(null);
+  }
   // This phone's own day and time, as a date and a datetime-local field take them (toISOString gives UTC: two hours early here)
   const pad2 = (n) => String(n).padStart(2, '0');
   const localDay = (d) => { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
@@ -3239,6 +3271,13 @@
     }
     doc.save('COA-' + (draft ? 'DRAFT-' + (s.barcode || s.id) : String(coa.no || s.barcode || s.id)).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf');
   }
+  // A certificate from what it printed, for the customer portal (portal.js): a copy as issued. meta: { no, rev, replaces, reason,
+  // issuedAt, issuedByName }. False when the PDF maker isn't loaded or the content isn't a certificate's.
+  window.HG_LIMS_CERT_PDF = function (content, meta) {
+    if (!content || !Array.isArray(content.rows) || !(window.jspdf && window.jspdf.jsPDF)) return false;
+    certDraw(content, meta || {}, 'copy');
+    return true;
+  };
   const certPdfReady = () => { if (window.jspdf && window.jspdf.jsPDF) return true; toast('Couldn’t make the PDF: part of the app didn’t load. Close and reopen the app, then try again.', 'warn'); return false; };
 
   // Preview: what the certificate would say now, marked DRAFT. Anyone; it changes nothing.
