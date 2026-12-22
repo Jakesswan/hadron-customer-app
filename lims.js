@@ -211,7 +211,7 @@
       const p = a.change, out = [], cols = (p.columns && typeof p.columns === 'object') ? p.columns : {}, pl = (p.payload && typeof p.payload === 'object') ? p.payload : {};
       const v = (x) => x == null || x === '' ? '—' : (typeof x === 'object' ? (x.cut ? '(long text)' : JSON.stringify(x)) : String(x));
       if (Array.isArray(cols.value_text)) out.push('value ' + v(cols.value_text[0]) + ' → ' + v(cols.value_text[1]));
-      if (Array.isArray(p.status) && p.status[0] !== p.status[1]) out.push(statusWord(p.status[0]) + ' → ' + statusWord(p.status[1]));
+      if (Array.isArray(p.status) && p.status[0] !== p.status[1]) out.push(statusWordEn(p.status[0]) + ' → ' + statusWordEn(p.status[1]));   // (the audit trail stays in English)
       if (p.coa_no) out.push('certificate ' + p.coa_no);
       const now = (k) => Array.isArray(pl[k]) ? pl[k][1] : (a.action === 'CREATE' ? pl[k] : null);
       const said = auditNotes({ competenceOverride: now('competenceOverride'), instrumentOverride: now('instrumentOverride'), holdExceeded: now('holdExceeded'), failNote: now('failNote') });
@@ -433,7 +433,9 @@
   const STATUS_WORDS = { received:'Received', 'in-progress':'In progress', 'under-review':'Under review', authorised:'Authorised', released:'Released',
     reported:'Reported', rejected:'Rejected', entered:'Entered', pending:'Entered', 'pending-review':'Waiting for review', reviewed:'Reviewed — to authorise',
     open:'Open', closed:'Closed', draft:'Draft', approved:'Approved', retired:'Retired', active:'Active', inactive:'Inactive', urgent:'Urgent', routine:'Routine' };
-  const statusWord = (st) => STATUS_WORDS[st] || (st ? String(st).charAt(0).toUpperCase() + String(st).slice(1).replace(/-/g, ' ') : '—');
+  // (statusWordEn for what is printed: a PDF stays in English; statusWord on the screen, in the app's language: J3)
+  const statusWordEn = (st) => STATUS_WORDS[st] || (st ? String(st).charAt(0).toUpperCase() + String(st).slice(1).replace(/-/g, ' ') : '—');
+  const statusWord = (st) => STATUS_WORDS[st] ? tt('lims.st.' + st, STATUS_WORDS[st]) : statusWordEn(st);
   // Text a PDF can print. Its fonts have the Western European letters only: anything else (CaCO₃, SO₄²⁻, ≈, →, Ł, ✓) turned the whole
   // line to rubbish. Subscript and superscript figures become plain ones, a few signs are spelt out, an accented letter loses its accent.
   const PDF_MAP = { '≤':'<=', '≥':'>=', '≈':'~', '→':'->', '←':'<-', '↑':'up', '↓':'down', '✓':'OK', '✔':'OK', '✗':'X', '✘':'X', '−':'-', 'μ':'µ',
@@ -1256,7 +1258,7 @@
     const root = direct ? shell : document.createElement('div');
     const title = document.getElementById('limsWinTitle');
     const mod = MODULES.find(m => m.key === S.view);
-    title.textContent = mod ? ('LIMS · ' + mod.label) : 'LIMS';
+    title.textContent = mod ? ('LIMS · ' + tt('lims.' + mod.key, mod.label)) : 'LIMS';
 
     try {
       switch (S.view) {
@@ -5915,7 +5917,7 @@
       pdf.text(P(d.type + ' · ' + (d.code || 'Untitled')), MARGIN, 56);
       pdf.setFontSize(9);
       if (lab.web) pdf.text(lab.web, MARGIN, 70);
-      pdf.text(P('Version ' + (d.ver||'—') + '   ·   ' + (mark || statusWord(d.status))), PAGE_W - MARGIN, 70, { align: 'right' });
+      pdf.text(P('Version ' + (d.ver||'—') + '   ·   ' + (mark || statusWordEn(d.status))), PAGE_W - MARGIN, 70, { align: 'right' });
     };
     const newPage = () => { pdf.addPage(); pageNum++; drawHeader(); };
 
