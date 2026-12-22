@@ -252,12 +252,124 @@
   // is kept under that NUMBER ('1001' finds nothing): the number stays a number.
   const jsId = (v) => (typeof v === 'number' && isFinite(v)) ? String(v) : "'" + escJs(v) + "'";
   const uid = (p) => p + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
+
+  /* ---------- What a click does, without code in the page (J6), and the keyboard (J1) ---------- */
+  // act('limsGo', 'sample', { id }) gives an element the attributes that call window.limsGo('sample', { id }) when it is clicked, or,
+  // as the LIMS makes it focusable, when Enter or Space is pressed on it. The arguments are kept as JSON, so a quote in a name or a
+  // number as an id comes through as it was (no escJs). EL among the arguments is the element itself. The innermost element that
+  // acts does, once: a button in a row that opens a record does only its own thing, and a field, link or button in it is its own.
+  // on('change', 'limsX', …) and on('input', …) call a function for a field (EL: the field); on('enter', …) when Enter is pressed in
+  // it; on('submit', …) for a form. go(view, params) is act('limsGo', view, params): a link away from changes asks first (J5).
+  const EL = { $el: 1 };
+  const ACT_FN = /^lims[A-Z]\w*$/;
+  const argsAttr = (args) => args.length ? ' data-lims-args="' + esc(JSON.stringify(args)) + '"' : '';
+  const act = (fn, ...args) => ' data-lims="' + esc(fn) + '"' + argsAttr(args);
+  const go = (view, params) => act('limsGo', view, params || {});
+  const on = (what, fn, ...args) => ' data-lims-' + what + '="' + esc(fn) + '"' + argsAttr(args);
+  function actRun(el, attr) {
+    const fn = el.getAttribute(attr);
+    if (!fn || !ACT_FN.test(fn) || typeof window[fn] !== 'function') { if (fn) console.warn('LIMS: nothing does ' + fn); return; }
+    let args = [];
+    const raw = el.getAttribute('data-lims-args');
+    if (raw) { try { args = JSON.parse(raw); } catch (e) { console.error('LIMS: the arguments of ' + fn + ' could not be read', raw); return; } }
+    if (!Array.isArray(args)) args = [args];
+    args = args.map((a) => (a && typeof a === 'object' && !Array.isArray(a) && a.$el === 1 && Object.keys(a).length === 1) ? el : a);
+    if (fn === 'limsGo' && attr === 'data-lims' && !leaveOk()) return;
+    return window[fn].apply(el, args);
+  }
+  window.limsActRun = actRun;   // (for the tests: what a click on an element would do)
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || !ev.target || typeof ev.target.closest !== 'function') return;
+      const t = ev.target.closest('[data-lims], a[href], button, input, select, textarea, label, summary');
+      if (!t || !t.hasAttribute('data-lims')) return;
+      if (t.tagName === 'A') ev.preventDefault();
+      if (t.disabled || t.getAttribute('aria-disabled') === 'true') return;
+      actRun(t, 'data-lims');
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return;
+      const t = ev.target;
+      if (!t || typeof t.getAttribute !== 'function') return;
+      if (ev.key === 'Enter' && t.hasAttribute('data-lims-enter')) { ev.preventDefault(); actRun(t, 'data-lims-enter'); return; }
+      if ((ev.key === 'Enter' || ev.key === ' ') && t.getAttribute('data-lims-kb') === '1') {
+        ev.preventDefault();
+        const it = (t.hasAttribute('data-lims') || t.hasAttribute('onclick')) ? t : t.querySelector('[data-lims], [onclick]');
+        if (it) it.click();
+      }
+    });
+    ['change', 'input'].forEach(function (type) {
+      document.addEventListener(type, function (ev) {
+        const t = ev.target;
+        if (!t || typeof t.getAttribute !== 'function') return;
+        if (type === 'input' && t.hasAttribute('data-lims-list')) listTyped(t);
+        if (t.hasAttribute('data-lims-' + type)) actRun(t, 'data-lims-' + type);
+      });
+    });
+    document.addEventListener('submit', function (ev) {
+      const f = ev.target;
+      if (f && typeof f.getAttribute === 'function' && f.hasAttribute('data-lims-submit')) { ev.preventDefault(); actRun(f, 'data-lims-submit'); }
+    });
+  }
+
+  /* ---------- Search and paging for a list (H8) ---------- */
+  // A list draws LIST_PAGE rows, and "Show more" adds as many again. What is typed in its search box keeps the rows with every word
+  // in them (case and accents ignored). Both are kept per list while the LIMS is open, so Back to a list finds it as it was left.
+  //   const found = listFind('tests', tests, t => [t.code, t.name, t.category].join(' ')), page = listPage('tests', found);
+  //   … ${listSearch('tests', 'Search code, name or category')} … ${page.rows.map(row).join('') || listNone('tests', 6, 'No tests yet')} … ${page.more}
+  const LIST_PAGE = 50;
+  const lists = {};
+  const listOf = (key) => lists[key] || (lists[key] = { q: '', n: LIST_PAGE });
+  const fold = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const listQuery = (key) => String(listOf(key).q || '').trim();
+  function listFind(key, rows, textOf) {
+    const words = fold(listQuery(key)).split(/\s+/).filter(Boolean);
+    if (!words.length) return rows;
+    return rows.filter((r) => { const t = fold(textOf(r)); return words.every((w) => t.indexOf(w) >= 0); });
+  }
+  function listSearch(key, placeholder) {
+    return '<input type="search" class="lims-search lims-listq" id="limsQ_' + esc(key) + '" data-lims-list="' + esc(key) + '" value="' + esc(listOf(key).q) +
+      '" placeholder="' + esc(placeholder) + '" aria-label="' + esc(placeholder) + '" autocomplete="off" enterkeyhint="search">';
+  }
+  // The rows to draw now, and the line under the list when there are more
+  function listPage(key, rows) {
+    const st = listOf(key), shown = rows.slice(0, st.n), left = rows.length - shown.length;
+    const more = left > 0 ? '<div class="lims-listmore"><span>' + esc(tt('lims.showing', 'Showing {n} of {all}').replace('{n}', shown.length).replace('{all}', rows.length)) +
+      '</span><button class="lims-btn"' + act('limsListMore', key) + '>' + esc(tt('lims.showMore', 'Show {n} more').replace('{n}', Math.min(LIST_PAGE, left))) + '</button></div>' : '';
+    return { rows: shown, more: more, all: rows.length };
+  }
+  // The line in an empty list: what the search didn't find, or what the list says when there is nothing in it
+  function listNone(key, cols, emptyHtml) {
+    const q = listQuery(key);
+    const body = q ? esc(tt('lims.noMatch', 'Nothing matches “{q}”.').replace('{q}', q)) : emptyHtml;
+    return cols ? '<tr><td colspan="' + cols + '" class="lims-empty">' + body + '</td></tr>' : '<div class="lims-empty">' + body + '</div>';
+  }
+  function listsClear() { Object.keys(lists).forEach((k) => { delete lists[k]; }); }
+  window.limsListMore = function (key) { listOf(key).n += LIST_PAGE; const box = limsBox(); render(box ? box.scrollTop : 0); };
+  // Typing in a list's search box: the list again after a pause, the box still in use (keepFocus: given back after the draw)
+  let listTimer = 0, keepFocus = null;
+  function listTyped(el) {
+    const key = el.getAttribute('data-lims-list');
+    if (!key) return;
+    const st = listOf(key);
+    st.q = el.value; st.n = LIST_PAGE;
+    clearTimeout(listTimer);
+    listTimer = setTimeout(function () {
+      const box = limsBox();
+      keepFocus = { id: el.id, pos: el.selectionStart };
+      render(box ? box.scrollTop : 0);
+    }, 220);
+  }
   const nowISO = () => new Date().toISOString();
   const fmtDate = (iso) => { if(!iso) return '—'; const d=new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }); };   // (the month in letters: 12/11 is read both ways)
   // A reagent's date imported from Excel before v170 can be the spreadsheet's serial day number (45567 = 2024-10-02):
   // read as that date (not 1/1/1970, not "Expired"; the form showed it empty and saved it empty).
   const dateOf = (v) => { const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\d{5}(\.\d+)?$/.test(v) ? +v : NaN); return (isFinite(n) && n > 20000 && n < 2958466) ? new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10) : v; };
   window.limsDateOf = dateOf;   // the QR Builder's reagent label (qr-app.js)
+  // A text cut to n characters ends in "…" (J7: a long client name or description was cut without it)
+  const cut = (v, n) => { const t = String(v == null ? '' : v); return t.length > n ? t.slice(0, Math.max(1, n - 1)).trimEnd() + '…' : t; };
+  // The hub's clock, as the rest of the app writes dates (J7: it was in the browser's own format, e.g. 12/22/2026, 2:46:03 PM)
+  const fmtClock = (d) => fmtDate(d.toISOString()) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const fmtDT = (iso) => { if(!iso) return '—'; const d=new Date(iso); return isNaN(d) ? '—' : fmtDate(iso) + ', ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); };
   // Calendar days from a to b (a due date "today" is 0 all day; it was a day early after 14:00). A date alone ("2026-12-25") is that
   // day here, not midnight in Greenwich.
@@ -643,10 +755,10 @@
   function breadcrumb(path) {
     // path: array of {label, view, params}
     const items = path.map((p,i) => {
-      if (i === path.length-1) return `<span class="current">${esc(p.label)}</span>`;
-      return `<a href="#" onclick="event.preventDefault();limsGo('${escJs(p.view)}',${esc(JSON.stringify(p.params||{}))})">${esc(p.label)}</a><span class="sep">›</span>`;
+      if (i === path.length-1) return `<span class="current" aria-current="page">${esc(p.label)}</span>`;
+      return `<a href="#"${go(p.view, p.params)}>${esc(p.label)}</a><span class="sep" aria-hidden="true">›</span>`;
     });
-    return `<div class="lims-breadcrumb">${items.join('')}</div>`;
+    return `<nav class="lims-breadcrumb" aria-label="${esc(tt('lims.where', 'Where you are'))}">${items.join('')}</nav>`;
   }
 
   /* ---------- Router ---------- */
@@ -686,19 +798,23 @@
   };
 
   const limsBox = () => { const r = document.getElementById('limsShell'); return (r && r.parentElement) || r; };   // what scrolls
+  let navigated = false;   // the next draw is another screen: the focus goes to its heading (J2)
   window.limsGo = function(view, params) {
     const box = limsBox();
     S.stack.push({ view: S.view, params: S.params, y: box ? box.scrollTop : 0 });
     S.view = view;
     S.params = params || {};
+    navigated = true;
     render(0);
   };
   window.limsBack = function() {
     if (S.view === 'hub') {
-      // Leave LIMS entirely
+      // Leave LIMS entirely (the lists' searches with it)
+      listsClear();
       if (typeof closeWindow === 'function') closeWindow('lims');
       return;
     }
+    navigated = true;
     if (S.stack.length) {
       const prev = S.stack.pop();
       S.view = prev.view;
@@ -708,6 +824,9 @@
       S.view = 'hub'; S.params = {}; render(0);
     }
   };
+  // The window's ← (and a phone's Back, which presses it): with changes in this view that aren't saved, it asks first (J5). Cancel
+  // in a form is limsBack itself, and leaves without asking.
+  window.limsBackUser = function () { if (leaveOk()) window.limsBack(); };
 
   // Bump this when the test catalogue / profile bundles change so existing
   // devices pick up the new reference data without wiping their samples,
@@ -988,8 +1107,113 @@
   (function watchShell() {
     const shell = document.getElementById('limsShell');
     if (!shell || !window.MutationObserver) return;
-    new MutationObserver(function () { wrapTables(shell); }).observe(shell, { childList: true, subtree: true });
+    new MutationObserver(function () { afterDraw(shell); }).observe(shell, { childList: true, subtree: true });
   })();
+  // After a view is drawn (J1, J2, J4): what can be clicked can be reached with Tab and used with Enter or Space (a row whose cells
+  // open its record is one stop); a field takes its name from its label; a button that is only an icon gets a name; a table's cells
+  // know their column's name, which the cards of a narrow window show (CSS: .lims-narrow).
+  const ICON_NAMES = { '✏': 'Edit', '✎': 'Edit', '🗑': 'Remove', '✕': 'Remove', '×': 'Close', '🖨': 'Print', '⬇': 'Download', '➕': 'Add', '📄': 'Certificate', '📈': 'Chart' };
+  const FOCUSABLE = /^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY|OPTION|LABEL)$/;
+  function limsA11y(scope) {
+    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    scope.querySelectorAll('[data-lims], [onclick]').forEach(function (el) {
+      const tag = el.tagName;
+      if (FOCUSABLE.test(tag) && (tag !== 'A' || el.hasAttribute('href'))) return;
+      if (tag === 'TD' || tag === 'TH') {
+        const tr = el.parentElement;
+        if (tr && tr.tagName === 'TR' && !tr.hasAttribute('tabindex')) { tr.setAttribute('tabindex', '0'); tr.setAttribute('data-lims-kb', '1'); }
+        return;
+      }
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+      if (tag !== 'TR' && !el.hasAttribute('role')) el.setAttribute('role', tag === 'A' ? 'link' : 'button');
+      el.setAttribute('data-lims-kb', '1');
+    });
+    scope.querySelectorAll('.lims-field').forEach(function (f) {
+      const lab = f.querySelector('label');
+      if (!lab || lab.htmlFor || lab.querySelector('input, select, textarea')) return;
+      const ctl = f.querySelectorAll('input:not([type=hidden]), select, textarea');
+      if (ctl.length !== 1 || ctl[0].hasAttribute('aria-label') || ctl[0].hasAttribute('aria-labelledby')) return;
+      if (ctl[0].id) lab.htmlFor = ctl[0].id;
+      else ctl[0].setAttribute('aria-label', String(lab.textContent || '').replace(/\s*\*\s*$/, '').trim());
+    });
+    scope.querySelectorAll('button, [role=button], a[href]').forEach(function (b) {
+      if (b.hasAttribute('aria-label') || b.hasAttribute('aria-labelledby')) return;
+      const text = String(b.textContent || '').replace(/[\uFE0F\u200D\s]/g, '');
+      if (/[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF]/.test(text)) return;
+      const name = b.getAttribute('title') || ICON_NAMES[text];
+      if (name) b.setAttribute('aria-label', name);
+    });
+    scope.querySelectorAll('table.lims-table').forEach(labelCells);
+  }
+  function labelCells(t) {
+    const head = t.tHead && t.tHead.rows && t.tHead.rows[0];
+    if (!head) return;
+    const names = [];
+    [...head.cells].forEach(function (th) { const n = String(th.textContent || '').trim(); for (let k = 0; k < (th.colSpan || 1); k++) names.push(n); });
+    [...t.tBodies].forEach(function (tb) {
+      [...tb.rows].forEach(function (tr) {
+        let col = 0;
+        [...tr.cells].forEach(function (td) {
+          const span = td.colSpan || 1;
+          if (span === 1 && names[col] && !td.hasAttribute('data-label')) td.setAttribute('data-label', names[col]);
+          if (!td.children.length && !String(td.textContent || '').trim()) td.classList.add('lims-blank');
+          col += span;
+        });
+      });
+    });
+  }
+  const afterDraw = (scope) => { wrapTables(scope); limsA11y(scope); };
+  // A narrow LIMS window (a phone): .lims-narrow on the shell, for the cards (J4)
+  (function watchWidth() {
+    const shell = typeof document !== 'undefined' && document.getElementById && document.getElementById('limsShell');
+    if (!shell || !shell.classList || typeof shell.classList.toggle !== 'function') return;
+    const set = function () { const w = shell.clientWidth; if (w) shell.classList.toggle('lims-narrow', w < 640); };
+    if (typeof window.ResizeObserver === 'function') new window.ResizeObserver(set).observe(shell);
+    else if (typeof window.addEventListener === 'function') window.addEventListener('resize', set);
+    set();
+  })();
+
+  // What each field held when its view was drawn (J5). Something typed or picked and not saved: a field that differs from how the
+  // page wrote it and from what it held when the view was drawn. A search box, and a field marked data-lims-free (a filter), don't count.
+  const drawnVals = new WeakMap();
+  const FIELD_SKIP = /^(hidden|button|submit|reset|file|search|image)$/i;
+  const fieldsIn = (root) => (root && typeof root.querySelectorAll === 'function') ? [...root.querySelectorAll('input, select, textarea')]
+    .filter((c) => !FIELD_SKIP.test(c.type || '') && !c.disabled && !c.readOnly && !c.hasAttribute('data-lims-free') && !c.hasAttribute('data-lims-list')) : [];
+  const valOf = (c) => (c.type === 'checkbox' || c.type === 'radio') ? (c.checked ? '1' : '')
+    : c.tagName === 'SELECT' ? [...c.options].filter((o) => o.selected).map((o) => o.value).join('\n') : String(c.value);
+  const defOf = (c) => {
+    if (c.type === 'checkbox' || c.type === 'radio') return c.defaultChecked ? '1' : '';
+    if (c.tagName !== 'SELECT') return String(c.defaultValue);
+    const o = [...c.options], d = o.filter((x) => x.defaultSelected);
+    return (d.length ? d : (c.multiple ? [] : o.slice(0, 1))).map((x) => x.value).join('\n');
+  };
+  function takeFields(root) { fieldsIn(root).forEach((c) => { if (!drawnVals.has(c)) drawnVals.set(c, valOf(c)); }); }
+  function limsUnsaved() {
+    const shell = document.getElementById('limsShell');
+    return fieldsIn(shell).some((c) => { const v = valOf(c); return v !== defOf(c) && (!drawnVals.has(c) || drawnVals.get(c) !== v); });
+  }
+  window.limsUnsaved = limsUnsaved;
+  // Leaving a view with changes in it (Back, a link to another screen): true to go on, after asking
+  function leaveOk() {
+    if (!limsUnsaved()) return true;
+    return confirm(tt('lims.leaveAsk', 'Leave without saving? What you typed or picked here isn’t saved.'));
+  }
+  // After a view is on the screen: its fields as drawn (J5); a new screen takes the focus to its heading (J2), and a list drawn again
+  // while its search box was in use gives the box back (H8)
+  function settle(shell, background) {
+    takeFields(shell);
+    if (background) return;
+    if (keepFocus) {
+      const k = keepFocus, el = document.getElementById(k.id);
+      keepFocus = null; navigated = false;
+      if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); if (k.pos != null) el.setSelectionRange(k.pos, k.pos); } catch (_) {} }
+      return;
+    }
+    if (!navigated) return;
+    navigated = false;
+    const h = typeof shell.querySelector === 'function' && shell.querySelector('.lims-title, h1, h2');
+    if (h && typeof h.focus === 'function') { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (_) {} }
+  }
 
   // One draw at a time: each reads the data and then writes the view, so a redraw for new data still reading mustn't land after, and
   // over, the view someone has just moved to.
@@ -1009,8 +1233,8 @@
     const y = box.scrollTop, lefts = [...shell.querySelectorAll('.lims-table-wrap')].map(function (w) { return w.scrollLeft; });
     shell.replaceChildren(...next.childNodes);
     painted = html;
+    afterDraw(shell);
     if (!background) return;
-    wrapTables(shell);
     [...shell.querySelectorAll('.lims-table-wrap')].forEach(function (w, i) { if (lefts[i]) w.scrollLeft = lefts[i]; });
     box.scrollTop = y;
     movedAt = Date.now();
@@ -1080,9 +1304,10 @@
       root.innerHTML = `<div class="lims-empty">❌ ${esc(err.message)}</div>`;
       console.error(err);
     } finally {
-      if (direct) painted = null;
+      if (direct) { painted = null; afterDraw(shell); }
       else if (view === S.view && seq === drawSeq) paint(shell, root, box, background);   // (moved on, or timed out and overtaken: the newer draw shows)
       if (!background && at != null) box.scrollTop = at;
+      if (view === S.view && seq === drawSeq) settle(shell, background);
     }
   }
 
@@ -1103,7 +1328,7 @@
           <div class="lims-hub-hello">${esc(tt('lims.welcome','Welcome back'))}, ${esc((S.currentUser&&S.currentUser.name)||'Analyst')} 👋</div>
           <div class="lims-hub-sub">${esc(limsLab().hubLine)}</div>
         </div>
-        <div class="lims-hub-clock" id="limsClock">${new Date().toLocaleString()}</div>
+        <div class="lims-hub-clock" id="limsClock">${fmtClock(new Date())}</div>
       </div>
       ${unsaved ? `<div class="lims-card" role="button" tabindex="0" style="border-left:4px solid var(--warn-ink,#9A6400);cursor:pointer;" onclick="limsGo('setaside')" onkeydown="if(event.key==='Enter')limsGo('setaside')"><strong>${unsaved} change${unsaved === 1 ? '' : 's'} not saved.</strong> The server refused ${unsaved === 1 ? 'it' : 'them'}: ${unsaved === 1 ? 'it is' : 'they are'} kept on this phone only. Open the list to send ${unsaved === 1 ? 'it' : 'them'} again or let ${unsaved === 1 ? 'it' : 'them'} go.</div>` : ''}
 
@@ -1134,7 +1359,7 @@
     window._limsClockTimer = setInterval(function () {
       const el = document.getElementById('limsClock'), win = document.getElementById('window-lims');
       if (!win || !win.classList.contains('active') || S.view !== 'hub') { clearInterval(window._limsClockTimer); window._limsClockTimer = 0; return; }
-      if (el) el.textContent = new Date().toLocaleString();
+      if (el) el.textContent = fmtClock(new Date());
     }, 1000);
   }
 
@@ -1261,7 +1486,7 @@
                 <div class="lims-kcard" onclick="limsGo('sample',{id:'${escJs(s.id)}'})">
                   <div class="kcard-title">${esc(s.barcode)} ${s.priority==='urgent'?'🔥':(s.priority==='high'?'⚡':'')}</div>
                   <div class="kcard-sub">${esc(s.description)}</div>
-                  <div class="kcard-meta"><span style="color:#6b7684;">${esc(String(clientMap[s.clientId]||'—').slice(0,28))}</span></div>
+                  <div class="kcard-meta"><span style="color:#6b7684;">${esc(cut(clientMap[s.clientId]||'—', 28))}</span></div>
                   <div class="kcard-meta">${(s.tests||[]).length} test${(s.tests||[]).length!==1?'s':''} · Received ${fmtDate(s.received)}</div>
                 </div>
               `).join('') || '<div class="kcard-empty">No samples</div>'}
@@ -1408,7 +1633,7 @@
               <div class="sticker-barcode">${esc(s.barcode)}</div>
               <div class="sticker-qr-real">${realQR(s.id, 'sample', 140)}</div>
               <div class="sticker-client">${esc(client?client.name:'')}</div>
-              <div class="sticker-desc">${esc(String(s.description || '').slice(0,40))}</div>
+              <div class="sticker-desc">${esc(cut(s.description, 40))}</div>
               <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px;">
                 <button class="lims-btn" onclick="limsQrPrint('sample','${escJs(s.id)}','${escJs(s.barcode)}','${escJs(s.description)}')">🖨 Sticker</button>
                 <button class="lims-btn ghost" onclick="limsQrBuilder('sample','${escJs(s.id)}')">⬛ QR Builder</button>
@@ -1869,7 +2094,7 @@
     }
     const all = await DB.all('samples');
     const sameCode = all.find(x => String(x.barcode || '').trim().toLowerCase() === barcode.toLowerCase());
-    if (sameCode) { toast('Barcode ' + barcode + ' is already used by another sample' + (sameCode.description ? ' (' + String(sameCode.description).slice(0, 40) + ')' : ''), 'warn', 6000); return; }
+    if (sameCode) { toast('Barcode ' + barcode + ' is already used by another sample' + (sameCode.description ? ' (' + cut(sameCode.description, 40) + ')' : ''), 'warn', 6000); return; }
     if (await limsServerHasBarcode(barcode)) { toast('Barcode ' + barcode + ' is already used by another of your lab’s samples (booked on another phone). Use another barcode.', 'warn', 7000); return; }
     const tests = [...document.querySelectorAll('#f_tests input[type=checkbox]:checked')].map(cb=>cb.value);
     if (!tests.length) { toast('Pick at least one test','warn'); return; }
@@ -1893,7 +2118,7 @@
     // Holding times (C3): a test whose time from sampling is already past it, said now
     const late = booked.map(t => t && { t, h: holdCheck(s, t) }).filter(x => x && x.h && !x.h.missing).map(x => holdText(x.t.name || x.t.code, x.h));
     if (late.length) toast(late.join('. ') + '. The results will say so.', 'warn', 9000);
-    limsGo('sample', { id: s.id });
+    recDone('sample', { id: s.id });   // (in the form's place: Back from the sample went to the empty form again, J5)
   };
 
   window.limsSampleGenerateCOA = async function(id) {
@@ -1937,7 +2162,7 @@
   function recDone(view, params, list) {
     const prev = S.stack[S.stack.length - 1];
     if (prev && ((prev.view === view && String((prev.params || {}).id) === String((params || {}).id)) || (list && prev.view === list))) { limsBack(); return; }
-    S.view = view; S.params = params || {}; render(0);
+    S.view = view; S.params = params || {}; navigated = true; render(0);
   }
   // Is a record still used by the lab's records (F4)? The server's rules (0030): a test asked for by a sample, with a result, or in a
   // profile; an instrument with a result or a calibration record; a reagent lot on a worksheet; a person with competency records or
@@ -1982,7 +2207,7 @@
                   <td ${go}>${esc(t.lod)} / ${esc(t.loq)}</td>
                   <td ${go}>${esc(recLimitText(t))}</td>
                   <td ${go}>${esc(t.sans241||'—')}</td>
-                  <td ${go}>${esc(t.tat||'—')}d</td>
+                  <td ${go}>${t.tat ? esc(t.tat) + 'd' : '—'}</td>
                   <td ${go}>${acc ? (t.accredited?chip('SANAS','ok'):chip('Non-accred','warn')) : '—'}</td>
                   <td style="white-space:nowrap;">
                     ${own?`<button class="lims-btn ghost" title="Edit" onclick="event.stopPropagation();limsGo('test-form',{id:${jsId(t.id)}})">✏️</button>
@@ -2209,7 +2434,7 @@
               }).join('') || `<tr><td colspan="5">No samples on this worksheet yet</td></tr>`}</tbody>
             </table>
             ${work ? (waiting.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              <select id="limsWsSample" class="lims-search" aria-label="Sample to add" style="max-width:320px;">${waiting.map(s=>`<option value="${esc(s.id)}">${esc(s.barcode)} · ${esc(String(s.description||'').slice(0,40))}</option>`).join('')}</select>
+              <select id="limsWsSample" class="lims-search" aria-label="Sample to add" style="max-width:320px;">${waiting.map(s=>`<option value="${esc(s.id)}">${esc(s.barcode)} · ${esc(cut(s.description, 40))}</option>`).join('')}</select>
               <button class="lims-btn" onclick="limsWorksheetSample('${escJs(w.id)}',document.getElementById('limsWsSample').value,true)">+ Add sample</button>
             </div>` : `<p style="color:var(--muted);font-size:13px;margin:10px 0 0;">No other open samples are waiting for this test.</p>`) : ''}
             ${work && !owner ? `<p style="color:var(--muted);font-size:12px;margin:8px 0 0;">You can add samples, QC checks and reagent lots, and record the QC checks still pending. An owner takes a sample off, changes a judged QC check and closes the worksheet.</p>` : ''}
@@ -2516,7 +2741,7 @@
     y += 8; write('Samples', { bold: true, size: 12 });
     const ss = Array.isArray(w.samples) ? w.samples : [];
     if (!ss.length) write('None', { grey: true });
-    ss.forEach((sid, i) => { const s = sampleMap[sid] || {}; write((i + 1) + '.  ' + (s.barcode || sid) + (s.description ? '  ·  ' + String(s.description).slice(0, 60) : '') + (clientMap[s.clientId] ? '  ·  ' + clientMap[s.clientId] : '') + '      Reading: ____________', { indent: 6 }); });
+    ss.forEach((sid, i) => { const s = sampleMap[sid] || {}; write((i + 1) + '.  ' + (s.barcode || sid) + (s.description ? '  ·  ' + cut(s.description, 60) : '') + (clientMap[s.clientId] ? '  ·  ' + clientMap[s.clientId] : '') + '      Reading: ____________', { indent: 6 }); });
     y += 8; write('QC checks', { bold: true, size: 12 });
     const qc = Array.isArray(w.qc) ? w.qc : [];
     if (!qc.length) write('None', { grey: true });
@@ -2738,7 +2963,7 @@
     let editable = 0;
     const rows = ids.map(sid => {
       const s = sMap[sid], r = currentResult(results, sid, opts.testId);
-      const row = entryRowHtml(ctx, s, opts.testId, t, r, `<strong>${esc(s.barcode || s.id)}</strong> <span style="color:var(--muted);font-size:12px;">${esc(String(s.description || '').slice(0, 40))}</span>`, true);
+      const row = entryRowHtml(ctx, s, opts.testId, t, r, `<strong>${esc(s.barcode || s.id)}</strong> <span style="color:var(--muted);font-size:12px;">${esc(cut(s.description, 40))}</span>`, true);
       if (row.editable) editable++;
       return row.html;
     }).join('');
@@ -3432,7 +3657,7 @@
             <td ${go}>${esc(i.model)}</td>
             <td ${go}>${esc(i.serial)}</td>
             <td ${go}>${esc(i.location)}</td>
-            <td ${go}>${esc(i.calIntDays||'—')}d</td>
+            <td ${go}>${i.calIntDays ? esc(i.calIntDays) + 'd' : '—'}</td>
             <td ${go}>${fmtDate(st.lastCal)}</td>
             <td ${go}>${fmtDate(st.nextCal)} ${instChip(st)}</td>
             <td ${go}>${instStatusChip(i)}</td>
@@ -3480,7 +3705,7 @@
               <div class="lims-field"><label>Model</label><div>${esc(i.model)}</div></div>
               <div class="lims-field"><label>Serial</label><div>${esc(i.serial)}</div></div>
               <div class="lims-field"><label>Location</label><div>${esc(i.location)}</div></div>
-              <div class="lims-field"><label>Calibration interval</label><div>${esc(i.calIntDays || '—')} days</div></div>
+              <div class="lims-field"><label>Calibration interval</label><div>${i.calIntDays ? esc(i.calIntDays) + ' day' + (Number(i.calIntDays) === 1 ? '' : 's') : '—'}</div></div>
               <div class="lims-field"><label>Last calibration</label><div>${fmtDate(st.lastCal)}</div></div>
               <div class="lims-field"><label>Next due</label><div>${fmtDate(st.nextCal)} ${instChip(st)}</div></div>
               <div class="lims-field lims-field-wide"><label>Tests performed on this instrument</label><div>${linked.length?linked.map(t=>chip(testMap[t] ? (testMap[t].name || testMap[t].code) + (testMap[t].retired ? ' (retired)' : '') : t,'neutral')).join(' '):'—'}</div></div>
@@ -5038,7 +5263,7 @@
       resetSyncMarks();
       try { await DB.open(); await SEED.run(); } catch (_) {}
       toast('Local LIMS data cleared', 'info');
-      S.view = 'hub'; S.stack = []; render(0);
+      S.view = 'hub'; S.stack = []; listsClear(); render(0);
     };
     if (out.ok) { await finish(); return; }
     if (out.later) {   // (still waiting for the other tab: cleared as soon as it closes)
@@ -5057,7 +5282,7 @@
   // one tenant's clients/samples/results never linger for the next login.
   // Three seconds at most (sign-out waits for it); another tab still holding the database: it is deleted once that tab lets go.
   window.hgWipeLimsDb = async function() {
-    S.currentUser = null; S.view = 'hub'; S.stack = []; S.params = {};   // (whoever signs in next is themselves, not the one before)
+    S.currentUser = null; S.view = 'hub'; S.stack = []; S.params = {}; listsClear();   // (whoever signs in next is themselves, not the one before)
     const out = await DB.drop(3000, null);
     if (out.ok) resetSyncMarks();
     else if (out.later) out.later.then((ok) => { if (ok) resetSyncMarks(); });
@@ -6063,7 +6288,8 @@
     if (!S.db) await DB.open();
     await SEED.run();
     if (!S.currentUser) await SEED.ensureCurrentUser(true);   // (whoever is signed in: never a person picked from Personnel)
-    S.view = 'hub'; S.stack = []; S.params = {};
+    S.view = 'hub'; S.stack = []; S.params = {}; listsClear();
+    navigated = true;
     render(0);
   };
 
@@ -6071,7 +6297,7 @@
   window.limsLoadCatalogue = async function() {
     if (limsOwnerOnly('load the standard tests')) return;
     const added = await SEED.loadCatalogue();
-    toast(added ? 'Added ' + added + ' standard SANS 241 tests and profiles. The ones you had are as they were.' : 'You have all the standard tests already: they are as you left them.', 'ok', 6000);
+    toast(added ? (added === 1 ? 'Added 1 standard SANS 241 test or profile.' : 'Added ' + added + ' standard SANS 241 tests and profiles.') + ' The ones you had are as they were.' : 'You have all the standard tests already: they are as you left them.', 'ok', 6000);
     render();
   };
   // This session has the server's copy now: the standard tests' update can run (an owner's phone, once)

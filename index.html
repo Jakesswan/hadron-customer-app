@@ -1598,7 +1598,7 @@
         }
         .lims-breadcrumb {
             display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-            font-size: 13px; color: #6b7684; margin-bottom: 14px;
+            font-size: 13px; color: #5b6673; margin-bottom: 14px;
         }
         .lims-breadcrumb a {
             color: var(--accent-ink); cursor: pointer; text-decoration: none; font-weight: 600;
@@ -1729,7 +1729,7 @@
         body.dark .lims-table { background: #1A222F; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
         .lims-table th {
             text-align: left; padding: 12px 14px; font-size: 12px;
-            text-transform: uppercase; letter-spacing: 0.5px; color: #6b7684;
+            text-transform: uppercase; letter-spacing: 0.5px; color: #5b6673;
             background: #f5f8fa; border-bottom: 1px solid #e6ebef;
         }
         body.dark .lims-table th { background: #1A222F; color: #9aa3aa; border-bottom-color: #2D3B4F; }
@@ -1743,6 +1743,47 @@
         body.dark .lims-table tr:hover td { background: #1E293B; }
         .lims-table tr:last-child td { border-bottom: none; }
 
+        /* A narrow LIMS window (a phone, J4): each table row is a card, two cells to a line, each under its column's name (lims.js puts
+           the name on the cell: data-label). The record's name, a cell with no column name (the buttons) and a cell across columns
+           take the whole line. A table that reads better as a table has .lims-keep. */
+        .lims-narrow .lims-table-wrap { overflow-x: visible; }
+        .lims-narrow table.lims-table:not(.lims-keep), .lims-narrow table.lims-table:not(.lims-keep) > tbody { display: block; }
+        .lims-narrow table.lims-table:not(.lims-keep) { min-width: 0; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+        body.dark .lims-narrow table.lims-table:not(.lims-keep) { background: none; box-shadow: none; }
+        .lims-narrow table.lims-table:not(.lims-keep) > thead { display: none; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr {
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; margin: 0 0 10px; padding: 12px 14px;
+            background: #fff; border: 1px solid #e6ebef; border-radius: 12px;
+        }
+        body.dark .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr { background: #1A222F; border-color: #2D3B4F; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td { display: block; min-width: 0; padding: 0; border: 0; background: none; overflow-wrap: anywhere; white-space: normal; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr:hover > td { background: none; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td:first-child,
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td:not([data-label]),
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td[colspan] { grid-column: 1 / -1; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td:not([data-label]):not([colspan]):not(:first-child) { text-align: right; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td.lims-blank { display: none; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td[data-label]:not(:first-child)::before {
+            content: attr(data-label); display: block; margin-bottom: 2px;
+            font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: #5b6673;
+        }
+        body.dark .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td[data-label]:not(:first-child)::before { color: #9aa3aa; }
+        .lims-narrow table.lims-table:not(.lims-keep) > tbody > tr > td.lims-empty { padding: 24px 10px; }
+
+        /* Keyboard (J1, J2): what has the focus shows it; a heading the LIMS moved the focus to doesn't */
+        .lims-shell [data-lims-kb="1"]:focus-visible, .lims-shell .lims-btn:focus-visible, .lims-shell a:focus-visible,
+        .lims-shell .lims-app:focus-visible, .lims-shell .lims-kpi:focus-visible, .lims-shell .lims-kcard:focus-visible {
+            outline: 3px solid #3AAEDB; outline-offset: 2px;
+        }
+        .lims-shell tr[data-lims-kb="1"]:focus-visible > td { background: #eaf6fb; }
+        body.dark .lims-shell tr[data-lims-kb="1"]:focus-visible > td { background: #1E293B; }
+        .lims-shell [tabindex="-1"]:focus { outline: none; }
+
+        /* Search and paging (H8) */
+        .lims-listq { max-width: 340px; }
+        .lims-listmore { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 12px 0 4px; font-size: 13px; color: #5b6673; }
+        body.dark .lims-listmore { color: #b5b5b5; }
+
         /* ---------- Kanban ---------- */
         .lims-kanban {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1754,7 +1795,7 @@
         body.dark .lims-kcol { background: #1A222F; }
         .lims-kcol h4 {
             margin: 0 0 10px; font-size: 13px; text-transform: uppercase;
-            letter-spacing: 0.5px; color: #6b7684; display: flex; gap: 6px; align-items: center;
+            letter-spacing: 0.5px; color: #5b6673; display: flex; gap: 6px; align-items: center;
         }
         .lims-kcol h4 .count {
             background: var(--accent-ink); color: var(--on-accent); font-size: 11px; font-weight: 700;
@@ -1778,7 +1819,7 @@
         body.dark .lims-form { background: #1A222F; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
         .lims-fieldgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
         .lims-field { display: flex; flex-direction: column; gap: 5px; }
-        .lims-field label { font-size: 12px; font-weight: 600; color: #6b7684; text-transform: uppercase; letter-spacing: 0.4px; }
+        .lims-field label { font-size: 12px; font-weight: 600; color: #5b6673; text-transform: uppercase; letter-spacing: 0.4px; }
         .lims-field input, .lims-field select, .lims-field textarea {
             padding: 10px 12px; border: 1px solid #dfe6ec; border-radius: 9px; font-size: 14px;
             background: #fff; color: #2e3742; font-family: inherit;
@@ -1802,8 +1843,8 @@
             font-size: 11px; font-weight: 700; letter-spacing: 0.3px;
             text-transform: uppercase;
         }
-        .lims-chip.received    { background: #e8f4fd; color: #0077c2; }
-        .lims-chip.in-progress { background: #fff4de; color: #b37600; }
+        .lims-chip.received    { background: #e8f4fd; color: #006aa8; }
+        .lims-chip.in-progress { background: #fff4de; color: #8a5a00; }
         .lims-chip.review      { background: #ede7fc; color: #5a3dcf; }
         .lims-chip.authorised  { background: #dcf5e4; color: #157b3a; }
         .lims-chip.released    { background: #d2f1dc; color: #0a5a26; }
@@ -1811,7 +1852,7 @@
         .lims-chip.fail        { background: #fde0e0; color: #b10f0f; }
         .lims-chip.expired     { background: #fde0e0; color: #b10f0f; }
         .lims-chip.ok          { background: #dcf5e4; color: #157b3a; }
-        .lims-chip.warn        { background: #fff4de; color: #b37600; }
+        .lims-chip.warn        { background: #fff4de; color: #8a5a00; }
         .lims-chip.neutral     { background: #e8ecef; color: #4f4f4f; }
         body.dark .lims-chip.received    { background: rgba(0,119,194,0.15);  color: #6ebef5; }
         body.dark .lims-chip.in-progress { background: rgba(179,118,0,0.18);  color: #ffc761; }
@@ -1827,7 +1868,7 @@
 
         /* ---------- Empty state ---------- */
         .lims-empty {
-            text-align: center; padding: 50px 20px; color: #8a97a4;
+            text-align: center; padding: 50px 20px; color: #5f6b78;
         }
         .lims-empty .emoji { font-size: 48px; margin-bottom: 10px; }
         .lims-empty h3 { margin: 0 0 6px; color: #2e3742; font-weight: 700; }
@@ -1987,7 +2028,7 @@
         .lims-kcard .kcard-title { font-weight: 700; color: #2e3742; font-size: 13px; margin-bottom: 3px; }
         .lims-kcard .kcard-sub { font-size: 12px; color: #2e3742; line-height: 1.4; margin-bottom: 4px; }
         .lims-kcard .kcard-meta { font-size: 11px; color: #6b7684; margin-top: 3px; }
-        .lims-kcard .kcard-empty { color: #cfd6dd; font-size: 12px; text-align: center; padding: 20px 0; }
+        .lims-kcard .kcard-empty { color: #5f6b78; font-size: 12px; text-align: center; padding: 20px 0; }
         body.dark .lims-kcard .kcard-title { color: #f0f4f7; }
         body.dark .lims-kcard .kcard-sub { color: #e8ecef; }
         body.dark .lims-kcard .kcard-meta { color: #b5b5b5; }
@@ -4408,7 +4449,7 @@
     <!-- ================ LIMS ================ -->
     <div class="window" id="window-lims">
         <div class="window-header">
-            <button class="back-button" onclick="limsBack()">←</button>
+            <button class="back-button" onclick="limsBackUser()" aria-label="Back">←</button>
             <span class="window-title" id="limsWinTitle">LIMS</span>
         </div>
         <div class="window-content" style="padding: 0;">
