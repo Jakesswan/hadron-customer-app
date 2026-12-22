@@ -771,11 +771,12 @@
   window.HG_LIMS_DB    = DB;
   window.HG_LIMS_STORES = STORES;
 
-  // Is someone working in this view? A form, something here with focus, or a field that differs from how it was drawn.
+  // Is someone working in this view? A form, something here with focus, or a field that differs from how it was drawn. (Not the
+  // heading the LIMS gave the focus to on arrival, J2: that isn't work, and the view would never show new data.)
   function limsInUse(root) {
     if (/-form$|-new$/.test(S.view)) return true;
     const a = document.activeElement;
-    if (a && a !== root && root.contains(a)) return true;
+    if (a && a !== root && root.contains(a) && !(typeof a.getAttribute === 'function' && a.getAttribute('tabindex') === '-1')) return true;
     return [...root.querySelectorAll('input, textarea, select')].some(function (c) {
       if (c.tagName === 'SELECT') { const d = [...c.options].findIndex(function (o) { return o.defaultSelected; }); return c.selectedIndex !== (d < 0 ? 0 : d); }
       if (c.type === 'checkbox' || c.type === 'radio') return c.checked !== c.defaultChecked;
